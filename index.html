@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="A water sandbox in the browser. Flood the room, drain it, throw things in it.">
+<meta name="description" content="A water sandbox in the browser. Pick a room, flood it, drain it, throw things in it.">
 <meta name="theme-color" content="#0b1113">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,8 +30,9 @@
 <div id="cover">
   <div>
     <h1>Room flood</h1>
-    <p id="status">Loading the room…</p>
-    <button id="play" hidden>Play</button>
+    <p id="status">Loading…</p>
+    <div id="rooms" hidden></div>
+    <div id="go"><button id="play" hidden>Play</button><button id="back" hidden>Other rooms</button></div>
     <dl id="keys" hidden>
       <dt>W A S D</dt><dd>walk or swim</dd>
       <dt>Mouse</dt><dd>look, click to use the tool</dd>
@@ -39,7 +40,8 @@
       <dt>1 – 4</dt><dd>hands, hose, splash, toss</dd>
       <dt>F  P  G</dt><dd>flood door, pipe, floor drain on or off</dd>
       <dt>E</dt><dd>turn the valve, drain or door you look at</dd>
-      <dt>T / R / Esc</dt><dd>slow motion / reset / release mouse</dd>
+      <dt>T / R / M</dt><dd>slow motion / reset / back to the rooms</dd>
+      <dt>Esc</dt><dd>release the mouse</dd>
     </dl>
     <dl id="thumbs" hidden>
       <dt>Left thumb</dt><dd>walk or swim, push further to run</dd>
@@ -49,6 +51,6 @@
     </dl>
   </div>
 </div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/start.js"></script>
 </body>
 </html>

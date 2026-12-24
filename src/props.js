@@ -1,5 +1,7 @@
 // Floating objects: rel is density relative to water.
 const legs = (x, z, y, hy, r) => [[x, y, z, r, hy, r], [-x, y, z, r, hy, r], [x, y, -z, r, hy, r], [-x, y, -z, r, hy, r]];
+// A standing ring, as eight blocks: radius to the middle of the tube, tube half-size, half-depth.
+const ring = (R, t, d) => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * R, Math.sin(i * Math.PI / 4) * R, 0, t, t, d]);
 export const PROPS = {
   duck: { model: 'rubber_duck_toy', mass: 0.35, rel: 0.09, low: 0.75 },
   ball: { model: 'football', mass: 0.45, rel: 0.08, shape: 'ball' },
@@ -15,11 +17,12 @@ export const PROPS = {
   coffee: { model: 'modern_coffee_table_01', mass: 13, rel: 0.5, parts: [[0, 0.165, 0, 0.29, 0.028, 0.59], ...legs(0.25, 0.53, -0.03, 0.165, 0.025)] },
   plant: { model: 'potted_plant_02', mass: 26, rel: 0.62, low: 0.5, parts: [[0.05, -0.25, 0.09, 0.2, 0.17, 0.2]] },
   sprig: { model: 'potted_plant_04', mass: 1.4, rel: 0.45, low: 0.5, parts: [[0, -0.055, -0.01, 0.075, 0.08, 0.075]] },
+  // basement
+  drum: { model: 'barrel_03', mass: 19, rel: 0.075, shape: 'cylinder' },
+  tyre: { model: 'old_tyre', mass: 8, rel: 0.8, parts: ring(0.23, 0.07, 0.075) },
+  lifebuoy: { model: 'lifebuoy', mass: 2.5, rel: 0.12, parts: ring(0.32, 0.075, 0.06) },
+  toolbox: { model: 'metal_toolbox', mass: 9, rel: 1.7, parts: [[0, -0.09, 0.05, 0.2, 0.085, 0.1], [0, 0.08, -0.08, 0.2, 0.09, 0.03]] },
+  milkcrate: { model: 'plastic_crate_01', mass: 1.6, rel: 0.6 },
+  jerrycan: { model: 'plastic_jerrycan', mass: 1.1, rel: 0.06, low: 0.5 },
+  ladder: { model: 'wooden_ladder', mass: 8, rel: 0.5, parts: [[0, 0.6, 0, 0.1, 0.03, 0.17], ...[0, 1, 2, 3].flatMap((i) => [1, -1].map((s) => [s * (0.12 + i * 0.1), 0.45 - i * 0.33, 0, 0.05, 0.17, 0.2 + i * 0.012]))] },
 };
-export const LAYOUT = [
-  ['coffee', [-1.7, 0.21, 1.12], Math.PI / 2], ['duck', [-1.35, 0.56, 1.05], 0.5], ['sprig', [-2.05, 0.54, 1.18], 0],
-  ['table', [2.55, 0.41, -2.05], 0], ['chair', [2.45, 0.49, -1.35], Math.PI + 0.15], ['chair', [1.55, 0.49, -2.15], Math.PI / 2 - 0.3], ['bottle', [2.75, 0.95, -2.05], 0.6], ['basket', [2.3, 0.87, -2.1], 0.2],
-  ['plant', [-3.45, 0.43, 2.45], 0.4], ['crate', [3.5, 0.19, -0.35], 1.45], ['crate', [3.5, 0.55, -0.3], 1.65], ['box', [3.05, 0.19, 0.2], 0.3],
-  ['barrel', [-2.2, 0.45, -2.5], 0], ['stool', [-0.4, 0.23, -2.4], 0.3], ['bucket', [-3.3, 0.29, 0.95], 0.8], ['ball', [0.35, 0.12, -0.5], 0], ['duck', [-0.4, 0.16, 0.15], -0.7],
-];
-export const TOSS = ['duck', 'ball', 'crate', 'bottle', 'box', 'duck', 'barrel', 'stool'];

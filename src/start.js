@@ -1,0 +1,22 @@
+// The menu. A room only loads once it is picked; the choice lives in the address, so a
+// link or a refresh goes straight to that room and Back returns here.
+import { LAYOUTS } from './layouts.js';
+import { TOUCH } from './device.js';
+
+const $ = (s) => document.querySelector(s), asked = new URLSearchParams(location.search).get('room');
+document.body.classList.toggle('touch', TOUCH);
+
+const load = (id) => {
+  document.title = `${LAYOUTS[id].name} – Room flood`;
+  $('#rooms').hidden = true; $('#back').hidden = false; $('#status').textContent = `Loading the ${LAYOUTS[id].name.toLowerCase()}…`;
+  import('./main.js').catch((e) => { console.error(e); $('#status').textContent = 'The room could not be loaded. Check your connection and reload the page.'; });
+};
+
+for (const [id, { name }] of Object.entries(LAYOUTS)) {
+  const b = document.createElement('button'); b.innerHTML = `<img src="${import.meta.env.BASE_URL}assets/rooms/${id}.webp" alt="" width="640" height="400"><span>${name}</span>`;
+  b.onclick = () => { const u = new URL(location.href); u.searchParams.set('room', id); history.pushState(null, '', u); load(id); };
+  $('#rooms').append(b);
+}
+$('#back').onclick = () => { const u = new URL(location.href); u.searchParams.delete('room'); location.href = u.href; };
+addEventListener('popstate', () => location.reload());
+if (Object.hasOwn(LAYOUTS, asked ?? '')) load(asked); else { $('#rooms').hidden = false; $('#status').textContent = 'Pick a room to flood.'; }

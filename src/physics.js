@@ -1,8 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { ROOM, DOOR, STEPS, SOLIDS, clamp } from './config.js';
+import { ROOM, WELL, DOOR, STEPS, RAMPS, SOLIDS, clamp } from './config.js';
 
-const q = new THREE.Quaternion(), v = new THREE.Vector3(), W = {};
+const q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Euler(), W = {};
+const turn = (rot) => (Array.isArray(rot) ? q.setFromEuler(e.set(...rot, 'YXZ')) : q.setFromAxisAngle(v.set(0, 1, 0), rot));   // a yaw, or a full tilt
 
 export class Physics {
   static async create(sim) { await RAPIER.init(); return new Physics(sim); }
@@ -12,20 +13,22 @@ export class Physics {
     const w = (this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }));
     const box = (x0, x1, y0, y1, z0, z1) => w.createCollider(
       RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.6));
-    const { x0, x1, z0, z1, h } = ROOM, T = 1;
+    const { x0, x1, z0, z1 } = ROOM, T = 1, h = WELL ? WELL.h : ROOM.h;
     box(x0 - T, 7, -T, 0, z0 - T, z1 + T); box(x0 - T, 7, h, h + T, z0 - T, z1 + T);
+    if (WELL) { box(x0, WELL.x0, ROOM.h, h, z0, z1); box(WELL.x0, x1, ROOM.h, h, z0, WELL.z0); }
     box(x0 - T, x0, 0, h, z0, z1); box(x0 - T, 7, 0, h, z0 - T, z0); box(x0 - T, 7, 0, h, z1, z1 + T);
     box(x1, 7, 0, h, z0, DOOR.z0); box(x1, 7, 0, h, DOOR.z1, z1); box(x1, 7, DOOR.y1, h, DOOR.z0, DOOR.z1);
     box(x1, 7, 0, DOOR.y0, DOOR.z0, DOOR.z1); box(DOOR.end, 7, 0, h, DOOR.z0, DOOR.z1);
     for (const [a, b, c, d, t] of STEPS) box(a, b, 0, t, c, d);
-    for (const { box: [a, b, c, d, t] } of SOLIDS) box(a, b, 0, t, c, d);
+    for (const [a, b, c, d, t0, t1] of RAMPS) w.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array([a, 0, c, a, 0, d, b, 0, c, b, 0, d, a, t0, c, a, t0, d, b, t1, c, b, t1, d])).setFriction(0.6));
+    for (const { box: s, round: r } of SOLIDS) if (r) w.createCollider(RAPIER.ColliderDesc.cylinder(r[3] / 2, r[2]).setTranslation(r[0], r[3] / 2, r[1]).setFriction(0.6)); else box(s[0], s[1], 0, s[4], s[2], s[3]);
     this.door = box(x1, x1 + 0.08, DOOR.y0, DOOR.y1, DOOR.z0, DOOR.z1);
   }
 
   // parts: [cx,cy,cz,hx,hy,hz] boxes relative to the model centre.
   add(mesh, { parts, shape = 'box', half, mass, rel, low = 0, pos, rot = 0, spawned = false, vel, name }) {
     const R = RAPIER, w = this.world;
-    q.setFromAxisAngle(v.set(0, 1, 0), rot);
+    turn(rot);
     const desc = R.RigidBodyDesc.dynamic().setTranslation(pos[0], pos[1], pos[2]).setRotation(q).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true);
     if (vel) desc.setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: Math.random() * 4 - 2, y: Math.random() * 4 - 2, z: Math.random() * 4 - 2 });
     const rb = w.createRigidBody(desc);
@@ -98,7 +101,7 @@ export class Physics {
   reset() {
     for (const B of [...this.bodies]) {
       if (B.spawned) { this.remove(B); continue; }
-      q.setFromAxisAngle(v.set(0, 1, 0), B.home.rot);
+      turn(B.home.rot);
       B.rb.setTranslation({ x: B.home.pos[0], y: B.home.pos[1], z: B.home.pos[2] }, true); B.rb.setRotation(q, true);
       B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; this.sync(B);
     }

@@ -1,6 +1,8 @@
 # Room flood
 
-A water sandbox in the browser, for desktop and phones. Flood the room, drain it, swim in it, throw things in it.
+A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
+
+There are two rooms: a sunny living room, and a basement where the water comes down a full flight of stairs. Add `?room=living` or `?room=basement` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -15,6 +17,7 @@ A water sandbox in the browser, for desktop and phones. Flood the room, drain it
 | Tools: hands, hose, splash, toss | 1–4 | top bar |
 | Flood door, burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
+| Back to the rooms | M | top bar |
 
 Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to the address to force either version.
 
@@ -28,6 +31,10 @@ Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to
 - `src/shared.js`: wetness and caustics added to every material
 - `src/physics.js`, `src/props.js`: buoyancy, and the floating objects with their densities
 - `src/touch.js`, `src/device.js`: thumb controls and the lighter picture for phones
-- `src/config.js`: room layout
+- `src/start.js`: the room menu
+- `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
+- `src/living.js`, `src/basement.js`: how each room looks, built from the shared parts in `src/kit.js`
+
+To add a room, add an entry to `src/layouts.js`, a file that builds it (picked in `src/main.js`) and a 640x400 picture in `public/assets/rooms`.
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { clamp } from './config.js';
+import { START, clamp } from './config.js';
 
 const EYE = 0.72, HALF = 0.62, RAD = 0.24;       // capsule: 1.72 m tall, eye near the top
 const W = {}, f = new THREE.Vector3(), r = new THREE.Vector3(), wish = new THREE.Vector3();
 
 export class Player {
   constructor(phys, sim, camera) {
-    Object.assign(this, { phys, sim, camera, yaw: 0.25, pitch: -0.18, vel: new THREE.Vector3(), swim: false, immersion: 0, bob: 0, held: null });
+    Object.assign(this, { phys, sim, camera, yaw: START.yaw, pitch: START.pitch, vel: new THREE.Vector3(), swim: false, immersion: 0, bob: 0, held: null });
     const R = phys.R;
-    this.rb = phys.playerBody = phys.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(1.55, 0.88, 2.3));
+    this.rb = phys.playerBody = phys.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(...START.pos));
     this.col = phys.world.createCollider(R.ColliderDesc.capsule(HALF, RAD), this.rb);
     const c = (this.ctl = phys.world.createCharacterController(0.015));
     c.enableAutostep(0.24, 0.12, false); c.enableSnapToGround(0.2); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(60);
@@ -75,5 +75,5 @@ export class Player {
     this.speed = sp;
   }
 
-  reset() { this.rb.setTranslation({ x: 1.55, y: 0.88, z: 2.3 }, true); this.vel.set(0, 0, 0); this.swim = false; this.eyeOff = 0; this.col.setHalfHeight(HALF); this.ctl.enableSnapToGround(0.2); }
+  reset() { this.rb.setTranslation({ x: START.pos[0], y: START.pos[1], z: START.pos[2] }, true); this.vel.set(0, 0, 0); this.swim = false; this.eyeOff = 0; this.col.setHalfHeight(HALF); this.ctl.enableSnapToGround(0.2); }
 }

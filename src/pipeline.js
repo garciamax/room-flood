@@ -1,7 +1,7 @@
 // Frame: mirror view -> opaque scene -> ambient occlusion -> water -> droplets -> bloom -> grade.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DOMAIN, WINDOW } from './config.js';
+import { DOMAIN, WINDOW, LIGHT } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
 
@@ -58,7 +58,7 @@ export class Pipeline {
     this.pd2 = mk({ format: THREE.RGFormat, type: F32, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.C = mk(); this.bloom = Array.from({ length: 5 }, () => mk());
 
-    const cu = (this.cu = { uProjInv: { value: camera.projectionMatrixInverse }, uCamW: { value: camera.matrixWorld }, uVP: { value: new THREE.Matrix4() }, uCam: { value: camera.position }, uRes: { value: new THREE.Vector2() }, uAmb: { value: 1 }, uFrame: { value: 0 } });
+    const cu = (this.cu = { uProjInv: { value: camera.projectionMatrixInverse }, uCamW: { value: camera.matrixWorld }, uVP: { value: new THREE.Matrix4() }, uCam: { value: camera.position }, uRes: { value: new THREE.Vector2() }, uAmb: { value: LIGHT.ambient }, uFrame: { value: 0 } });
     const tex = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }]));
     const fs = (uniforms, fragmentShader, extra) => new THREE.ShaderMaterial({ uniforms: { ...U, ...cu, ...uniforms }, vertexShader: quadV, fragmentShader: COMMON + CAM + 'varying vec2 vUv; uniform float uFrame;\n' + fragmentShader, depthTest: false, depthWrite: false, ...extra });
 
@@ -264,7 +264,7 @@ export class Pipeline {
     const o = {}; sim.sample(camera.position.x, camera.position.z, o); const under = o.h > 0.01 && camera.position.y < o.eta;
     const target = under ? o.eta : Math.max(0.004, sim.level); this.mirrorY += (target - this.mirrorY) * Math.min(1, dt * 12);
     const f = this.finalM.uniforms; f.uDrip.value = under ? 0 : Math.max(0, (this.was ? 1 : f.uDrip.value) - dt * 0.45); f.uSub.value = under ? 1 : 0; this.was = under; this.under = under;
-    f.uExp.value += ((under ? 1.7 : 1.35) - f.uExp.value) * Math.min(1, dt * 3);
+    f.uExp.value += ((under ? LIGHT.under : LIGHT.exposure) - f.uExp.value) * Math.min(1, dt * 3);
     r.setClearColor(0, 1);
     this.renderMirror(under); r.shadowMap.autoUpdate = false;
     r.setRenderTarget(this.A); r.clear(); r.render(this.scene, camera); r.shadowMap.autoUpdate = true;
