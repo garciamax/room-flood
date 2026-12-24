@@ -16,9 +16,11 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - Engine changes (anything not owned by one room) come first, in their own commit, with all older rooms unchanged in the check.
 - Adding a room: use the `add-room` skill.
 - Pushing to `main` publishes the site. Push only when the user asks, then run `npm run live`.
+- What only one room uses lives in its folder, `src/rooms/<id>`. Rooms do not import from each other; what two of them need moves to `src`.
+- `src/game.js` stays free of the page and the graphics card, so the check can run it without a browser.
 
 ## Easy to get wrong
-- The solver, the collisions and the visible room each build the floor on their own from `src/layouts.js`. New kinds of shape need all three.
+- The solver, the collisions and the visible room each build the floor on their own from the room's `layout.js`. New kinds of shape need all three.
 - Every `.webp` in models and textures needs a half-size `.s.webp` twin.
 - A room's `K.load([...])` must contain the models of everything in its LAYOUT and TOSS.
 - Keep lines short in new code; a comment at the end of a long line has swallowed code before.

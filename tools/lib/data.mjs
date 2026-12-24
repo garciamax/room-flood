@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, LAYOUTS, Findings } from './util.mjs';
+import { files, roomOf } from './owned.mjs';
 import { PROPS } from '../../src/props.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
@@ -13,7 +14,7 @@ const src = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const asset = (...p) => path.join(ROOT, 'public/assets', ...p);
 
 export function checkRoomData(id) {
-  const F = new Findings(`data ${id}`), L = LAYOUTS[id], where = `src/layouts.js, ${id}`;
+  const F = new Findings(`data ${id}`), L = LAYOUTS[id], home = `src/rooms/${id}`, where = `${home}/layout.js`;
   for (const k of NEED) F.check(L[k] !== undefined, `${where}: ${k} is missing`);
   for (const k of Object.keys(L)) F.check(NEED.includes(k) || MAY.includes(k), `${where}: ${k} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
   if (F.fails.length) return F;
@@ -38,13 +39,11 @@ export function checkRoomData(id) {
   for (const f of L.FIXTURES ?? []) { F.check(f.id && f.spots?.every((s) => nums(s, 4)) && f.say?.length === 2, `${where}: fixture "${f.id}" needs spots [x,y,z,reach] and two texts in say`); if (f.well) F.check((L.BASINS ?? []).some((b) => b.id === f.id), `${where}: fixture "${f.id}" wells up in a basin that does not exist`); }
   for (const b of L.BASINS ?? []) F.check(b.floor < b.fill && b.fill < b.rim, `${where}: basin "${b.id}" needs floor < fill < rim`);
 
-  const file = path.join(ROOT, 'src', `${id}.js`);
-  if (F.check(fs.existsSync(file), `src/${id}.js, which builds the room, is missing`)) {
-    const text = src(`${id}.js`);
-    for (const [, list] of text.matchAll(/K\.load\(\[([^\]]*)\]/g)) for (const [, m] of list.matchAll(/'([^']+)'/g)) F.check(fs.existsSync(asset('models', m, 'model.gltf')), `src/${id}.js loads the model ${m}, which is not in public/assets/models`);
-    for (const [, t] of text.matchAll(/surf\('([^']+)'/g)) for (const k of ['diff', 'nor', 'arm']) F.check(fs.existsSync(asset('textures', t, `${k}.webp`)), `src/${id}.js uses public/assets/textures/${t}/${k}.webp, which is missing`);
+  if (F.check(fs.existsSync(path.join(ROOT, home, 'build.js')), `${home}/build.js, which makes the room, is missing`)) {
+    const text = src(`rooms/${id}/build.js`);
+    for (const [, list] of text.matchAll(/K\.load\(\[([^\]]*)\]/g)) for (const [, m] of list.matchAll(/'([^']+)'/g)) F.check(fs.existsSync(asset('models', m, 'model.gltf')), `${home}/build.js loads the model ${m}, which is not in public/assets/models`);
+    for (const [, t] of text.matchAll(/surf\('([^']+)'/g)) for (const k of ['diff', 'nor', 'arm']) F.check(fs.existsSync(asset('textures', t, `${k}.webp`)), `${home}/build.js uses public/assets/textures/${t}/${k}.webp, which is missing`);
   }
-  F.check(src('main.js').includes(`import('./${id}.js')`), `src/main.js does not list the room in BUILD`);
   F.check(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`?room=${id}`), `README.md does not mention ?room=${id}`);
   const pic = asset('rooms', `${id}.webp`);
   if (F.check(fs.existsSync(pic), `public/assets/rooms/${id}.webp is missing: npm run menu-picture ${id}`)) { const s = webpSize(fs.readFileSync(pic)); F.check(s?.join() === '640,400', `public/assets/rooms/${id}.webp is ${s?.join('x') ?? 'not a WebP'}, not 640x400: npm run menu-picture ${id}`); }
@@ -52,7 +51,13 @@ export function checkRoomData(id) {
 }
 
 export function checkFiles() {
-  const F = new Findings('data files'), code = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js')).map(src).join('\n'), idle = [];
+  const F = new Findings('data files'), list = files(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js')), code = list.map(src).join('\n'), idle = [];
+  for (const r of fs.readdirSync(path.join(ROOT, 'src/rooms'))) if (!r.startsWith('.')) F.check(LAYOUTS[r], `src/rooms/${r} is not in the list of rooms in src/layouts.js`);
+  // A room that leans on another room's files changes when that room does.
+  for (const f of list) for (const [, to] of src(f).matchAll(/(?:from|import)\s*\(?['"](\.[^'"]+)['"]/g)) {
+    const at = path.join(path.dirname(f), to), r = roomOf(at);
+    F.check(!r || r === roomOf(f) || (f === 'layouts.js' && at.endsWith('/layout.js')), `src/${f} uses src/${at}, which belongs to the ${r}. Move what they share to src`);
+  }
   for (const kind of ['models', 'textures']) for (const n of fs.readdirSync(asset(kind))) {
     if (n.startsWith('.')) continue; if (!code.includes(`'${n}'`)) idle.push(`${kind}/${n}`);
     const dir = kind === 'models' ? asset(kind, n, 'textures') : asset(kind, n); if (!fs.existsSync(dir)) continue;

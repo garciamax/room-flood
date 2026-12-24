@@ -30,6 +30,8 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 
 `npm install`, then `npm run dev`. Every push to `main` is built and published by GitHub Actions.
 
+- `src/main.js`: starts a room: graphics, buttons, keys, mouse, touch and the frame loop
+- `src/game.js`: the game without its picture: switches, hands, throwing, pipes, and one step of everything
 - `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid), the source of truth for depth and flow
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
@@ -38,24 +40,25 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
 - `src/start.js`: the room menu
-- `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
+- `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels)
+- `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`
+- `src/rooms/mine/rock.js`: hewn rock: walls grown around a distance function, loose lumps and the coal seam
+- `src/rooms/bathroom/liner.js`, `yacht.js`: the toy ocean liner and the sailing yacht in the bath
+- `src/layouts.js`: the list of rooms; `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
-- `src/liner.js`, `src/yacht.js`: the toy ocean liner and the sailing yacht in the bath
 - `src/glass.js`: the mirror on the wall
 - `src/opening.js`: where the sun comes in, a window or a street grate
-- `src/living.js`, `src/kitchen.js`, `src/bathroom.js`, `src/basement.js`, `src/sewer.js`, `src/mine.js`: how each room looks, built from the shared parts in `src/kit.js`
-- `src/rock.js`: hewn rock for the mine: walls grown around a distance function, loose lumps and the coal seam
 
-To add a room: `npm run new-room attic "Attic"`. It adds an entry to `src/layouts.js`, a file that builds the room, its line in `src/main.js` and a menu picture, and already passes the check.
+To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/attic`, lists it in `src/layouts.js`, makes a menu picture, and already passes the check. Whatever only that room uses goes in its folder.
 
 ### Checks
 
 `npm run check` tries everything and needs Google Chrome; name rooms to check only those. It prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
 
 - `tools/lib/data.mjs`: are the layouts complete, and are all files there?
-- `tools/sim.mjs`: floods and drains each room without a browser: levels, times, overlapping or lost objects, places a person cannot walk to
-- `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, throwing, pipes and taps, reset, the frame loop, random play, touch controls on a phone, the menu with room to grow
+- `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to
+- `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict) and against the approved ones in `tools/approved` (drift)
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift

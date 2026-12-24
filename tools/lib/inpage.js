@@ -40,48 +40,6 @@
   // The highest the ceiling gets at this spot.
   T.roof = (x, z) => { const { well: W, room: R, top } = T.rules; return W && !(x > W.x0 - 0.3 && z > W.z0 - 0.3) ? R.h : top; };
 
-  // Throw things right beside whatever nearly reaches the ceiling.
-  T.tosses = () => {
-    const f = window.flood, { room: R } = T.rules, o = {}, q = {}, spots = [];
-    for (let x = R.x0 + 0.4; x < R.x1 - 0.3; x += 0.3) for (let z = R.z0 + 0.4; z < R.z1 - 0.3; z += 0.3) {
-      f.sim.sample(x, z, o); if (o.bed > 0.9) continue;
-      for (let a = 0; a < 8; a++) {
-        const yaw = (a * Math.PI) / 4, tx = x - Math.sin(yaw) * 0.8, tz = z - Math.cos(yaw) * 0.8;
-        if (tx < R.x0 + 0.5 || tx > R.x1 - 0.5 || tz < R.z0 + 0.5 || tz > R.z1 - 0.5) continue;
-        f.sim.sample(tx, tz, q); if (q.bed > T.roof(tx, tz) - 0.75) spots.push([x, o.bed + 1.6, z, yaw]);
-      }
-    }
-    const every = Math.ceil(spots.length / 24);
-    for (const p of spots.filter((_, i) => i % every === 0)) {
-      T.fresh(); f.pick(3); T.look(...p, 0); T.mouse('#view', 'mousedown'); f.tick(DT); T.mouse(window, 'mouseup');
-      const b = f.phys.bodies.find((c) => c.spawned); if (!b) continue;
-      if (b.pos.y > T.roof(b.pos.x, b.pos.z)) return `a ${b.name} thrown from ${p.slice(0, 3).map((v) => v.toFixed(1))} starts above the ceiling, at ${b.pos.toArray().map((v) => v.toFixed(2))}`;
-    }
-    return null;
-  };
-
-  // The pipe and the taps: do they pour, do they stop when turned off, and do they stop at their level?
-  T.pours = () => {
-    const f = window.flood, { sim, S } = f, off = () => { if (S.pipe) f.toggle('pipe'); }, bad = [];
-    // Water in the air still belongs to the room.
-    const all = () => { let v = 0; const d = f.drops.d; for (let i = 0; i < f.drops.n; i++) v += d[i * 10 + 8]; for (let c = 0; c < sim.h.length; c++) if (c % 192 < sim.iDoor) v += sim.h[c] * 0.0025; return v; };
-    const gain = (s) => { const v = all(); T.go(s); return all() - v; };
-    T.fresh(); T.go(1); const on = gain(4); if (on < 0.02) bad.push(`with the pipe open only ${on.toFixed(3)} m3 came in 4 s`);
-    off(); T.go(2); const shut = gain(3); if (shut > on * 0.05) bad.push(`with the pipe shut ${shut.toFixed(3)} m3 still came in 3 s`);
-    if (T.rules.pipe < T.rules.max) { T.fresh(); T.fill(T.rules.pipe + 0.06, 1); T.go(1); const more = gain(3); if (more > 0.02) bad.push(`the pipe should stop at ${T.rules.pipe} m, but ${more.toFixed(3)} m3 more came in`); }
-    return bad.length ? bad.join('; ') : null;
-  };
-
-  // Play, change everything, reset: the next moments must be those of a room just opened.
-  T.resets = () => {
-    const f = window.flood, { S, sim } = f, now = () => { T.go(0.3); return { drops: f.drops.n, volume: sim.volume, valve: f.room.valve?.rotation.z ?? 0 }; };
-    T.fresh(3); const first = now();
-    f.toggle('pipe'); f.toggle('door'); f.toggle('drain'); T.go(5); T.fresh(3);
-    const stale = ['level', 'volume', 'meanDepth', 'drain', 'door'].filter((k) => sim[k] > 1e-6); if (stale.length) return `right after a reset the water still has ${stale.map((k) => `${k} ${sim[k].toFixed(3)}`).join(', ')}`;
-    const again = now(), far = Object.keys(first).filter((k) => Math.abs(again[k] - first[k]) > Math.abs(first[k]) * 0.05 + 0.003);
-    return far.length ? `0.3 s after a reset ${far.map((k) => `${k} is ${again[k].toFixed(3)}, in a new room ${first[k].toFixed(3)}`).join(', ')}` : null;
-  };
-
   // The loop the player really gets: the Play button, frames, slow motion, and the figures on screen.
   T.frames = () => {
     const f = window.flood, $ = (s) => document.querySelector(s), clock = f.gpu.stepM.uniforms.uTime; T.fresh(); f.S.playing = false; $('#cover').style.display = '';

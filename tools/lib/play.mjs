@@ -37,7 +37,7 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}
     const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await page.evaluate('tool.sizes()')).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
     for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS.map((k) => [k, PROPS[k].model]))})`)) F.check(half, `throwing "${n}" would fail, its model is not loaded in this room (${why})`);
-    for (const [f, what] of [['tosses', 'throwing'], ['pours', 'water'], ['resets', 'reset'], ['frames', 'playing']]) { const w = await page.evaluate(`tool.${f}()`); F.check(!w, `${what}: ${w}`); }
+    { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     trouble(F, page);
   } catch (e) { F.check(false, brief(e)); } finally { await page?.close(); }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ROOM, DOOR, WINDOW, STEPS } from './config.js';
-import { makeKit } from './kit.js';
+import { ROOM, DOOR, WINDOW, STEPS } from '../../config.js';
+import { makeKit } from '../../kit.js';
 
 export async function build(scene, renderer) {
   const K = await makeKit(scene, renderer), { std, surf, box, cache, put, prop } = K, { paint, conc } = K.mats;

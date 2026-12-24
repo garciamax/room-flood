@@ -5,8 +5,8 @@ description: Add a new room to room-flood, or rework an existing one. Covers the
 1. `git status` must be clean and `npm run check` must pass before you start.
 2. Decide what makes the water in this room special, and what the engine lacks for it. If it lacks something, build that first: engine only, `npm run check` with every older room unchanged, its own commit if the user wants commits.
 3. `npm run new-room <id> "<Name>"`. The result passes the check, so any later failure comes from your change.
-4. Shape the data in `src/layouts.js`: walls, door, solids, water levels, start. Run `npm run check <id> -- --no-browser` after each step.
-5. Furnish it in `src/<id>.js`. Models and textures are CC0 from Poly Haven, as WebP with a `.s.webp` twin. New objects go in `src/props.js`, then `npm run prop-sizes`.
+4. Shape the data in `src/rooms/<id>/layout.js`: walls, door, solids, water levels, start. Run `npm run check <id> -- --no-browser` after each step.
+5. Furnish it in `src/rooms/<id>/build.js`; parts only this room uses go in files beside it. Models and textures are CC0 from Poly Haven, as WebP with a `.s.webp` twin. New objects go in `src/props.js`, then `npm run prop-sizes`.
 6. Look at it: `npm run shots -- <id> <x,y,z,yaw,pitch> ... --door 6`. Check scale, gaps, floating or sunken furniture, light, and water against every kind of wall.
 7. `npm run play <id> 1-20`, then `npm run menu-picture -- <id> <view>`, and a line in README.md that describes the room.
 8. `npm run check` in full. Older rooms must be unchanged.

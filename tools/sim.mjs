@@ -1,4 +1,4 @@
-// Floods and drains one room without a browser, with the game's own water, physics and player.
+// Plays one room without a browser: the real game from src/game.js, only without its picture and sound.
 // Used by check.mjs, one process per room, because a room's layout is fixed when its modules load.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,9 +9,9 @@ globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const THREE = await import('three');
-const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, ceilingAt } = await import('../src/config.js');
-const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { Player } = await import('../src/player.js');
-const { Particles } = await import('../src/particles.js'), { Fixtures } = await import('../src/fixtures.js'), { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
+const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, ceilingAt } = await import('../src/config.js');
+const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { createGame } = await import('../src/game.js');
+const { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
 
 const DT = 1 / 30, sim = new WaterSim(), phys = await Physics.create(sim), at = (i, j) => [DOMAIN.x + (i + 0.5) * DX, DOMAIN.z + (j + 0.5) * DX];
@@ -30,10 +30,19 @@ F.check(!apart.length, `water and collisions disagree about the floor in ${apart
 // Water alone: whatever is poured in stays, to a tenth of a percent.
 { for (let q = 0; q < 40; q++) sim.addWater(DRAIN.x, DRAIN.z, 0.02); const v = water(); for (let t = 0; t < 3; t += DT) sim.step(DT); F.check(Math.abs(water() - v) < v * 0.001, `water is not conserved: ${v.toFixed(3)} m3 became ${water().toFixed(3)} m3`); sim.reset(); }
 
-for (const [name, pos, rot] of LAYOUT) { const half = SIZES[name]; if (!half) { F.check(false, `the size of "${name}" is not known: npm run prop-sizes`); continue; } phys.add(new THREE.Group(), { ...PROPS[name], half: new THREE.Vector3(...half), pos, rot, name }); }
-const player = new Player(phys, sim, new THREE.PerspectiveCamera()), drops = new Particles(sim), taps = new Fixtures(sim, drops), on = {};
-const step = () => { taps.step(DT, on); player.step(DT, {}); phys.step(DT); phys.splashes.length = phys.splats.length = phys.knocks.length = 0; drops.step(DT, phys.bodies); drops.splats.length = 0; sim.applyDisplacement(); sim.step(DT); };
+// The game, with plain boxes for looks. Everything starts turned off.
+const missing = [...new Set([...LAYOUT.map(([k]) => k), ...TOSS])].filter((k) => !SIZES[k]);
+if (!F.check(!missing.length, `the size of ${missing.join(', ')} is not known: npm run prop-sizes`)) { console.log(JSON.stringify(F)); process.exit(0); }
+const half = new Map(Object.entries(PROPS).filter(([k]) => SIZES[k]).map(([k, p]) => [p.model, new THREE.Vector3(...SIZES[k])]));
+const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), quiet = { start() {}, splash() {}, knock() {} }; camera.add(nozzle);
+const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (model) => ({ mesh: new THREE.Group(), half: half.get(model) }) };
+const game = createGame({ sim, phys, room: room3d, camera, sound: quiet, nozzle }), { S, now, player, drops } = game;
+const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; now.valve = 0; };
+const step = () => { game.tick(DT); drops.splats.length = phys.splats.length = 0; };
 const run = (seconds, until = () => false) => { let t = 0; for (; t < seconds && !until(); t += DT) step(); return t; };
+// How a room just opened begins, to compare a reset with later.
+const begin = () => { run(0.3); return { drops: drops.n, volume: sim.volume, valve: now.valve }; }, opened = begin();
+game.reset(); off();
 
 // Does anything start out inside something else? Collision shapes are rough, so a few centimetres do not count.
 phys.world.step(); const parts = [], fixed = [];
@@ -64,9 +73,9 @@ F.check(!loose.length, `not at rest where the layout puts them: ${loose.map((b) 
 
 // Every tap fills its vessel until it runs over.
 const vessels = FIXTURES.filter((f) => BASINS.some((b) => b.id === f.id));
-if (vessels.length) { for (const f of vessels) on[f.id] = true; const over = new Set(), t = run(30, () => { for (const u of sim.cups) if (u.spill > 0.004) over.add(u.B.id); return over.size >= vessels.length; }); for (const f of vessels) F.check(over.has(f.id), `the ${f.id} does not run over within 30 s`); F.note('taps run over s', round(t, 0)); for (const f of vessels) on[f.id] = false; }
+if (vessels.length) { for (const f of vessels) S[f.id] = true; const over = new Set(), t = run(30, () => { for (const u of sim.cups) if (u.spill > 0.004) over.add(u.B.id); return over.size >= vessels.length; }); for (const f of vessels) F.check(over.has(f.id), `the ${f.id} does not run over within 30 s`); F.note('taps run over s', round(t, 0)); for (const f of vessels) S[f.id] = false; }
 
-sim.door = 1; let peak = 0; const flooded = run(75, () => { peak = Math.max(peak, sim.level); return sim.level >= FLOOD.door * 0.98; });
+S.door = true; let peak = 0; const flooded = run(75, () => { peak = Math.max(peak, sim.level); return sim.level >= FLOOD.door * 0.98; });
 F.check(sim.level >= FLOOD.door * 0.98, `the door should flood the room to ${FLOOD.door} m, after 75 s it is at ${sim.level.toFixed(2)} m`); run(3); peak = Math.max(peak, sim.level);
 F.check(peak <= FLOOD.max + 0.05, `the water rose to ${peak.toFixed(2)} m, above the maximum of ${FLOOD.max} m`); F.check([sim.h, sim.u, sim.w].every((a) => a.every(Number.isFinite)), 'the water has invalid numbers');
 F.note('flooded s', round(flooded, 0));
@@ -78,5 +87,29 @@ const turn = new THREE.Vector3(), above = (b) => { let low = 9; for (let k = 0; 
 const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (rel < 0.9 && b.wet > 0.98 && above(b) < 0.08) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15); });
 F.check(!odd.length, `should float but lies on the floor, or the other way round: ${odd.map(place).join('; ')}`);
 
-sim.door = 0; sim.drain = 1; const drained = run(90, () => sim.volume < 0.15); F.check(sim.volume < 0.15, `after 90 s the drain has left ${sim.volume.toFixed(2)} m3`); F.note('drained s', round(drained, 0));
-console.log(JSON.stringify(F)); process.exit(0);
+S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15); F.check(sim.volume < 0.15, `after 90 s the drain has left ${sim.volume.toFixed(2)} m3`); F.note('drained s', round(drained, 0));
+F.note('drained s', round(drained, 0));
+
+// Everything was moved, opened and wet. After a reset the room must go the way it went at first.
+{ game.reset(); const stale = ['level', 'volume', 'meanDepth', 'drain', 'door'].filter((k) => sim[k] > 1e-6); F.check(!stale.length, `right after a reset the water still has ${stale.map((k) => `${k} ${sim[k].toFixed(3)}`).join(', ')}`);
+  const lost = phys.bodies.filter((b) => b.spawned || b.pos.distanceTo(new THREE.Vector3(...b.home.pos)) > 1e-3); F.check(!lost.length, `reset does not put back ${lost.map(place).join('; ')}`);
+  const b = begin(), far = Object.keys(opened).filter((k) => Math.abs(opened[k] - b[k]) > Math.abs(opened[k]) * 0.05 + 0.003);
+  F.check(!far.length, `0.3 s after a reset ${far.map((k) => `${k} is ${b[k].toFixed(3)}, in a room just opened ${opened[k].toFixed(3)}`).join(', ')}`); }
+
+// The pipe and the taps: do they pour, stop when turned off, and stop at their level? Water in the air counts too.
+{ const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t) => { const v = all(); run(t); return all() - v; };
+  game.reset(); run(1); const on = gain(4); F.check(on > 0.02, `with the pipe open only ${on.toFixed(3)} m3 came in 4 s`); F.note('pipe l/s', round(on * 250, 0));
+  game.toggle('pipe'); run(2); const shut = gain(3); F.check(shut < on * 0.05, `with the pipe shut ${shut.toFixed(3)} m3 still came in 3 s`);
+  if (FLOOD.pipe < FLOOD.max) { game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(1); const more = gain(3); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); } }
+
+// Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.
+{ const spots = [], bad = [], throwOne = (x, y, z, yaw) => {
+    game.reset(); off(); S.tool = 3; S.playing = S.lmb = true; player.step = () => { camera.position.set(x, y, z); camera.rotation.set(0, yaw, 0, 'YXZ'); }; player.step(); step(); S.lmb = false;
+    const b = phys.bodies.find((c) => c.spawned), roof = b && ceilingAt(b.pos.x, b.pos.z); if (!b) bad.push(`nothing is thrown from ${[x, y, z].map((v) => v.toFixed(1))}`); else if (b.pos.y > roof || b.pos.y < 0) bad.push(`${place(b)}, thrown from ${[x, y, z].map((v) => v.toFixed(1))}, is above the ceiling or under the floor`); };
+  for (let x = ROOM.x0 + 0.4; x < ROOM.x1 - 0.3; x += 0.3) for (let z = ROOM.z0 + 0.4; z < ROOM.z1 - 0.3; z += 0.3) {
+    const y = sim.b[sim.cell(x, z)]; if (y > 0.9) continue;
+    for (let a = 0; a < 8; a++) { const yaw = (a * Math.PI) / 4, p = x - Math.sin(yaw) * 0.8, q = z - Math.cos(yaw) * 0.8; if (p > ROOM.x0 + 0.5 && p < ROOM.x1 - 0.5 && q > ROOM.z0 + 0.5 && q < ROOM.z1 - 0.5 && sim.b[sim.cell(p, q)] > ceilingAt(p, q) - 0.75) spots.push([x, y + 1.6, z, yaw]); }
+  }
+  const own = player.step, every = Math.ceil(spots.length / 40); for (const p of spots.filter((_, i) => i % every === 0)) throwOne(...p); throwOne(START.pos[0], START.pos[1] + 0.72, START.pos[2], START.yaw); player.step = own;
+  F.check(!bad.length, `throwing: ${bad.slice(0, 3).join('; ')}`); }
+console.log(JSON.stringify(F));

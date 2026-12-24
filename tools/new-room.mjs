@@ -4,30 +4,33 @@ import path from 'node:path';
 import { ROOT, ROOMS, run } from './lib/util.mjs';
 
 const [id, name] = process.argv.slice(2); if (!/^[a-z][a-z0-9]*$/.test(id ?? '') || !name || /['`\\]/.test(name)) { console.error('npm run new-room <id> "<Name>", the id in small letters'); process.exit(2); }
-const file = path.join(ROOT, 'src', `${id}.js`); if (ROOMS.includes(id) || fs.existsSync(file)) { console.error(`${id} exists already`); process.exit(2); }
-const edit = (f, find, put) => { const p = path.join(ROOT, f), s = fs.readFileSync(p, 'utf8'), i = s.lastIndexOf(find); if (i < 0) throw new Error(`${f}: cannot find ${find}`); return () => fs.writeFileSync(p, s.slice(0, i) + put + s.slice(i + find.length)); };
-const layout = `  ${id}: {
-    name: '${name}',
-    ROOM: { x0: -4, x1: 4, z0: -3, z1: 3, h: 2.8 },
-    DOOR: { x: 4, z0: 0.9, z1: 1.9, y0: 0, y1: 2.1, end: 5.55, swing: 1.72 },
-    WINDOW: { x0: -1.2, x1: 1.2, y0: 1, y1: 2.35, z: -3 },
-    PIPE: { x: -3.88, z: 0.35, burst: 1.95, valve: 1.15 },
-    DRAIN: { x: 0.5, z: 1.2, r: 0.2 },
-    STEPS: [],
-    SOLIDS: [],
-    FLOOD: { behind: 2, rate: 2.4, door: 1.95, pipe: 2.3, max: 2.55 },
-    LIGHT: { exposure: 1.5, under: 1.9, ambient: 1 },
-    START: { pos: [1.4, 0.88, 2], yaw: 0.3, pitch: -0.14 },
-    LAYOUT: [
-      ['duck', [-0.4, 0.16, 0.15], -0.7], ['crate', [-1.8, 0.19, -1.6], 0.3],
-    ],
-    TOSS: ['duck', 'crate'],
-  },
+const home = path.join(ROOT, 'src/rooms', id); if (ROOMS.includes(id) || fs.existsSync(home)) { console.error(`${id} exists already`); process.exit(2); }
+// Changes the last place where the text is found. Nothing is written before every place is found.
+const texts = new Map(), edit = (f, find, put) => {
+  const p = path.join(ROOT, f), s = texts.get(p) ?? fs.readFileSync(p, 'utf8'), i = s.lastIndexOf(find); if (i < 0) throw new Error(`${f}: cannot find ${find}`);
+  texts.set(p, s.slice(0, i) + put + s.slice(i + find.length));
+};
+const layout = `export default {
+  name: '${name}',
+  ROOM: { x0: -4, x1: 4, z0: -3, z1: 3, h: 2.8 },
+  DOOR: { x: 4, z0: 0.9, z1: 1.9, y0: 0, y1: 2.1, end: 5.55, swing: 1.72 },
+  WINDOW: { x0: -1.2, x1: 1.2, y0: 1, y1: 2.35, z: -3 },
+  PIPE: { x: -3.88, z: 0.35, burst: 1.95, valve: 1.15 },
+  DRAIN: { x: 0.5, z: 1.2, r: 0.2 },
+  STEPS: [],
+  SOLIDS: [],
+  FLOOD: { behind: 2, rate: 2.4, door: 1.95, pipe: 2.3, max: 2.55 },
+  LIGHT: { exposure: 1.5, under: 1.9, ambient: 1 },
+  START: { pos: [1.4, 0.88, 2], yaw: 0.3, pitch: -0.14 },
+  LAYOUT: [
+    ['duck', [-0.4, 0.16, 0.15], -0.7], ['crate', [-1.8, 0.19, -1.6], 0.3],
+  ],
+  TOSS: ['duck', 'crate'],
 };
 `;
 const builder = `import * as THREE from 'three';
-import { ROOM, DOOR, WINDOW } from './config.js';
-import { makeKit } from './kit.js';
+import { ROOM, DOOR, WINDOW } from '../../config.js';
+import { makeKit } from '../../kit.js';
 
 export async function build(scene, renderer) {
   const K = await makeKit(scene, renderer), { surf, box, prop } = K, { conc } = K.mats;
@@ -54,7 +57,10 @@ export async function build(scene, renderer) {
   return { sun, sky, bulb, door, valve, grate, prop };
 }
 `;
-const writes = [edit('src/layouts.js', '};\n', layout), edit('src/main.js', `import('./${ROOMS.at(-1)}.js') };`, `import('./${ROOMS.at(-1)}.js'), ${id}: () => import('./${id}.js') };`), edit('README.md', ' to the address to go straight to one.', `, or \`?room=${id}\` to the address to go straight to one.`)];
-for (const w of writes) w(); fs.writeFileSync(file, builder);
+edit('src/layouts.js', `/layout.js';\n`, `/layout.js';\nimport ${id} from './rooms/${id}/layout.js';\n`);
+edit('src/layouts.js', '};\n', `  ${id},\n};\n`);
+edit('README.md', ' to the address to go straight to one.', `, or \`?room=${id}\` to the address to go straight to one.`);
+for (const [p, s] of texts) fs.writeFileSync(p, s);
+fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, 'layout.js'), layout); fs.writeFileSync(path.join(home, 'build.js'), builder);
 const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/menu-picture.mjs'), id]); console.log(text.trim()); if (code) process.exit(1);
-console.log(`Added src/${id}.js and the "${id}" entry in src/layouts.js. Shape them, reword the README, then: npm run check`); process.exit(0);
+console.log(`Added src/rooms/${id} with layout.js and build.js, and listed it in src/layouts.js. Shape them, reword the README, then: npm run check`); process.exit(0);

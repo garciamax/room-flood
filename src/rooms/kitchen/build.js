@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ROOM, DOOR, WINDOW, PIPE, SOLIDS, CUPBOARDS, HUNG } from './config.js';
-import { makeKit } from './kit.js';
+import { ROOM, DOOR, WINDOW, PIPE, SOLIDS, CUPBOARDS, HUNG } from '../../config.js';
+import { makeKit } from '../../kit.js';
 
 export async function build(scene, renderer) {
   const K = await makeKit(scene, renderer), { std, surf, box, cyl, cache, put, prop } = K, { paint, doorPaint, copper, brass, steel, dark, conc } = K.mats;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ROOM, DOOR, WINDOW, PIPE, STEPS, HUNG, SOLIDS, ROCKS, HEAPS, floorAt, heapAt, clamp } from './config.js';
-import { makeKit } from './kit.js';
-import { LITE } from './device.js';
+import { ROOM, DOOR, WINDOW, PIPE, STEPS, HUNG, SOLIDS, ROCKS, HEAPS, floorAt, heapAt, clamp } from '../../config.js';
+import { makeKit } from '../../kit.js';
+import { LITE } from '../../device.js';
 import { noise, cleats, slab, joint, cave, lump, rocky } from './rock.js';
 
 const FINE = LITE ? 0 : 1;                        // detail of the small stones

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ROOM, DOOR, WINDOW, BASINS, HUNG, SOLIDS } from './config.js';
-import { makeKit } from './kit.js';
-import { loft, bowl, ringPoint } from './basins.js';
-import { glassMaterial } from './glass.js';
+import { ROOM, DOOR, WINDOW, BASINS, HUNG, SOLIDS } from '../../config.js';
+import { makeKit } from '../../kit.js';
+import { loft, bowl, ringPoint } from '../../basins.js';
+import { glassMaterial } from '../../glass.js';
 import { liner } from './liner.js';
 import { yacht } from './yacht.js';
-import { LITE } from './device.js';
+import { LITE } from '../../device.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 
