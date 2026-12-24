@@ -48,7 +48,8 @@ function straps() {
       list.push(new THREE.SphereGeometry(0.012, 8, 6).translate(x, y, s * (W + 0.03)));
     }
     // buffers with a ring to pull it by, and the bearings
-    bar(s * (L + 0.09), s * (L + 0.115), LO - 0.14, LO - 0.01, -0.27, 0.27);
+    const out = s * (L + 0.1025);
+    bar(out - 0.0125, out + 0.0125, LO - 0.14, LO - 0.01, -0.27, 0.27);
     list.push(new THREE.TorusGeometry(0.035, 0.009, 8, 20).translate(s * (L + 0.14), LO - 0.08, 0));
     for (const x of [-0.28, 0.28]) bar(x - 0.045, x + 0.045, 0.2, LO - 0.1, s * 0.22 - 0.02, s * 0.22 + 0.02);
   }
