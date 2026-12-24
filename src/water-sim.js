@@ -4,7 +4,7 @@
 import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, DRAIN, FLOOD, clamp, floorAt, heapAt, inRock } from './config.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
-const WALL = 10;
+const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does not count towards the level
 const over = ({ box: b, round: r }, x, z) => (r ? Math.hypot(x - r[0], z - r[1]) < r[2] : x > b[0] && x < b[1] && z > b[2] && z < b[3]);
 
 export class WaterSim {
@@ -288,12 +288,12 @@ export class WaterSim {
       if (d < 0.002) { foam[c] *= 0.9; continue; }
       const o = i + j * S, uu = (u[o] + u[o + 1]) / 2, ww = (w[c] + w[c + NX]) / 2, sp = Math.hypot(uu, ww);
       const e = b[c] + d;
-      const drop = Math.max(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) - e;
+      const fall = (n) => (h[n] > 0.002 ? b[n] + h[n] : -1), drop = Math.max(fall(c - 1), fall(c + 1), fall(c - NX), fall(c + NX)) - e;   // only from wet ground: a dry table sheds nothing
       const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
       const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
       foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5);
       if (d > 0.015 && src > 1.6) this.fronts.push(c);
-      if (i < this.iDoor && b[c] < 1) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
+      if (i < this.iDoor && b[c] < LOW) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
     }
     this.volume = vol * AREA;
     this.level = vol > 1 ? volEta / vol : 0;
@@ -305,7 +305,8 @@ export class WaterSim {
   pack() {
     const { b, h, foam, wet, flag, texA, texB, u, w } = this, S = NX + 1, hideDoor = this.door < 0.02;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && !(hideDoor && i >= this.iDoor);
+      // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.
+      const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
       flag[c] = on ? 1 : 0;
       texA[q] = on ? b[c] + h[c] : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
       const o = i + j * S;

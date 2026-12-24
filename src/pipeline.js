@@ -191,7 +191,7 @@ export class Pipeline {
           float nv = clamp(dot(n, V), 0., 1.), F = .05 + .95 * pow(1. - nv, 3.2); vec3 R = reflect(-vw, nw);
           vec3 bg = texture2D(tB, clamp(vUv - n.xy * .06 / max(.5, p.r), .001, .999)).rgb, env = textureLod(tEnv, R, 1.).rgb;
           float sun = sunWindow(W), nh = max(0., dot(nw, normalize(vw + SUN_L)));
-          vec3 d = mix(bg * vec3(.93, .97, .98), env, F) + (vec3(.66, .7, .7) * uAmb * (.035 + .05 * max(0., nw.y)) + uSunColor * sun * .02) + uSunColor * sun * pow(nh, 160.) * .8;
+          vec3 d = mix(bg * vec3(.93, .97, .98), env, F) + (vec3(.66, .7, .7) * uAmb * (.035 + .05 * max(0., nw.y)) + uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
           c = mix(c, d, .94);
         }
         gl_FragColor = vec4(c, 1.);

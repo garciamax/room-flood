@@ -16,7 +16,7 @@ import { touchControls } from './touch.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#view');
 const S = { pipe: true, door: false, drain: false, slow: false, tool: 1, playing: false, lmb: false, look: false, noLock: false, touch: TOUCH };
-const BUILD = { living: () => import('./living.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js'), mine: () => import('./mine.js') };
+const BUILD = { living: () => import('./living.js'), kitchen: () => import('./kitchen.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js'), mine: () => import('./mine.js') };
 const key = {}, dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 async function boot() {
@@ -140,14 +140,17 @@ async function boot() {
     nozzle.position.x = Math.min(0.2, 0.38 * half * camera.aspect * 0.72); camera.updateProjectionMatrix(); pipe.resize(w * quality, h * quality); };
   addEventListener('resize', resize); resize(); paint();
 
-  const jetO = new THREE.Vector3(PIPE.x + 0.05, PIPE.burst, PIPE.z), jetD = new THREE.Vector3(), J = { rise: 0.22, side: 0.12, speed: 6.2, spread: 0.2, flow: 0.16, rate: 3200, size: 0.0095, mouth: 0, mist: 0.3, ...PIPE.jet };
+  const jetO = new THREE.Vector3(...(PIPE.jet?.from ?? [PIPE.x + 0.05, PIPE.burst, PIPE.z])), jetD = new THREE.Vector3(), jetP = new THREE.Vector3(), J = { rise: 0.22, side: 0.12, speed: 6.2, spread: 0.2, flow: 0.16, rate: 3200, size: 0.0095, mouth: 0, mist: 0.3, ...PIPE.jet }, [ja, jb, jc] = J.dir ?? [1, J.rise, J.side], jetW = {};
   const tick = (dt) => {
     U.uTime.value += dt; cool -= dt;
     doorT = clamp(doorT + (S.door ? dt * 1.5 : -dt * 1.1) * (DOOR.lift ? 0.4 : 1), 0, 1); const e = doorT * doorT * (3 - 2 * doorT);
     if (DOOR.lift) { sim.door = e; room.door.position.y = DOOR.y0 + e * DOOR.lift; phys.door.setTranslation({ x: DOOR.x + 0.04, y: (DOOR.y0 + DOOR.y1) / 2 + e * DOOR.lift, z: (DOOR.z0 + DOOR.z1) / 2 }); }
     else { sim.door = doorT; room.door.rotation.y = -e * DOOR.swing; phys.door.setEnabled(doorT < 0.3); }
     drainT += ((S.drain ? 1 : 0) - drainT) * Math.min(1, dt * 4); sim.drain = drainT > 0.01 ? drainT : 0; valveT += ((S.pipe ? 1 : 0) - valveT) * Math.min(1, dt * 3); room.valve.rotation.z = valveT * 5;
-    if (valveT > 0.05 && sim.level < FLOOD.pipe) { jetD.set(1, J.rise + Math.sin(U.uTime.value * 7) * 0.02, J.side + Math.sin(U.uTime.value * 5.3) * 0.03).normalize(); drops.jet(jetO, jetD, J.speed * valveT, J.spread, J.flow * valveT, dt, J.rate * valveT, J.size, J.mouth, J.mist); }
+    if (valveT > 0.05 && sim.level < FLOOD.pipe) { jetD.set(ja, jb + Math.sin(U.uTime.value * 7) * 0.02, jc + Math.sin(U.uTime.value * 5.3) * 0.03).normalize(); 
+      let force = J.speed * valveT; jetP.copy(jetO);
+      if (jb > ja) { sim.sample(jetO.x, jetO.z, jetW); const over = clamp(jetW.eta - jetO.y, 0, 2); if (over) { jetP.y += over + 0.02; force *= Math.exp(-over * 1.6); } }   // straight up, it still breaks through the water above it
+      drops.jet(jetP, jetD, force, J.spread, J.flow * valveT, dt, J.rate * valveT, J.size, J.mouth, J.mist); }
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) {
       if (S.tool === 1) { nozzle.localToWorld(tmp.set(0, 0, -0.16)); tmp2.copy(camera.position).addScaledVector(dir, 6).sub(tmp).normalize(); drops.carry2 ??= 0; const c = drops.carry; drops.carry = drops.carry2; drops.jet(tmp, tmp2, 10.5, 0.14, 0.07, dt, 3000, 0.0085); drops.carry2 = drops.carry; drops.carry = c; }

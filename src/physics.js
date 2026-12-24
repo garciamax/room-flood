@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, ROCKS, HEAPS, SOLIDS, clamp, vaultAt } from './config.js';
+import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, CUPBOARDS, ROCKS, HEAPS, SOLIDS, clamp, vaultAt } from './config.js';
 
 const q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Euler(), W = {};
 const turn = (rot) => (Array.isArray(rot) ? q.setFromEuler(e.set(...rot, 'YXZ')) : q.setFromAxisAngle(v.set(0, 1, 0), rot));   // a yaw, or a full tilt
@@ -23,7 +23,7 @@ export class Physics {
     for (const [a, b, c, d, t] of STEPS) box(a, b, 0, t, c, d);
     for (const [a, b, c, d, t0, t1] of RAMPS) hull([a, 0, c, a, 0, d, b, 0, c, b, 0, d, a, t0, c, a, t0, d, b, t1, c, b, t1, d]);
     for (const [a, b, c, d, t0, t1] of BANKS) hull([a, -0.1, c, a, -0.1, d, b, -0.1, c, b, -0.1, d, a, t0, c, b, t0, c, a, t1, d, b, t1, d]);
-    for (const s of HUNG) box(...s);
+    for (const s of [...HUNG, ...CUPBOARDS]) box(...s);
     for (const [a, b, c, d] of ROCKS) box(a, b, 0, h, c, d);
     for (const [x, z, r, t] of HEAPS) w.createCollider(RAPIER.ColliderDesc.cone(t / 2, r).setTranslation(x, t / 2, z).setFriction(0.9));
     if (VAULT) {                                  // slices along the tunnel, with a gap for the grate

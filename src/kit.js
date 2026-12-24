@@ -119,7 +119,7 @@ export async function makeKit(scene, renderer) {
   const load = (names) => Promise.all(names.map(async (n) => {
     const m = (await gl.loadAsync(`${BASE}models/${n}/model.gltf`)).scene;
     if (n === 'football') m.getObjectByName('football_deflated')?.removeFromParent();
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (/glass/.test(o.material.name)) { Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false }); o.castShadow = false; return; } floodify(o.material, { porous: /plastic|duck|football/.test(n) ? 0.05 : 0.4 }); } });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (/glass/.test(o.material.name)) { Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false }); o.castShadow = false; return; } floodify(o.material, { porous: /plastic|duck|football|jug|tea_set|stove|enamel|brass|clock|food|lemon/.test(n) ? 0.05 : 0.4 }); } });
     cache[n] = m;
   }));
   const put = (n, px, py, pz, ry = 0) => { const m = cache[n].clone(); m.position.set(px, py, pz); m.rotation.y = ry; scene.add(m); return m; };

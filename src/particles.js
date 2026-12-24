@@ -1,6 +1,6 @@
 // Ballistic droplets. "Liquid" drops carry volume and return it to the grid when they
 // land; "mist" is purely visual.
-import { ROOM, WELL, DX, NX, DOOR, clamp, inWell, ceilingAt } from './config.js';
+import { ROOM, WELL, DX, NX, DOOR, clamp, CUPBOARDS, inWell, ceilingAt } from './config.js';
 import { LITE } from './device.js';
 
 export const MAX = 9000;
@@ -68,7 +68,9 @@ export class Particles {
       if (z > ROOM.z1 - 0.02) { z = ROOM.z1 - 0.02; vz *= -0.12; hitWall = true; }
       if (WELL && py > ROOM.h && x < ROOM.x1 && inWell(px, pz) && !inWell(x, z)) { x = clamp(x, WELL.x0 + 0.02, WELL.x1 - 0.02); z = clamp(z, WELL.z0 + 0.02, WELL.z1 - 0.02); vx *= -0.12; vz *= -0.12; hitWall = true; }
       const top0 = x < ROOM.x1 ? ceilingAt(x, z) : DOOR.y1;
-      if (y > top0 - 0.02) { y = top0 - 0.02; vy *= -0.1; hitWall = true; }
+      if (y > top0 - 0.02) { if (vy > 1) { d[o + 6] *= 0.65; vx += rnd(1.1); vz += rnd(1.1); } y = top0 - 0.02; vy *= -0.1;   // a jet shatters on the ceiling
+        hitWall = true; }
+      for (const [a, e, y0, y1, c, f] of CUPBOARDS) if (y > y0 && y < y1 && x > a && x < e && z > c && z < f) { x = px; y = py; z = pz; vx *= -0.12; vz *= -0.12; hitWall = true; }
       if (hitWall) { vx = vx * 0.6 + rnd(0.5); vy = vy * 0.55 + rnd(0.4); vz = vz * 0.6 + rnd(0.5); }
       if (!mist && bodies) for (const B of bodies) {
         const dx = x - B.pos.x, dy = y - B.pos.y, dz = z - B.pos.z;
