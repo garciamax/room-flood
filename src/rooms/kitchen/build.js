@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ROOM, DOOR, WINDOW, PIPE, SOLIDS, CUPBOARDS, HUNG } from '../../config.js';
 import { makeKit } from '../../kit.js';
 
@@ -17,8 +16,6 @@ export async function build(scene, renderer) {
   const sage = std({ color: 0x8a9c80, roughness: 0.45 }, { porous: 0.15 });
   const china = std({ color: 0xf4f2ec, roughness: 0.12 }, { porous: 0 });
   const chrome = std({ color: 0xdde1e2, roughness: 0.13, metalness: 1 }, { porous: 0 });
-  const enamel = std({ color: 0xa5301f, roughness: 0.2 }, { porous: 0 });
-  const rubber = std({ color: 0x2a2a28, roughness: 0.7 }, { porous: 0.1 });
   doorPaint.color.set(0x5c7f6a);
 
   const { x0, x1, z0, z1, h } = ROOM, T = 0.24, w = WINDOW, d = DOOR;
@@ -109,23 +106,9 @@ export async function build(scene, renderer) {
   K.addWindow(); const door = K.addDoor(), grate = K.addDrain();
   const { sun, sky } = K.addDaylight(), lx = (ix0 + ix1) / 2, lz = (iz0 + iz1) / 2, bulb = K.addBulb(0xffcf95, 9, lx, h - 0.98, lz);
 
-  // --- things that float (or do not). The tap that came off:
-  const tap = (cache.torn_tap = new THREE.Group()), neck = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.16, 0], [0, 0.24, 0.02], [0, 0.29, 0.08], [0, 0.29, 0.14], [0, 0.24, 0.19], [0, 0.2, 0.195]].map((p) => new THREE.Vector3(...p)));
-  merge([new THREE.TubeGeometry(neck, 48, 0.013, 16), new THREE.CylinderGeometry(0.019, 0.019, 0.05, 24).translate(0, 0.02, 0), new THREE.CylinderGeometry(0.017, 0.017, 0.022, 24).translate(0, 0.195, 0.195)], chrome, tap);
-
-  const fridge = (cache.fridge = new THREE.Group()), rb = (a, b, c, r, x, y, z) => new RoundedBoxGeometry(a, b, c, 5, r).translate(x, y, z), fw = 0.62, split = 0.41;
-  merge([rb(fw, 1.58, 0.55, 0.05, 0, 0.83, -0.05), rb(fw, 1.58 - split - 0.012, 0.09, 0.04, 0, 0.04 + (1.58 - split - 0.012) / 2, 0.275), rb(fw, split, 0.09, 0.04, 0, 1.62 - split / 2, 0.275)], enamel, fridge);
-  merge([new THREE.BoxGeometry(fw - 0.07, 1.5, 0.012).translate(0, 0.83, 0.228), new THREE.BoxGeometry(fw - 0.1, 0.04, 0.4).translate(0, 0.02, -0.04)], rubber, fridge);
-  const pull = (y0, y1) => [new THREE.CapsuleGeometry(0.012, y1 - y0, 6, 16).translate(-0.235, (y0 + y1) / 2, 0.362), ...[y0, y1].map((y) => new THREE.CylinderGeometry(0.009, 0.012, 0.045, 14).rotateX(Math.PI / 2).translate(-0.235, y, 0.338))].map((g) => (g.index ? g.toNonIndexed() : g));
-  merge([...pull(0.8, 1.1), ...pull(1.27, 1.42), new THREE.CapsuleGeometry(0.008, 0.13, 4, 12).rotateZ(Math.PI / 2).translate(0.15, 1.5, 0.32).toNonIndexed()], chrome, fridge);
-  const coil = []; for (let i = 0; i < 13; i++) coil.push(new THREE.CylinderGeometry(0.005, 0.005, fw - 0.12, 8).rotateZ(Math.PI / 2).translate(0, 0.35 + i * 0.09, -0.334)); for (const s of [-1, 1]) coil.push(new THREE.CylinderGeometry(0.006, 0.006, 1.12, 8).translate(s * (fw / 2 - 0.06), 0.89, -0.334)); merge(coil, dark, fridge);
-
-  await Promise.all([K.outside, K.load(['electric_stove', 'painted_wooden_cabinet_02', 'modern_ceiling_lamp_01', 'wall_clock', 'hanging_picture_frame_01', 'food_apple_01', 'lemon', 'pot_enamel_01', 'brass_pan_01', 'jug_01', 'wooden_cutting_board', 'wooden_spoon', 'bar_chair_round_01', 'long_life_food', 'tea_set_01',
-    'painted_wooden_chair_01', 'wooden_table_02', 'rubber_duck_toy', 'cardboard_box_01', 'wicker_basket_01', 'plastic_bottle_gallon', 'potted_plant_02', 'potted_plant_04'])]);
-  // single pieces out of the sets
-  const pick = (name, set, ...nodes) => { const g = (cache[name] = new THREE.Group()), o = cache[set].getObjectByName(nodes[0]).position; for (const n of nodes) { const m = cache[set].getObjectByName(n).clone(); m.position.sub(o); g.add(m); } };
-  pick('milk', 'long_life_food', 'long_life_food_milk'); pick('beans', 'long_life_food', 'long_life_food_beans'); pick('tomatoes', 'long_life_food', 'long_life_food_tomatoes');
-  pick('cup', 'tea_set_01', 'tea_set_01_cup_small_01'); pick('plate', 'tea_set_01', 'tea_set_01_plate_large_circular_03'); pick('teapot', 'tea_set_01', 'tea_set_01_teapot_01', 'tea_set_01_teapot_01_lid');
+  await Promise.all([K.outside, K.load([
+    'electric_stove', 'painted_wooden_cabinet_02', 'modern_ceiling_lamp_01', 'wall_clock', 'hanging_picture_frame_01',
+  ])]);
 
   const [ax, bx] = solid('stove'); put('electric_stove', (ax + bx) / 2, 0, z0 + 0.335);
   const dr = solid('dresser'); put('painted_wooden_cabinet_02', x1 - 0.35, 0, (dr[2] + dr[3]) / 2, -Math.PI / 2);
@@ -133,8 +116,8 @@ export async function build(scene, renderer) {
   put('wall_clock', 3.15, 1.75, z0); put('hanging_picture_frame_01', x0 + 0.005, 1.6, 1.2, Math.PI / 2); put('hanging_picture_frame_01', 1.5, 1.6, z1 - 0.005, Math.PI);
   // crockery that is too heavy to float
   const c = (dr[2] + dr[3]) / 2;
-  for (const [n, x, y, z, a] of [['plate', 3.8, 1.579, c - 0.24, 0], ['plate', 3.8, 1.594, c - 0.24, 1], ['plate', 3.8, 1.609, c - 0.24, 2], ['teapot', 3.8, 1.579, c + 0.1, -2], ['cup', 3.78, 1.893, c - 0.25, -1], ['cup', 3.79, 1.893, c - 0.08, -1.4], ['cup', 3.78, 1.893, c + 0.1, -0.9], ['cup', 3.8, 1.893, c + 0.27, -1.2], ['jug_01', 3.78, 1.166, c + 0.2, -2.2], ['pot_enamel_01', 3.76, 1.166, c - 0.18, 1.4], ['plate', 3.8, 2.188, c + 0.15, 0], ['plate', 3.8, 2.203, c + 0.15, 1],
-    ['jug_01', ha + 0.35, ht, he - 0.11, 2.6], ['beans', ha + 0.68, ht, he - 0.1, 3.3], ['tomatoes', ha + 0.82, ht, he - 0.1, 2.9], ['tomatoes', ha + 0.96, ht, he - 0.11, 3.6], ['teapot', hb - 0.35, ht, he - 0.1, 2]]) put(n, x, y, z, a);
+  for (const [n, x, y, z, a] of [['plate', 3.8, 1.579, c - 0.24, 0], ['plate', 3.8, 1.594, c - 0.24, 1], ['plate', 3.8, 1.609, c - 0.24, 2], ['teapot', 3.8, 1.579, c + 0.1, -2], ['cup', 3.78, 1.893, c - 0.25, -1], ['cup', 3.79, 1.893, c - 0.08, -1.4], ['cup', 3.78, 1.893, c + 0.1, -0.9], ['cup', 3.8, 1.893, c + 0.27, -1.2], ['jug', 3.78, 1.166, c + 0.2, -2.2], ['pot', 3.76, 1.166, c - 0.18, 1.4], ['plate', 3.8, 2.188, c + 0.15, 0], ['plate', 3.8, 2.203, c + 0.15, 1],
+    ['jug', ha + 0.35, ht, he - 0.11, 2.6], ['beans', ha + 0.68, ht, he - 0.1, 3.3], ['tomatoes', ha + 0.82, ht, he - 0.1, 2.9], ['tomatoes', ha + 0.96, ht, he - 0.11, 3.6], ['teapot', hb - 0.35, ht, he - 0.1, 2]]) put(n, x, y, z, a);
 
   // The scanned frames hold placeholder posters, so print something for them: half a lemon.
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 720; const k = cv.getContext('2d'), disc = (r, f) => { k.fillStyle = f; k.beginPath(); k.arc(256, 350, r, 0, 7); k.fill(); };

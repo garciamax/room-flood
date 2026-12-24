@@ -32,7 +32,7 @@
   };
   T.sizes = () => Object.fromEntries(window.flood.phys.bodies.map((b) => [b.name, b.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]));
   // Can everything the room lets you throw be built here?
-  T.toss = (models) => models.flatMap(([name, model]) => { try { const p = window.flood.room.prop(model); p.mesh.removeFromParent(); return [[name, p.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]]; } catch (e) { return [[name, null, e.message]]; } });
+  T.toss = (names) => names.map((name) => { try { const p = window.flood.room.prop(name); p.mesh.removeFromParent(); return [name, p.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]; } catch (e) { return [name, null, e.message]; } });
 
   // The middle of the solid part. Leaves and handles are only looks and may poke into a wall.
   T.middle = (b) => { const c = b.pos.clone().set(0, 0, 0), p = b.pos.clone(); for (const s of b.samples) c.addScaledVector(p.set(s.x, s.y, s.z), s.f); return c.applyQuaternion(b.quat).add(b.pos); };

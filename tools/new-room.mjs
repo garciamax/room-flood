@@ -53,7 +53,7 @@ export async function build(scene, renderer) {
   box(d.end, d.end + T, 0, h, d.z0, d.z1, conc); box(x1 + 0.12, d.end, d.y1, d.y1 + T, d.z0, d.z1, conc);
 
   K.addWindow(); const door = K.addDoor(), valve = K.addPipe(), grate = K.addDrain(), { sun, sky } = K.addDaylight(), bulb = K.addBulb(0xffd9a8, 14, 0, h - 0.4, 0.4);
-  await Promise.all([K.outside, K.load(['rubber_duck_toy', 'wooden_crate_01'])]);
+  await Promise.all([K.outside, K.load()]);
   return { sun, sky, bulb, door, valve, grate, prop };
 }
 `;

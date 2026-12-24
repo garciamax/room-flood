@@ -1,72 +1,76 @@
-// Floating objects: rel is density relative to water.
-const legs = (x, z, y, hy, r) => [[x, y, z, r, hy, r], [-x, y, z, r, hy, r], [x, y, -z, r, hy, r], [-x, y, -z, r, hy, r]];
-// A standing ring, as eight blocks: radius to the middle of the tube, tube half-size, half-depth.
-const ring = (R, t, d) => Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * R, Math.sin(i * Math.PI / 4) * R, 0, t, t, d]);
+// Everything that can float, be carried or thrown. Each has a file of its own in src/props, which says:
+//   mass, rel     kilograms, and density relative to water: above 1 it sinks
+//   low           how far the weight sits below the middle, 0 to 1
+//   shape, parts  what it collides as: 'ball', 'cylinder', or boxes [x, y, z, half sizes]. Otherwise one box
+//   model         a folder in public/assets/models. pieces: only these parts of it. finish(model): last touches
+//   make(K)       or it is built in code, from the kit
+//   rail, moved   it rolls along x between two ends. moved(body): called after every step
+import apple from './props/apple.js';
+import ball from './props/ball.js';
+import barrel from './props/barrel.js';
+import barstool from './props/barstool.js';
+import basket from './props/basket.js';
+import beans from './props/beans.js';
+import bleach from './props/bleach.js';
+import board from './props/board.js';
+import bottle from './props/bottle.js';
+import box from './props/box.js';
+import bucket from './props/bucket.js';
+import cart from './props/cart.js';
+import chair from './props/chair.js';
+import cleaner from './props/cleaner.js';
+import coal from './props/coal.js';
+import coffee from './props/coffee.js';
+import commode from './props/commode.js';
+import crate from './props/crate.js';
+import cup from './props/cup.js';
+import drum from './props/drum.js';
+import duck from './props/duck.js';
+import fridge from './props/fridge.js';
+import hamper from './props/hamper.js';
+import jerrycan from './props/jerrycan.js';
+import jug from './props/jug.js';
+import ladder from './props/ladder.js';
+import lantern from './props/lantern.js';
+import lemon from './props/lemon.js';
+import lifebuoy from './props/lifebuoy.js';
+import liner from './props/liner.js';
+import log from './props/log.js';
+import mat from './props/mat.js';
+import milk from './props/milk.js';
+import milkcrate from './props/milkcrate.js';
+import mug from './props/mug.js';
+import oildrum from './props/oildrum.js';
+import pan from './props/pan.js';
+import pick from './props/pick.js';
+import plant from './props/plant.js';
+import plate from './props/plate.js';
+import plunger from './props/plunger.js';
+import pot from './props/pot.js';
+import roll from './props/roll.js';
+import soap from './props/soap.js';
+import spade from './props/spade.js';
+import sponge from './props/sponge.js';
+import spoon from './props/spoon.js';
+import spray from './props/spray.js';
+import sprig from './props/sprig.js';
+import stool from './props/stool.js';
+import table from './props/table.js';
+import tap from './props/tap.js';
+import teapot from './props/teapot.js';
+import tomatoes from './props/tomatoes.js';
+import toolbox from './props/toolbox.js';
+import towelroll from './props/towelroll.js';
+import towels from './props/towels.js';
+import trashbag from './props/trashbag.js';
+import tyre from './props/tyre.js';
+import wetsign from './props/wetsign.js';
+import yacht from './props/yacht.js';
+
 export const PROPS = {
-  duck: { model: 'rubber_duck_toy', mass: 0.35, rel: 0.09, low: 0.75 },
-  ball: { model: 'football', mass: 0.45, rel: 0.08, shape: 'ball' },
-  crate: { model: 'wooden_crate_01', mass: 26, rel: 0.24 },
-  box: { model: 'cardboard_box_01', mass: 4, rel: 0.075 },
-  bottle: { model: 'plastic_bottle_gallon', mass: 0.25, rel: 0.07 },
-  barrel: { model: 'wine_barrel_01', mass: 62, rel: 0.21, shape: 'cylinder' },
-  stool: { model: 'wooden_stool_01', mass: 4, rel: 0.5, parts: [[0, 0.18, 0, 0.19, 0.03, 0.19], ...legs(0.15, 0.15, -0.03, 0.18, 0.02)] },
-  bucket: { model: 'wooden_bucket_01', mass: 4, rel: 0.24, low: 0.6, parts: [[0, -0.1, 0, 0.15, 0.17, 0.15]] },
-  basket: { model: 'wicker_basket_01', mass: 0.9, rel: 0.3 },
-  chair: { model: 'painted_wooden_chair_01', mass: 5, rel: 0.55, parts: [[0, -0.03, 0.03, 0.2, 0.025, 0.21], [0, 0.24, -0.23, 0.18, 0.22, 0.022], ...legs(0.17, 0.19, -0.265, 0.21, 0.02)] },
-  table: { model: 'wooden_table_02', mass: 17, rel: 0.55, parts: [[0, 0.36, 0, 0.56, 0.035, 0.34], ...legs(0.49, 0.28, -0.035, 0.36, 0.035)] },
-  coffee: { model: 'modern_coffee_table_01', mass: 13, rel: 0.5, parts: [[0, 0.165, 0, 0.29, 0.028, 0.59], ...legs(0.25, 0.53, -0.03, 0.165, 0.025)] },
-  plant: { model: 'potted_plant_02', mass: 26, rel: 0.62, low: 0.5, parts: [[0.05, -0.25, 0.09, 0.2, 0.17, 0.2]] },
-  sprig: { model: 'potted_plant_04', mass: 1.4, rel: 0.45, low: 0.5, parts: [[0, -0.055, -0.01, 0.075, 0.08, 0.075]] },
-  // kitchen. A fridge is a sealed box: it lifts off long before the room is full, and lies down
-  fridge: { model: 'fridge', mass: 58, rel: 0.17, low: 0.2 },
-  barstool: { model: 'bar_chair_round_01', mass: 6, rel: 0.6, parts: [[0, 0.17, 0, 0.19, 0.04, 0.19], [0, -0.16, 0, 0.19, 0.03, 0.19], ...legs(0.16, 0.16, -0.05, 0.32, 0.024)] },
-  apple: { model: 'food_apple_01', mass: 0.2, rel: 0.8, shape: 'ball' },
-  lemon: { model: 'lemon', mass: 0.12, rel: 0.93, shape: 'ball' },
-  pot: { model: 'pot_enamel_01', mass: 1.6, rel: 0.36, low: 0.5 },
-  pan: { model: 'brass_pan_01', mass: 1.1, rel: 3 },
-  jug: { model: 'jug_01', mass: 0.8, rel: 2.2 },
-  teapot: { model: 'teapot', mass: 0.6, rel: 2.2 },
-  cup: { model: 'cup', mass: 0.15, rel: 2.2 },
-  plate: { model: 'plate', mass: 0.4, rel: 2.3 },
-  board: { model: 'wooden_cutting_board', mass: 1.8, rel: 0.6 },
-  spoon: { model: 'wooden_spoon', mass: 0.05, rel: 0.65 },
-  milk: { model: 'milk', mass: 0.4, rel: 0.4, low: 0.4 },
-  beans: { model: 'beans', mass: 0.46, rel: 1.15, shape: 'cylinder' },
-  tomatoes: { model: 'tomatoes', mass: 0.46, rel: 1.15, shape: 'cylinder' },
-  tap: { model: 'torn_tap', mass: 0.9, rel: 6, parts: [[0, -0.03, -0.08, 0.018, 0.12, 0.018], [0, 0.09, 0.01, 0.014, 0.05, 0.1]] },
-  // bathroom
-  liner: { model: 'toy_liner', mass: 0.62, rel: 0.36, low: 0.9, parts: [[0, -0.054, 0, 0.25, 0.025, 0.011], ...[-1, 1].map((s) => [-0.02, -0.054, s * 0.028, 0.2, 0.025, 0.007]), [-0.01, -0.012, 0, 0.13, 0.017, 0.024]] },
-  yacht: { model: 'toy_yacht', mass: 0.21, rel: 0.5, low: 0.8, parts: [[0, -0.125, 0, 0.12, 0.013, 0.009], ...[-1, 1].map((s) => [0, -0.121, s * 0.018, 0.085, 0.011, 0.009]), [-0.005, -0.17, 0, 0.034, 0.034, 0.005], [-0.015, 0.05, 0.008, 0.055, 0.12, 0.004]] },
-  roll: { model: 'loo_roll', mass: 0.12, rel: 0.13, shape: 'cylinder' },
-  soap: { model: 'soap', mass: 0.1, rel: 0.85 },
-  sponge: { model: 'sponge', mass: 0.03, rel: 0.09 },
-  mug: { model: 'tooth_mug', mass: 0.25, rel: 1.9 },
-  mat: { model: 'bath_mat', mass: 2.2, rel: 0.3 },
-  towelroll: { model: 'rolled_towel', mass: 0.5, rel: 0.5, shape: 'cylinder' },
-  towels: { model: 'folded_towels', mass: 1.6, rel: 0.55 },
-  hamper: { model: 'wicker_basket_02', mass: 0.8, rel: 0.35 },
-  commode: { model: 'painted_wooden_cabinet', mass: 46, rel: 0.2, low: 0.35 },
-  bleach: { model: 'bleach_bottle', mass: 0.4, rel: 0.7, low: 0.3 },
-  cleaner: { model: 'all_purpose_cleaner', mass: 0.7, rel: 0.55, low: 0.3 },
-  spray: { model: 'multi_cleaner_bottle', mass: 0.5, rel: 0.6, low: 0.3 },
-  // basement
-  drum: { model: 'barrel_03', mass: 19, rel: 0.075, shape: 'cylinder' },
-  tyre: { model: 'old_tyre', mass: 8, rel: 0.8, parts: ring(0.23, 0.07, 0.075) },
-  lifebuoy: { model: 'lifebuoy', mass: 2.5, rel: 0.12, parts: ring(0.32, 0.075, 0.06) },
-  toolbox: { model: 'metal_toolbox', mass: 9, rel: 1.7, parts: [[0, -0.09, 0.05, 0.2, 0.085, 0.1], [0, 0.08, -0.08, 0.2, 0.09, 0.03]] },
-  milkcrate: { model: 'plastic_crate_01', mass: 1.6, rel: 0.6 },
-  jerrycan: { model: 'plastic_jerrycan', mass: 1.1, rel: 0.06, low: 0.5 },
-  ladder: { model: 'wooden_ladder', mass: 8, rel: 0.5, parts: [[0, 0.6, 0, 0.1, 0.03, 0.17], ...[0, 1, 2, 3].flatMap((i) => [1, -1].map((s) => [s * (0.12 + i * 0.1), 0.45 - i * 0.33, 0, 0.05, 0.17, 0.2 + i * 0.012]))] },
-  // sewer
-  oildrum: { model: 'Barrel_01', mass: 19, rel: 0.09, shape: 'cylinder' },
-  trashbag: { model: 'trashbag', mass: 5, rel: 0.13, parts: [[0, -0.12, 0, 0.21, 0.16, 0.18], [0, 0.13, 0, 0.11, 0.13, 0.1]] },
-  wetsign: { model: 'WetFloorSign_01', mass: 1.1, rel: 0.55, parts: [[0, -0.16, -0.13, 0.14, 0.15, 0.03], [0, -0.16, 0.13, 0.14, 0.15, 0.03], [0, 0.15, 0, 0.12, 0.16, 0.06]] },
-  plunger: { model: 'plunger', mass: 0.5, rel: 0.5, low: 0.3, parts: [[0, -0.15, 0, 0.075, 0.06, 0.075], [0, 0.06, 0, 0.014, 0.15, 0.014]] },
-  // coal mine
-  cart: { model: 'coal_tub', mass: 240, rel: 1.4, rail: [-2.5, 3.25], parts: [[0, 0.06, 0, 0.52, 0.36, 0.37], [0, -0.38, 0, 0.42, 0.07, 0.33]] },
-  coal: { model: 'coal_lump', mass: 4, rel: 1.35 },
-  log: { model: 'pit_prop', mass: 14, rel: 0.55, shape: 'cylinder' },
-  lantern: { model: 'Lantern_01', mass: 1.2, rel: 0.62, low: 0.6 },
-  pick: { model: 'picke_dirty_01', mass: 3, rel: 1.6, parts: [[0, 0, 0, 0.018, 0.55, 0.018], [0, 0.5, 0, 0.25, 0.03, 0.022]] },
-  spade: { model: 'rusted_spade_01', mass: 2.2, rel: 1.5, parts: [[0, 0.12, 0, 0.018, 0.43, 0.018], [0, -0.42, 0, 0.08, 0.13, 0.018]] },
+  apple, ball, barrel, barstool, basket, beans, bleach, board, bottle, box, bucket, cart, chair,
+  cleaner, coal, coffee, commode, crate, cup, drum, duck, fridge, hamper, jerrycan, jug, ladder,
+  lantern, lemon, lifebuoy, liner, log, mat, milk, milkcrate, mug, oildrum, pan, pick, plant, plate,
+  plunger, pot, roll, soap, spade, sponge, spoon, spray, sprig, stool, table, tap, teapot, tomatoes,
+  toolbox, towelroll, towels, trashbag, tyre, wetsign, yacht,
 };

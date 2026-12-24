@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { ROOM, DOOR, WINDOW, PIPE, DRAIN, SUN } from './config.js';
+import { ROOM, DOOR, WINDOW, PIPE, DRAIN, SUN, LAYOUT, TOSS } from './config.js';
+import { PROPS } from './props.js';
 import { floodify, U } from './shared.js';
 import { LITE } from './device.js';
 
@@ -114,14 +115,29 @@ export async function makeKit(scene, renderer) {
   };
   const addBulb = (color, power, px, py, pz, reach = 0) => { const b = new THREE.PointLight(color, power, reach, 2); b.position.set(px, py, pz); scene.add(b); return b; };
 
-  // models
-  const gl = new GLTFLoader(), cache = {};
-  const load = (names) => Promise.all(names.map(async (n) => {
-    const m = (await gl.loadAsync(`${BASE}models/${n}/model.gltf`)).scene;
-    if (n === 'football') m.getObjectByName('football_deflated')?.removeFromParent();
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (/glass/.test(o.material.name)) { Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false }); o.castShadow = false; return; } floodify(o.material, { porous: /plastic|duck|football|jug|tea_set|stove|enamel|brass|clock|food|lemon/.test(n) ? 0.05 : 0.4 }); } });
-    cache[n] = m;
+  // Models, by the name of a prop or of a folder in public/assets/models. What the room's LAYOUT and TOSS
+  // name comes by itself, so load() only needs the furniture that stays put.
+  const gl = new GLTFLoader(), files = {}, made = {}, cache = {};
+  const low = /plastic|duck|football|jug|tea_set|stove|enamel|brass|clock|food|lemon/;   // these soak up little
+  const model = (n) => (files[n] ??= gl.loadAsync(`${BASE}models/${n}/model.gltf`).then(({ scene: m }) => {
+    m.traverse((o) => {
+      if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+      if (!/glass/.test(o.material.name)) { floodify(o.material, { porous: low.test(n) ? 0.05 : 0.4 }); return; }
+      Object.assign(o.material, { transparent: true, opacity: 0.08, depthWrite: false }); o.castShadow = false;
+    });
+    return m;
   }));
+  const piece = (set, names) => {                  // single things out of a set, the first one at the origin
+    const g = new THREE.Group(), o = set.getObjectByName(names[0]).position;
+    for (const n of names) { const m = set.getObjectByName(n).clone(); m.position.sub(o); g.add(m); }
+    return g;
+  };
+  const ready = async (n) => {
+    const p = PROPS[n]; if (p?.make) { cache[n] = await p.make(K); return; }
+    const m = await model(p?.model ?? n); p?.finish?.(m); cache[n] = p?.pieces ? piece(m, p.pieces) : m;
+  };
+  const load = (names = []) =>
+    Promise.all([...new Set([...names, ...LAYOUT.map(([k]) => k), ...TOSS])].map((n) => (made[n] ??= ready(n))));
   const put = (n, px, py, pz, ry = 0) => { const m = cache[n].clone(); m.position.set(px, py, pz); m.rotation.y = ry; scene.add(m); return m; };
 
   // Wrap a model so its origin is the centre of its bounds, ready to be a rigid body.
@@ -129,7 +145,8 @@ export async function makeKit(scene, renderer) {
     const g = new THREE.Group(), m = cache[n].clone(), b = new THREE.Box3().setFromObject(m), ctr = b.getCenter(new THREE.Vector3());
     m.position.sub(ctr); g.add(m); scene.add(g); return { mesh: g, half: b.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
   };
-  return { outside, std, surf, box, cyl, mats: { paint, doorPaint, copper, brass, steel, red, dark, conc }, addWindow, addDoor, addPipe, addWheel, addDrain, addDaylight, addBulb, load, cache, put, prop };
+  const K = { LITE, outside, std, surf, box, cyl, mats: { paint, doorPaint, copper, brass, steel, red, dark, conc }, addWindow, addDoor, addPipe, addWheel, addDrain, addDaylight, addBulb, load, cache, put, prop };
+  return K;
 }
 
 // Bounce lighting: photograph the lit room from its centre and reuse it as ambient.

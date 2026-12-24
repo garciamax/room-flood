@@ -42,8 +42,7 @@ export async function build(scene, renderer) {
   const { sun, sky } = K.addDaylight(), bulb = K.addBulb(0xffc68a, 7, -1.7, 2.02, 1.12);
 
   // furniture
-  await Promise.all([K.outside, K.load(['sofa_02', 'wooden_bookshelf_worn', 'modern_ceiling_lamp_01', 'hanging_picture_frame_01', 'hanging_picture_frame_02', 'modern_coffee_table_01', 'painted_wooden_chair_01', 'wooden_table_02',
-    'rubber_duck_toy', 'football', 'wooden_crate_01', 'cardboard_box_01', 'potted_plant_02', 'potted_plant_04', 'wine_barrel_01', 'wicker_basket_01', 'wooden_stool_01', 'wooden_bucket_01', 'plastic_bottle_gallon'])]);
+  await Promise.all([K.outside, K.load(['sofa_02', 'wooden_bookshelf_worn', 'modern_ceiling_lamp_01', 'hanging_picture_frame_01', 'hanging_picture_frame_02'])]);
   put('sofa_02', -1.7, 0, 2.46, Math.PI); put('wooden_bookshelf_worn', x0 + 0.3, 0, -1.81, Math.PI / 2);
   put('modern_ceiling_lamp_01', -1.7, h - 1.17, 1.12).traverse((o) => { o.castShadow = false; });
   put('hanging_picture_frame_01', x0 + 0.005, 1.65, 1.75, Math.PI / 2); put('hanging_picture_frame_02', -1.7, 1.75, z1 - 0.005, Math.PI); put('hanging_picture_frame_01', x1 - 0.005, 1.65, -1.2, -Math.PI / 2);

@@ -1,5 +1,5 @@
 // What changed since the version we compare with, and whose is it? A room owns its folder, src/rooms/<id>, and the
-// models and textures only it names. It may look different when those change. Everything else is shared, and may not.
+// props, models and textures only it uses. It may look different when those change. Everything else is shared, and may not.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, LAYOUTS, ROOMS } from './util.mjs';
@@ -9,6 +9,20 @@ export const files = (dir, at = '') => fs.readdirSync(path.join(dir, at), { with
 const read = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return !fs.existsSync(a) && !fs.existsSync(b); } };
 export const roomOf = (f) => /^rooms\/([^/]+)\//.exec(f)?.[1];
+const propOf = (f) => /^props\/([^/]+)\.js$/.exec(f)?.[1];
+
+// The rooms where a prop floats, can be thrown, or stands as furniture.
+const loads = (r) => [...read(`rooms/${r}/build.js`).matchAll(/K\.load\(\[([^\]]*)\]/g)].map((m) => m[1]).join();
+export const usersOf = (prop) => ROOMS.filter((r) => {
+  const { LAYOUT, TOSS } = LAYOUTS[r];
+  return LAYOUT.some(([k]) => k === prop) || TOSS.includes(prop) || loads(r).includes(`'${prop}'`);
+});
+// Whose file is it? A prop that leans on another prop's file makes that file shared by the users of both.
+function ownersOf(f) {
+  const prop = propOf(f); if (!prop) return [roomOf(f) ?? ''];
+  const by = files(path.join(ROOT, 'src')).filter((g) => g !== 'props.js' && g !== f && read(g).includes(`/${prop}.js'`));
+  return [...new Set([...usersOf(prop), ...by.flatMap(ownersOf)])];
+}
 
 // { own: { room: [files] }, shared: [files] }. Paths start at the project folder.
 export function changes(base) {
@@ -16,13 +30,13 @@ export function changes(base) {
   const add = (r, f) => { if (own[r]) own[r].push(f); else shared.push(f); };
   const differ = (at, skip) => [...new Set([...files(path.join(ROOT, at)), ...files(path.join(base.dir, at))])].filter((f) => !skip(f) && !same(path.join(ROOT, at, f), path.join(base.dir, at, f)));
   // Layouts count by what they say, so a new comment in one is no change.
-  for (const f of differ('src', (n) => n === 'layouts.js' || n.endsWith('/layout.js') || n.endsWith('.css'))) add(roomOf(f), `src/${f}`);
+  for (const f of differ('src', (n) => n === 'layouts.js' || n.endsWith('/layout.js') || n.endsWith('.css'))) { const who = ownersOf(f); add(who.length === 1 ? who[0] : '', `src/${f}`); }
   for (const r of ROOMS) if (JSON.stringify(LAYOUTS[r]) !== JSON.stringify(base.layouts[r])) own[r].push(`src/rooms/${r}/layout.js`);
 
-  const text = {}; for (const f of files(path.join(ROOT, 'src'))) if (f !== 'props.js') text[roomOf(f) ?? ''] = (text[roomOf(f) ?? ''] ?? '') + read(f);
+  const code = files(path.join(ROOT, 'src')).filter((f) => f !== 'props.js').map((f) => [read(f), ownersOf(f)]);
   // Menu pictures and phone sizes are not in the pictures we compare.
   for (const f of differ('public/assets', (n) => n.startsWith('rooms/') || n.endsWith('.s.webp'))) {
-    const who = Object.keys(text).filter((r) => text[r].includes(`'${f.split('/')[1]}'`)); add(who.length === 1 ? who[0] : '', `public/assets/${f}`);
+    const name = `'${f.split('/')[1]}'`, who = [...new Set(code.filter(([text]) => text.includes(name)).flatMap(([, r]) => r))]; add(who.length === 1 ? who[0] : '', `public/assets/${f}`);
   }
   return { own, shared };
 }

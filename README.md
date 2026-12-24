@@ -36,14 +36,15 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
 - `src/shared.js`: wetness and caustics added to every material
-- `src/physics.js`, `src/props.js`: buoyancy, and the floating objects with their densities
+- `src/physics.js`: buoyancy and collisions
+- `src/props/<id>.js`: one thing that floats, sinks or can be thrown: its weight, density and shape, and its model or the code that builds it. Any room can use any of them
+- `src/props.js`: the list of props, and what each field means
+- `src/shapes.js`, `src/timber.js`, `src/rock.js`: helpers for building things in code: collision shapes and geometry, sawn wood, hewn rock with a coal seam
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
 - `src/start.js`: the room menu
 - `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels)
 - `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`
-- `src/rooms/mine/rock.js`: hewn rock: walls grown around a distance function, loose lumps and the coal seam
-- `src/rooms/bathroom/liner.js`, `yacht.js`: the toy ocean liner and the sailing yacht in the bath
 - `src/layouts.js`: the list of rooms; `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
@@ -56,10 +57,10 @@ To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/a
 
 `npm run check` tries everything and needs Google Chrome; name rooms to check only those. It prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
 
-- `tools/lib/data.mjs`: are the layouts complete, and are all files there?
+- `tools/lib/data.mjs`: are the layouts and props complete, and are all files there?
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to
 - `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
-- `tools/lib/owned.mjs`: which changes belong to one room and which are shared. Only a room's own changes may alter how it looks
+- `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict) and against the approved ones in `tools/approved` (drift)
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 
@@ -68,7 +69,7 @@ To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/a
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
-| `npm run prop-sizes` | measure the objects again after changing a model |
+| `npm run prop-sizes` | measure the props again after adding one or changing its model |
 | `npm run approve kitchen` | accept how a room looks now |
 | `npm run live` | after a push: wait for the deploy and open every room on the site |
 

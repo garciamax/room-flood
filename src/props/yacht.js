@@ -1,5 +1,25 @@
 // A small wooden pond yacht, 30 cm long: x runs from stern to bow, y up from the foot of the keel.
 import * as THREE from 'three';
+import { assemble } from '../shapes.js';
+
+export default {
+  mass: 0.21, rel: 0.5, low: 0.8, make,
+  parts: [
+    [0, -0.125, 0, 0.12, 0.013, 0.009],
+    ...[-1, 1].map((s) => [0, -0.121, s * 0.018, 0.085, 0.011, 0.009]),
+    [-0.005, -0.17, 0, 0.034, 0.034, 0.005],
+    [-0.015, 0.05, 0.008, 0.055, 0.12, 0.004],
+  ],
+};
+
+function make(K) {
+  const g = yacht(), skin = (color, roughness) => K.std({ color, roughness }, { porous: 0 });
+  const two = (color, roughness) => K.std({ color, roughness, side: THREE.DoubleSide }, { porous: 0.1 });
+  return assemble(
+    [skin(0xf4f1e8, 0.2), ...g.white], [two(0x1b3157, 0.3), ...g.navy], [skin(0xa8632e, 0.28), ...g.wood],
+    [two(0xf3ead6, 0.85), ...g.sail], [K.mats.brass, ...g.brass], [skin(0x6a5b46, 0.8), ...g.line],
+  );
+}
 
 const L = 0.3, B = 0.036, DECK = 0.092, WATER = 0.076, N = 44;
 const beam = (t) => B * Math.max(0, Math.sin(Math.PI * Math.min(1, (t * 0.93 + 0.07) ** 0.82))) ** 0.75, sheer = (t) => DECK + 0.022 * (t - 0.42) ** 2 * (t > 0.42 ? 2 : 1);
@@ -14,7 +34,8 @@ const side = (s, from, to) => surface(N, 10, (t, v) => {
   return [-L / 2 + t * L, y, s * beam(t) * Math.sqrt(Math.max(0, 1 - k ** 2.2))];
 });
 
-export function yacht() {
+// Lists of geometry by material.
+function yacht() {
   const white = [], navy = [], wood = [], sail = [], brass = [], line = [], V = (...a) => new THREE.Vector3(...a), X = (t) => -L / 2 + t * L;
   const rod = (list, r, a, b, r2 = r, seg = 10) => { const A = V(...a), E = V(...b), d = E.clone().sub(A); list.push(new THREE.CylinderGeometry(r2, r, d.length(), seg).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(...A.add(E).multiplyScalar(0.5).toArray())); };
   const flip = (g, s) => { if (s < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1]] = [a[i + 1], a[i]]; g.computeVertexNormals(); } return g; };

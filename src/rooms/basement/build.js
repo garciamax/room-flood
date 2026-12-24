@@ -77,8 +77,7 @@ export async function build(scene, renderer) {
   const { sun, sky } = K.addDaylight(), bulb = K.addBulb(0xffdcb4, 12, -0.6, 1.92, 0.5); K.addBulb(0xffd9a8, 5, 3.1, 4.55, 2.45, 2.7);
   const globe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a8, emissiveIntensity: 3 })); globe.position.set(3.1, H - 0.06, 2.45); scene.add(globe); cyl(0.11, 0.03, iron, 3.1, H - 0.015, 2.45);
 
-  await Promise.all([K.outside, K.load(['worn_metal_rack', 'hanging_industrial_lamp', 'power_box_01', 'metal_tool_chest', 'old_tyre', 'metal_toolbox', 'plastic_crate_01', 'plastic_jerrycan', 'barrel_03', 'lifebuoy', 'wooden_ladder',
-    'rubber_duck_toy', 'football', 'wooden_crate_01', 'cardboard_box_01', 'wine_barrel_01', 'wooden_stool_01', 'wooden_bucket_01', 'plastic_bottle_gallon'])]);
+  await Promise.all([K.outside, K.load(['worn_metal_rack', 'hanging_industrial_lamp', 'power_box_01', 'metal_tool_chest'])]);
   put('worn_metal_rack', 2.06, 0, z0 + 0.3); put('metal_tool_chest', 3.7, bh, -0.78, -Math.PI / 2); put('power_box_01', x1 - 0.05, 1.6, 1.25, -Math.PI / 2);
   put('hanging_industrial_lamp', -0.6, 3.16, 0.5).traverse((o) => { o.castShadow = false; });
   // paint tins on the rack: full, so they stay put under water

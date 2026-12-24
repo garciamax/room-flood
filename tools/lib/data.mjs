@@ -1,9 +1,8 @@
 // Is every room described completely, and is every file it needs there? Takes well under a second.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, LAYOUTS, Findings } from './util.mjs';
+import { ROOT, LAYOUTS, PROPS, Findings } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
-import { PROPS } from '../../src/props.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
 const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN'];
@@ -12,6 +11,12 @@ const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 const src = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const asset = (...p) => path.join(ROOT, 'public/assets', ...p);
+const model = (n) => fs.existsSync(asset('models', n, 'model.gltf'));
+const textures = (F, f) => {
+  for (const [, t] of src(f).matchAll(/surf\('([^']+)'/g)) for (const k of ['diff', 'nor', 'arm']) {
+    F.check(fs.existsSync(asset('textures', t, `${k}.webp`)), `src/${f} uses public/assets/textures/${t}/${k}.webp, which is missing`);
+  }
+};
 
 export function checkRoomData(id) {
   const F = new Findings(`data ${id}`), L = LAYOUTS[id], home = `src/rooms/${id}`, where = `${home}/layout.js`;
@@ -41,8 +46,8 @@ export function checkRoomData(id) {
 
   if (F.check(fs.existsSync(path.join(ROOT, home, 'build.js')), `${home}/build.js, which makes the room, is missing`)) {
     const text = src(`rooms/${id}/build.js`);
-    for (const [, list] of text.matchAll(/K\.load\(\[([^\]]*)\]/g)) for (const [, m] of list.matchAll(/'([^']+)'/g)) F.check(fs.existsSync(asset('models', m, 'model.gltf')), `${home}/build.js loads the model ${m}, which is not in public/assets/models`);
-    for (const [, t] of text.matchAll(/surf\('([^']+)'/g)) for (const k of ['diff', 'nor', 'arm']) F.check(fs.existsSync(asset('textures', t, `${k}.webp`)), `${home}/build.js uses public/assets/textures/${t}/${k}.webp, which is missing`);
+    for (const [, list] of text.matchAll(/K\.load\(\[([^\]]*)\]/g)) for (const [, m] of list.matchAll(/'([^']+)'/g)) F.check(PROPS[m] || model(m), `${home}/build.js loads ${m}, which is neither a prop in src/props.js nor in public/assets/models`);
+    textures(F, `rooms/${id}/build.js`);
   }
   F.check(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`?room=${id}`), `README.md does not mention ?room=${id}`);
   const pic = asset('rooms', `${id}.webp`);
@@ -70,8 +75,25 @@ export function checkFiles() {
     }
   }
   F.check(!idle.length, `public/assets has files no room uses: ${idle.join(', ')}`);
-  for (const [k, p] of Object.entries(PROPS)) F.check(p.model && p.mass > 0 && p.rel > 0 && (p.low ?? 0) < 1, `src/props.js: ${k} needs a model, a mass, a rel above 0 and low below 1`);
+  for (const f of list) if (f.startsWith('props/')) { const k = path.basename(f, '.js'); F.check(PROPS[k], `src/${f} is not in the list in src/props.js`); textures(F, f); }
+  textures(F, 'shapes.js');
+  for (const [k, p] of Object.entries(PROPS)) checkProp(F, k, p);
   return F;
+}
+
+const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved'];
+function checkProp(F, k, p) {
+  const at = `src/props/${k}.js`;
+  F.check(p.mass > 0 && p.rel > 0 && (p.low ?? 0) >= 0 && (p.low ?? 0) < 1, `${at}: needs a mass, a rel above 0 and low from 0 to below 1`);
+  for (const f of Object.keys(p)) F.check(FIELDS.includes(f), `${at}: ${f} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
+  F.check(!p.shape || ['ball', 'cylinder'].includes(p.shape), `${at}: shape is 'ball' or 'cylinder', or left out for a box`);
+  F.check(!p.parts || (p.parts.length && p.parts.every((r) => nums(r, 6) && r.slice(3).every((v) => v > 0))), `${at}: every row of parts needs x, y, z and three half sizes above 0`);
+  F.check(!p.make !== !p.model, `${at}: needs either a model or make(K)`);
+  if (p.make) F.check(!model(k), `${at} is built in code, but public/assets/models/${k} has the same name`);
+  if (!p.model || !F.check(model(p.model), `${at}: ${p.model} is not in public/assets/models`)) return;
+  F.check(k === p.model || !model(k), `${at} uses ${p.model}, but public/assets/models/${k} has its name`);
+  const names = p.pieces && JSON.parse(fs.readFileSync(asset('models', p.model, 'model.gltf'), 'utf8')).nodes.map((n) => n.name);
+  for (const n of p.pieces ?? []) F.check(names.includes(n), `${at}: ${p.model} has no piece called ${n}. It has: ${names.join(', ')}`);
 }
 
 function webpSize(b) {

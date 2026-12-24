@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ROOM, DOOR, WINDOW, BASINS, HUNG, SOLIDS } from '../../config.js';
 import { makeKit } from '../../kit.js';
 import { loft, bowl, ringPoint } from '../../basins.js';
 import { glassMaterial } from '../../glass.js';
-import { liner } from './liner.js';
-import { yacht } from './yacht.js';
+import { plain, merge, lathe, terry } from '../../shapes.js';
+import { paper, roll } from '../../props/roll.js';
 import { LITE } from '../../device.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -30,18 +29,16 @@ function hexFloor(an) {
 }
 
 export async function build(scene, renderer) {
-  const K = await makeKit(scene, renderer), { std, surf, box, cache, prop } = K, { paint, doorPaint, brass, dark, conc } = K.mats;
+  const K = await makeKit(scene, renderer), { std, surf, box, prop } = K, { paint, doorPaint, brass, dark, conc } = K.mats;
   const flat = (k) => new THREE.Vector2(k, k), [map, normalMap, roughnessMap] = hexFloor(renderer.capabilities.getMaxAnisotropy());
   const floor = std({ map, normalMap, roughnessMap, roughness: 1 }, { porous: 0.08 });
-  const [wall, ceil, tile, wood, terry] = await Promise.all([
+  const [wall, ceil, tile, wood, teal] = await Promise.all([
     surf('painted_plaster_wall', { color: new THREE.Color(1.28, 0.86, 0.72), normalScale: flat(0.4) }, { porous: 0.55 }),
     surf('painted_plaster_wall', { color: 0xffffff, normalScale: flat(0.25) }),
     surf('long_white_tiles', { color: 0xffffff }, { porous: 0.1 }),
     surf('kitchen_wood', { color: 0x9a5a38 }, { porous: 0.4 }),
-    surf('terry_cloth', { map: null, color: 0xeadfca, side: THREE.DoubleSide }, { porous: 0.6 }),
+    terry(K, 0x2f6b62),
   ]);
-  for (const k of ['normalMap', 'roughnessMap']) terry[k].repeat.set(1 / 0.367, 1 / 0.363);
-  const teal = std({ normalMap: terry.normalMap, roughnessMap: terry.roughnessMap, color: 0x2f6b62, side: THREE.DoubleSide }, { porous: 0.6 });
   const china = std({ color: 0xf5f3ee, roughness: 0.09 }, { porous: 0 }), chinaOut = std({ color: 0xf5f3ee, roughness: 0.09 }, { porous: 0, shell: true });
   const bathOut = std({ color: 0x14433c, roughness: 0.22 }, { porous: 0, shell: true }), brassOut = std({ color: 0xc9a254, roughness: 0.28, metalness: 1 }, { porous: 0, shell: true });
   const glaze = std({ color: 0x1d4a42, roughness: 0.12 }, { porous: 0 }), iron = std({ color: 0xe9e4d8, roughness: 0.35 }, { porous: 0 });
@@ -57,13 +54,11 @@ export async function build(scene, renderer) {
   box(x1 + 0.12, d.end + T, 0, h, d.z0 - T, d.z0, conc); box(x1 + 0.12, d.end + T, 0, h, d.z1, d.z1 + T, conc); box(d.end, d.end + T, 0, h, d.z0, d.z1, conc); box(x1 + 0.12, d.end, d.y1, d.y1 + T, d.z0, d.z1, conc);
 
   // Everything of one material becomes one mesh.
-  const parts = new Map(), plain = (g) => (g.index ? g.toNonIndexed() : g), keep = (mat, g) => { g = plain(g); parts.has(mat) ? parts.get(mat).push(g) : parts.set(mat, [g]); };
+  const parts = new Map(), keep = (mat, g) => { g = plain(g); parts.has(mat) ? parts.get(mat).push(g) : parts.set(mat, [g]); };
   const bar = (mat, a, b, c, e, f, g) => keep(mat, new THREE.BoxGeometry(b - a, e - c, Math.abs(g - f)).translate((a + b) / 2, (c + e) / 2, (f + g) / 2));
-  const merge = (list, mat, parent) => { const m = new THREE.Mesh(mergeGeometries(list.map(plain)), mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   const rod = (mat, r, a, b, r2 = r) => { const A = V(...a), B = V(...b); keep(mat, new THREE.CylinderGeometry(r2, r, A.distanceTo(B), 24).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize())).translate(...A.add(B).multiplyScalar(0.5).toArray())); };
   const tube = (mat, r, pts, seg = 48) => keep(mat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, 'centripetal'), seg, r, 18));
   const ball = (mat, r, x, y, z, sy = 1) => keep(mat, new THREE.SphereGeometry(r, 24, 16).scale(1, sy, 1).translate(x, y, z));
-  const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
   const smooth = (pts, n) => new THREE.CatmullRomCurve3(pts.map(([a, b]) => V(a, b, 0)), false, 'centripetal').getSpacedPoints(n).map((p) => [p.x, p.y]);
 
   // white tiles up to the window sill, with a green line and a rail on top; a green skirting
@@ -170,27 +165,11 @@ export async function build(scene, renderer) {
   K.addWindow(); const door = K.addDoor(), grate = K.addDrain();
   const { sun, sky } = K.addDaylight(), bulb = K.addBulb(0xffd2a0, 5, lx, h - 0.55, lz); K.addBulb(0xffcf9a, 1.6, X + 0.3, 1.86, zs);
 
-  // --- things that float, or do not
-  const make = (name, ...list) => { const g = (cache[name] = new THREE.Group()); for (const [mat, ...geos] of list) merge(geos, mat, g); return g; };
-  const paper = std({ color: 0xf6f3ec, roughness: 0.95 }, { porous: 0.35 }), card = std({ color: 0x9a7650, roughness: 0.95 }, { porous: 0.5 });
-  const rollGeo = (s = 1) => lathe([[0.021, 0], [0.052, 0], [0.055, 0.003], [0.055, 0.099], [0.052, 0.102], [0.021, 0.102]], 40).scale(s, 1, s);
-  make('loo_roll', [paper, rollGeo()], [card, lathe([[0.021, 0.101], [0.021, 0.001]], 32), lathe([[0.0195, 0.001], [0.0195, 0.101]], 32)]);
-  { const g = new THREE.Group(); merge([rollGeo(0.95), new THREE.BoxGeometry(0.0015, 0.1, 0.09).translate(0.052, 0.051, 0.045)], paper, g); g.rotation.set(0, 0, Math.PI / 2); g.rotation.order = 'XYZ'; g.position.set(3.62 + 0.051, 0.78 - 0.012, z0 + 0.085); scene.add(g); }
-  make('soap', [std({ color: 0xc9d8b0, roughness: 0.35 }, { porous: 0 }), new RoundedBoxGeometry(0.088, 0.032, 0.058, 6, 0.014)]);
-  { const g = new THREE.IcosahedronGeometry(0.06, 24), p = g.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const u = v.clone().multiplyScalar(90), hole = Math.max(0, Math.sin(u.x + Math.sin(u.y * 1.3)) * Math.sin(u.y + Math.sin(u.z * 1.1)) * Math.sin(u.z + Math.sin(u.x * 0.9))); v.multiplyScalar(1 - hole * 0.28 + Math.sin(u.x * 0.3) * 0.05); p.setXYZ(i, v.x * 1.25, v.y * 0.72, v.z); } g.computeVertexNormals(); make('sponge', [std({ color: 0xe0b04a, roughness: 1 }, { porous: 0.5 }), g]); }
-  { const brush = (a, c) => { const m = new THREE.Matrix4().makeRotationZ(a).setPosition(a * 0.12, 0.012, c); return [new THREE.CapsuleGeometry(0.0042, 0.15, 4, 10).translate(0, 0.08, 0).applyMatrix4(m), new THREE.BoxGeometry(0.012, 0.026, 0.009).translate(0.008, 0.15, 0).applyMatrix4(m)]; }, [a, a2] = brush(-0.22, 0.008), [b, b2] = brush(0.24, -0.008);
-    make('tooth_mug', [china, lathe([[0.001, 0], [0.031, 0], [0.035, 0.004], [0.038, 0.095], [0.036, 0.097], [0.0345, 0.095], [0.0315, 0.008], [0.001, 0.008]], 40)], [K.mats.red, a], [glaze, b], [paper, a2, b2]); }
-  { const slats = []; for (let i = 0; i < 9; i++) slats.push(new RoundedBoxGeometry(0.82, 0.016, 0.046, 3, 0.004).translate(0, 0.02, -0.22 + i * 0.055)); for (const x of [-0.32, 0, 0.32]) slats.push(new THREE.BoxGeometry(0.04, 0.013, 0.47).translate(x, 0.0065, 0)); make('bath_mat', [wood, ...slats]); }
-  const cloth = (g, u, v) => { const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, q.getX(i) * u, q.getY(i) * v); return g; };
-  { const spiral = (y, s) => { const c = []; for (let i = 0; i <= 90; i++) { const a = i * 0.21; c.push(V(Math.cos(a) * (0.012 + i * 0.00058), y, Math.sin(a) * (0.012 + i * 0.00058))); } return cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), 180, 0.0052, 8).scale(1, s, 1).translate(0, y * (1 - s), 0), 1.2, 0.03); };
-    make('rolled_towel', [terry, cloth(lathe([[0.001, -0.168], [0.055, -0.17], [0.068, -0.166], [0.0705, -0.155], [0.0705, 0.155], [0.068, 0.166], [0.055, 0.17], [0.001, 0.168]], 48), 0.44, 0.36), spiral(0.168, 0.8), spiral(-0.168, 0.8)]); }
-  { const fold = (y, k) => [0, 1].map((i) => cloth(new RoundedBoxGeometry(0.4 - k, 0.033, 0.27 - k, 5, 0.0155).translate(0, y + 0.0165 + i * 0.032, 0), 0.4, 0.27)); make('folded_towels', [teal, ...fold(0, 0), ...fold(0.132, 0.012)], [terry, ...fold(0.066, 0.006)]); }
-  { const parts = liner(), skin = (color, roughness) => std({ color, roughness }, { porous: 0 });
-    make('toy_liner', [skin(0x9c2418, 0.3), ...parts.red], [skin(0x101214, 0.25), ...parts.black], [skin(0xf2eee4, 0.3), ...parts.white], [skin(0xc98a3c, 0.35), ...parts.buff], [skin(0x9a6b42, 0.6), ...parts.wood], [skin(0x1c2226, 0.2), ...parts.glass], [brass, ...parts.gold]);
-    const y = yacht(), two = (color, roughness) => std({ color, roughness, side: THREE.DoubleSide }, { porous: 0.1 });
-    make('toy_yacht', [skin(0xf4f1e8, 0.2), ...y.white], [two(0x1b3157, 0.3), ...y.navy], [skin(0xa8632e, 0.28), ...y.wood], [two(0xf3ead6, 0.85), ...y.sail], [brass, ...y.brass], [skin(0x6a5b46, 0.8), ...y.line]); }
+  // the roll on its holder, with a loose end
+  const spare = merge([roll(0.95), new THREE.BoxGeometry(0.0015, 0.1, 0.09).translate(0.052, 0.051, 0.045)], paper(K), scene);
+  spare.rotation.z = Math.PI / 2; spare.position.set(3.62 + 0.051, 0.78 - 0.012, z0 + 0.085);
 
-  await Promise.all([K.outside, K.load(['wicker_basket_02', 'painted_wooden_cabinet', 'bleach_bottle', 'all_purpose_cleaner', 'multi_cleaner_bottle', 'wooden_stool_01', 'plunger', 'rubber_duck_toy', 'potted_plant_02', 'potted_plant_04'])]);
+  await Promise.all([K.outside, K.load()]);
 
   // open: 0 to 1
   const turn = (id, open) => { for (const o of spin[id]) if (id === 'toilet') o.rotation.z = -0.3 * open; else o.rotation.y = open * 3.7; };

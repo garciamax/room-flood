@@ -1,4 +1,6 @@
 // Small things every tool needs.
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -6,9 +8,16 @@ import { spawn } from 'node:child_process';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const OUT = path.join(ROOT, '.check');                      // pictures and the report, emptied at every run
-export const CACHE = path.join(ROOT, 'node_modules/.cache/room-flood', createHash('sha1').update(ROOT).digest('hex').slice(0, 8));   // copies of the project may share node_modules
+// Builds and earlier versions. Not under node_modules: Vite leaves import(`./rooms/${id}/build.js`) alone there.
+const mark = createHash('sha1').update(ROOT).digest('hex').slice(0, 8);
+export const CACHE = path.join(fs.realpathSync(os.tmpdir()), 'room-flood', mark);
 export const { LAYOUTS } = await import(path.join(ROOT, 'src/layouts.js'));
 export const ROOMS = Object.keys(LAYOUTS);
+export const { PROPS } = await import(path.join(ROOT, 'src/props.js')).catch((e) => {
+  console.log(`FAIL  props\n      - src/props.js or a file in src/props cannot be read: ${e.message}`);
+  console.log('      - They have to work without the page: what a prop needs from it comes in through K, see src/kit.js');
+  process.exit(1);
+});
 
 // Collects what one job found. `check` records a pass or a failure, `note` is only information.
 export class Findings {

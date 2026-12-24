@@ -90,7 +90,7 @@ async function compare() {
 async function sharedOnly(d, list) {
   const why = {}; if (!list.length) return why;
   const mixed = await buildMixed(base, [...new Set(list.flatMap((r) => what.own[r]))]);
-  if (mixed.error) { for (const r of list) why[r] = 'and it cannot be told whether shared code did it, because the shared changes do not build without its own. Commit them first and use --base'; return why; }
+  if (mixed.error) { for (const r of list) why[r] = `and it cannot be told whether shared code did it, because the shared changes do not build without its own (${mixed.error.replace(/\s+/g, ' ')}). Commit them first and use --base`; return why; }
   await pool(list.map((r) => async () => {
     let page; try {
       page = await openRoom(mixed.dist, r, { layouts: base.layouts }); await pictures(page, base.layouts[r], (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url));

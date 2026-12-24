@@ -5,7 +5,6 @@ import { LAYOUTS, OUT, Findings, round } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 import { openPage, serve } from './chrome.mjs';
 import { readSizes } from './build.mjs';
-import { PROPS } from '../../src/props.js';
 
 export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
 
@@ -36,7 +35,7 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}
     F.note('triangles', cost.triangles); F.note('draw calls', cost.calls); F.note('download MB', round(mb, 1));
     const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await page.evaluate('tool.sizes()')).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
-    for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS.map((k) => [k, PROPS[k].model]))})`)) F.check(half, `throwing "${n}" would fail, its model is not loaded in this room (${why})`);
+    for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS)})`)) F.check(half, `throwing "${n}" would fail: ${why}`);
     { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     trouble(F, page);

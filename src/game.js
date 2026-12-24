@@ -24,7 +24,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   let tossed = 0, cool = 0;
 
   const spawn = (kind, pos, rot = 0, extra = {}) => {
-    const d = PROPS[kind], p = room.prop(d.model);
+    const d = PROPS[kind], p = room.prop(kind);
     return phys.add(p.mesh, { ...d, half: p.half, pos, rot, name: kind, ...extra });
   };
   for (const [k, p, r] of LAYOUT) spawn(k, p, r);
@@ -180,7 +180,8 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     carry(); player.step(dt, S.playing ? key : {}); phys.step(dt);
     for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)));
     for (const v of phys.knocks) sound.knock(v);
-    phys.splashes.length = phys.knocks.length = 0; room.tick?.(phys);
+    phys.splashes.length = phys.knocks.length = 0;
+    for (const b of phys.bodies) PROPS[b.name].moved?.(b);
     for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };

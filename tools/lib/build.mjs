@@ -2,8 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT, CACHE, LAYOUTS, pool, run } from './util.mjs';
-import { PROPS } from '../../src/props.js';
+import { ROOT, CACHE, LAYOUTS, PROPS, pool, run } from './util.mjs';
 import { openRoom } from './game.mjs';
 
 export const SIZES = path.join(ROOT, 'tools/prop-sizes.json');
@@ -34,18 +33,20 @@ export async function buildBase(ref, { files = false } = {}) {
 }
 
 // The files as they are now, but with these files as they were. Shows what the shared changes do on their own.
+// A new prop stays: src/props.js lists it, and nothing in the older rooms asks for it.
 export async function buildMixed(base, files) {
   const dir = path.join(CACHE, `mixed-${process.pid}`), dist = path.join(dir, 'dist'), clone = { recursive: true, mode: fs.constants.COPYFILE_FICLONE };
   process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true })); fs.mkdirSync(dir, { recursive: true });
   for (const f of ['src', 'public', 'index.html', 'vite.config.js', 'package.json']) fs.cpSync(path.join(ROOT, f), path.join(dir, f), clone);
-  for (const f of files) { const was = path.join(base.dir, f), to = path.join(dir, f); if (fs.existsSync(was)) fs.copyFileSync(was, to); else fs.rmSync(to, { force: true }); }
+  fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+  for (const f of files) { const was = path.join(base.dir, f), to = path.join(dir, f); if (fs.existsSync(was)) fs.copyFileSync(was, to); else if (!f.startsWith('src/props/')) fs.rmSync(to, { force: true }); }
   const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); return code ? { error: text.trim().slice(0, 300) } : { dist };
 }
 
 export const readSizes = () => { try { return JSON.parse(fs.readFileSync(SIZES, 'utf8')); } catch { return {}; } };
 export async function measure(dist, rooms) {
   const found = readSizes();
-  await pool(rooms.map((r) => async () => { const page = await openRoom(dist, r); try { Object.assign(found, await page.evaluate('tool.sizes()')); for (const [n, half] of await page.evaluate(`tool.toss(${JSON.stringify(LAYOUTS[r].TOSS.map((k) => [k, PROPS[k].model]))})`)) if (half) found[n] = half; } finally { await page.close(); } }), 4);
+  await pool(rooms.map((r) => async () => { const page = await openRoom(dist, r); try { Object.assign(found, await page.evaluate('tool.sizes()')); for (const [n, half] of await page.evaluate(`tool.toss(${JSON.stringify(LAYOUTS[r].TOSS)})`)) if (half) found[n] = half; } finally { await page.close(); } }), 4);
   const names = Object.keys(PROPS).filter((k) => found[k]); fs.writeFileSync(SIZES, `{\n${names.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(found[k])}`).join(',\n')}\n}\n`);
   return `tools/prop-sizes.json: ${names.length} of ${Object.keys(PROPS).length} props measured`;
 }

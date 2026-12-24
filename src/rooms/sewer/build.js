@@ -118,7 +118,7 @@ export async function build(scene, renderer) {
   const { sun, sky } = K.addDaylight(), lamps = [[0, 1.98, z0, 0], [2.9, 1.62, z1, Math.PI], [x0, 1.85, -2.45, Math.PI / 2]];   // the last number is the way it faces
   const [bulb] = lamps.map(([x, y, z, a]) => K.addBulb(0xffc288, 5, x + Math.sin(a) * 0.3, y, z + Math.cos(a) * 0.3));
 
-  await Promise.all([K.outside, K.load(['industrial_wall_lamp', 'Barrel_01', 'trashbag', 'WetFloorSign_01', 'plunger', 'barrel_03', 'old_tyre', 'plastic_crate_01', 'plastic_jerrycan', 'rubber_duck_toy', 'wooden_crate_01', 'cardboard_box_01', 'wooden_bucket_01', 'plastic_bottle_gallon'])]);
+  await Promise.all([K.outside, K.load(['industrial_wall_lamp'])]);
   cache.industrial_wall_lamp.traverse((o) => { if (!o.isMesh) return; o.castShadow = false; if (/glass/.test(o.material.name)) Object.assign(o.material, { opacity: 0.35, emissive: new THREE.Color(0xffc288), emissiveIntensity: 2.5 }); else o.material.emissiveIntensity = 12; });
   for (const [x, y, z, a] of lamps) put('industrial_wall_lamp', x + Math.sin(a) * 0.004, y, z + Math.cos(a) * 0.004, a);
   cyl(0.013, x1 - x0, iron, 0, 1.94, z1 - 0.02, 0, Math.PI / 2); cyl(0.013, 0.12, iron, 2.9, 1.89, z1 - 0.02);

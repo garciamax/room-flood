@@ -1,8 +1,26 @@
 // A toy ocean liner in the style of 1912, 56 cm long: x runs from stern to bow, y up from the keel.
-// Returns lists of geometry by colour.
 import * as THREE from 'three';
+import { assemble } from '../shapes.js';
 
-export const LINER = { length: 0.56, beam: 0.068, deck: 0.05 };
+export default {
+  mass: 0.62, rel: 0.36, low: 0.9, make,
+  parts: [
+    [0, -0.054, 0, 0.25, 0.025, 0.011],
+    ...[-1, 1].map((s) => [-0.02, -0.054, s * 0.028, 0.2, 0.025, 0.007]),
+    [-0.01, -0.012, 0, 0.13, 0.017, 0.024],
+  ],
+};
+
+function make(K) {
+  const g = liner(), skin = (color, roughness) => K.std({ color, roughness }, { porous: 0 });
+  return assemble(
+    [skin(0x9c2418, 0.3), ...g.red], [skin(0x101214, 0.25), ...g.black], [skin(0xf2eee4, 0.3), ...g.white],
+    [skin(0xc98a3c, 0.35), ...g.buff], [skin(0x9a6b42, 0.6), ...g.wood], [skin(0x1c2226, 0.2), ...g.glass],
+    [K.mats.brass, ...g.gold],
+  );
+}
+
+const LINER = { length: 0.56, beam: 0.068, deck: 0.05 };
 const { length: L, beam: W, deck: H } = LINER;
 
 // Half the width of the hull, t from 0 at the stern to 1 at the bow: rounded behind, straight-sided, then a sharp stem.
@@ -22,7 +40,8 @@ function solid(t0, t1, levels, inset = 0) {
   return round;
 }
 
-export function liner() {
+// Lists of geometry by colour.
+function liner() {
   const red = [], black = [], white = [], buff = [], wood = [], glass = [], gold = [], X = (t) => -L / 2 + t * L, V = (...a) => new THREE.Vector3(...a);
   const box = (list, x, y, z, a, b, c) => list.push(new THREE.BoxGeometry(a, b, c).translate(x, y, z));
   const rod = (list, r, a, b, seg = 6) => { const A = V(...a), B = V(...b), d = B.clone().sub(A); list.push(new THREE.CylinderGeometry(r, r, d.length(), seg).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(...A.add(B).multiplyScalar(0.5).toArray())); };

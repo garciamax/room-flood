@@ -33,9 +33,9 @@ F.check(!apart.length, `water and collisions disagree about the floor in ${apart
 // The game, with plain boxes for looks. Everything starts turned off.
 const missing = [...new Set([...LAYOUT.map(([k]) => k), ...TOSS])].filter((k) => !SIZES[k]);
 if (!F.check(!missing.length, `the size of ${missing.join(', ')} is not known: npm run prop-sizes`)) { console.log(JSON.stringify(F)); process.exit(0); }
-const half = new Map(Object.entries(PROPS).filter(([k]) => SIZES[k]).map(([k, p]) => [p.model, new THREE.Vector3(...SIZES[k])]));
+const half = new Map(Object.entries(SIZES).map(([k, s]) => [k, new THREE.Vector3(...s)]));
 const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), quiet = { start() {}, splash() {}, knock() {} }; camera.add(nozzle);
-const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (model) => ({ mesh: new THREE.Group(), half: half.get(model) }) };
+const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (name) => ({ mesh: new THREE.Group(), half: half.get(name) }) };
 const game = createGame({ sim, phys, room: room3d, camera, sound: quiet, nozzle }), { S, now, player, drops } = game;
 const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; now.valve = 0; };
 const step = () => { game.tick(DT); drops.splats.length = phys.splats.length = 0; };
