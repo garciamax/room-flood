@@ -1,6 +1,7 @@
 // Uniforms and GLSL shared by every material that has to know about the water.
 import * as THREE from 'three';
-import { DOMAIN, WINDOW, SUN, NX, NZ, ROOM, DOOR } from './config.js';
+import { DOMAIN, SUN, NX, NZ, ROOM, DOOR, LIGHT } from './config.js';
+import { SUN_THROUGH } from './opening.js';
 
 const g = (n) => Number(n).toFixed(4);
 const L = new THREE.Vector3(...SUN).normalize();
@@ -12,8 +13,8 @@ export const U = {
   uCaustic: { value: null },
   uSunShadow: { value: new THREE.Matrix4() },
   uSunColor: { value: new THREE.Color(1, 0.88, 0.72).multiplyScalar(17) },
-  uSigma: { value: new THREE.Vector3(0.42, 0.13, 0.11) },
-  uScatter: { value: new THREE.Color(0.05, 0.115, 0.105) },
+  uSigma: { value: new THREE.Vector3(...(LIGHT.sigma ?? [0.42, 0.13, 0.11])) },
+  uScatter: { value: new THREE.Color(...(LIGHT.scatter ?? [0.05, 0.115, 0.105])) },
   uTime: { value: 0 },
 };
 
@@ -25,16 +26,10 @@ uniform float uTime;
 const vec3 SUN_L = vec3(${g(L.x)}, ${g(L.y)}, ${g(L.z)});
 const vec3 SUN_W = vec3(${g(L.x / 1.333)}, ${g(Math.sqrt(1 - (L.x * L.x + L.z * L.z) / 1.7769))}, ${g(L.z / 1.333)}); // refracted, still pointing at the light
 vec2 floodUV(vec2 xz){ return clamp((xz - vec2(${g(DOMAIN.x)}, ${g(DOMAIN.z)})) / vec2(${g(DOMAIN.w)}, ${g(DOMAIN.d)}), vec2(${g(0.5 / NX)}, ${g(0.5 / NZ)}), vec2(${g(1 - 0.5 / NX)}, ${g(1 - 0.5 / NZ)})); }
-// Fraction of the sun visible from p through the window panes.
+// Fraction of the sun visible from p through the opening.
 float sunWindow(vec3 p){
   if (p.x > ${g(ROOM.x1)}) return 0.0;
-  float s = (${g(WINDOW.z)} - p.z) / SUN_L.z, k = 0.006 + abs(s) * 0.006;
-  vec2 q = p.xy + SUN_L.xy * s, o = p.xy + SUN_L.xy * (s + 0.24);
-  float a = smoothstep(${g(WINDOW.x0 + 0.05)} - k, ${g(WINDOW.x0 + 0.05)} + k, min(q.x, o.x)) * smoothstep(${g(WINDOW.x1 - 0.05)} + k, ${g(WINDOW.x1 - 0.05)} - k, max(q.x, o.x));
-  a *= smoothstep(${g(WINDOW.y0 + 0.05)} - k, ${g(WINDOW.y0 + 0.05)} + k, q.y) * smoothstep(${g(WINDOW.y1 - 0.05)} + k, ${g(WINDOW.y1 - 0.05)} - k, o.y);
-  float w = (${g(WINDOW.x1)} - ${g(WINDOW.x0)}) / 3.0;
-  float m = min(abs(q.x - ${g(WINDOW.x0)} - w), abs(q.x - ${g(WINDOW.x0)} - 2.0 * w));
-  return a * smoothstep(0.028 - k * .5, 0.028 + k, m);
+  ${SUN_THROUGH.trim()}
 }
 float causticAt(vec2 xz, float depth){
   float c = texture2D(uCaustic, floodUV(xz)).r;
@@ -47,11 +42,11 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 `;
 
 // Teach a standard material about wetness, caustics, refracted sunlight and corners.
-export function floodify(mat, { porous = 0.45, cast = true } = {}) {
+export function floodify(mat, { porous = 0.45, grime = 0 } = {}) {
   if (mat.userData.flood || !mat.isMeshStandardMaterial) return mat;
   mat.userData.flood = true; mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uPorous: { value: porous } });
+    Object.assign(s.uniforms, U, { uPorous: { value: porous }, uGrime: { value: grime } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFloodW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvFloodW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -59,9 +54,15 @@ export function floodify(mat, { porous = 0.45, cast = true } = {}) {
       .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= fSunT;')
       .replace('vDirectionalShadowCoord[ i ] )', 'fShadow )');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vFloodW; uniform float uPorous; uniform mat4 uSunShadow;`)
+      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vFloodW; uniform float uPorous, uGrime; uniform mat4 uSunShadow;`)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
         vec3 fW = vFloodW; vec4 fA = texture2D(uAux, floodUV(fW.xz));
+        if (uGrime > 0.) {                             // slime up to an old water line, streaks above it
+          vec2 gp = vec2(fW.x + fW.z, fW.y); float gn = vnoise(gp * vec2(2.3, 1.1)) * .55 + vnoise(gp * vec2(11., 3.)) * .3 + vnoise(fW.xz * 9. + fW.y * 14.) * .15;
+          float gl = smoothstep(.55, -.35, fW.y - uGrime - (gn - .5) * .9), gs = smoothstep(.56, .8, vnoise(vec2(gp.x * 6., fW.y * .5)) * .7 + gn * .3);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.30, .34, .20), gl * (.55 + .45 * gn)) * mix(1., .55, gs);
+          roughnessFactor *= mix(1., .55, max(gl, gs * .7));
+        }
         float fDepth = fA.y > 0.0015 ? fA.x - fW.y : -1.0;
         float fUnder = smoothstep(-0.002, 0.004, fDepth);
         float fN = vnoise(fW.xz * 7. + fW.y * 5.) * .05 + vnoise((fW.xz + fW.yy) * 31.) * .015;

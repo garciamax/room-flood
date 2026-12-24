@@ -1,7 +1,7 @@
 // Shallow-water solver on a staggered grid. Depth h lives in cell centres, u/w on
 // faces. Fluxes are upwinded and limited, so depth never goes negative and no
 // volume is lost, which is what lets water pour down steps and dry out cleanly.
-import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, SOLIDS, DRAIN, FLOOD, clamp } from './config.js';
+import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, DRAIN, FLOOD, clamp } from './config.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
 const WALL = 10;
@@ -44,6 +44,7 @@ export class WaterSim {
       let y = 0.0015 * (Math.sin(x * 3.1 + z * 1.7) + Math.sin(z * 4.3 - x * 2.2) * 0.7);
       for (const [x0, x1, z0, z1, top] of STEPS) if (x > x0 && x < x1 && z > z0 && z < z1) y = top;
       for (const [x0, x1, z0, z1, a, e] of RAMPS) if (x > x0 && x < x1 && z > z0 && z < z1) y = a + ((e - a) * (x - x0)) / (x1 - x0);
+      for (const [x0, x1, z0, z1, a, e] of BANKS) if (x > x0 && x < x1 && z > z0 && z < z1) y = Math.max(y, a + ((e - a) * (z - z0)) / (z1 - z0));
       for (const s of SOLIDS) if (over(s, x, z)) y = Math.max(y, (s.box || s.round).at(-1));
       if (x > DOOR.x) y = z > DOOR.z0 && z < DOOR.z1 && x < DOOR.end ? DOOR.y0 : WALL;
       b[i + j * NX] = y;
@@ -54,6 +55,7 @@ export class WaterSim {
     this.h.fill(0); this.u.fill(0); this.w.fill(0); this.foam.fill(0);
     this.wet.fill(-1); this.disp.fill(0); this.dispNew.fill(0);
     this.fillCorridor(1e9);
+    if (FLOOD.start) for (let c = 0; c < N; c++) if (c % NX < this.iDoor) this.h[c] = Math.max(0, FLOOD.start - this.b[c]);
   }
 
   fillCorridor(maxVolume) {
@@ -150,7 +152,8 @@ export class WaterSim {
     }
   }
 
-  doorBlocks(j) { return (j - this.jd0) >= Math.round(this.door * (this.jd1 - this.jd0)); }
+  // A door opens from one side to the other; a gate lifts, and what is under it is `gap` deep.
+  doorBlocks(j) { return DOOR.lift ? this.door < 0.01 : (j - this.jd0) >= Math.round(this.door * (this.jd1 - this.jd0)); }
 
   advect(dt) {
     const { u, w, u2, w2, foam, foam2, h } = this, k = dt / DX, S = NX + 1;
@@ -199,7 +202,7 @@ export class WaterSim {
 
   substep(dt) {
     this.smooth(dt);
-    const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt;
+    const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt, gap = DOOR.lift ? this.door * DOOR.lift : 1e9;
     const face = (L, R, v) => {
       const bm = b[L] > b[R] ? b[L] : b[R];
       const eL = b[L] + h[L], eR = b[R] + h[R];
@@ -218,7 +221,8 @@ export class WaterSim {
       const v = (u[o] = face(L, R, u[o]));
       if (v === 0) { qx[o] = 0; continue; }
       const bm = b[L] > b[R] ? b[L] : b[R];
-      qx[o] = v * (v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm);
+      const d = v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm;
+      qx[o] = v * (i === this.iDoor && d > gap ? gap : d);
     }
     for (let j = 1; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const R = i + j * NX, L = R - NX;

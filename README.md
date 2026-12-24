@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are two rooms: a sunny living room, and a basement where the water comes down a full flight of stairs. Add `?room=living` or `?room=basement` to the address to go straight to one.
+There are three rooms: a sunny living room, a basement where the water comes down a full flight of stairs, and a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate. Add `?room=living`, `?room=basement` or `?room=sewer` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -15,7 +15,7 @@ There are two rooms: a sunny living room, and a basement where the water comes d
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss | 1–4 | top bar |
-| Flood door, burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
+| Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | Back to the rooms | M | top bar |
 
@@ -33,7 +33,8 @@ Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to
 - `src/touch.js`, `src/device.js`: thumb controls and the lighter picture for phones
 - `src/start.js`: the room menu
 - `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
-- `src/living.js`, `src/basement.js`: how each room looks, built from the shared parts in `src/kit.js`
+- `src/opening.js`: where the sun comes in, a window or a street grate
+- `src/living.js`, `src/basement.js`, `src/sewer.js`: how each room looks, built from the shared parts in `src/kit.js`
 
 To add a room, add an entry to `src/layouts.js`, a file that builds it (picked in `src/main.js`) and a 640x400 picture in `public/assets/rooms`.
 

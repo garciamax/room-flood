@@ -1,7 +1,8 @@
 // Frame: mirror view -> opaque scene -> ambient occlusion -> water -> droplets -> bloom -> grade.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DOMAIN, WINDOW, LIGHT } from './config.js';
+import { DOMAIN, DOOR, LIGHT } from './config.js';
+import { AIR_SHAFT } from './opening.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
 
@@ -26,20 +27,7 @@ vec3 inscatter(vec3 a, vec3 b, float jitter, bool shafts){
   }
   return s;
 }
-// Dust in the air catching the window light. The sunbeam is a skewed box, so the
-// length of view ray inside each pane has a closed form and needs no sampling.
-vec3 airShaft(vec3 a, vec3 b){
-  vec3 d = b - a; float len = length(d);
-  vec2 q0 = a.xy + SUN_L.xy * ((${WINDOW.z.toFixed(2)} - a.z) / SUN_L.z), q1 = d.xy - SUN_L.xy * (d.z / SUN_L.z);
-  q1 += vec2(lessThan(abs(q1), vec2(1e-5))) * 1e-5;
-  float acc = 0.; const float w = ${((WINDOW.x1 - WINDOW.x0) / 3).toFixed(4)};
-  float tz = d.z < 0. ? min(1., (${WINDOW.z.toFixed(2)} - a.z) / d.z) : 1.;
-  for (int i = 0; i < 3; i++) {
-    vec2 lo = vec2(${WINDOW.x0.toFixed(2)} + w * float(i) + .035, ${(WINDOW.y0 + 0.05).toFixed(3)}), hi = vec2(lo.x + w - .07, ${(WINDOW.y1 - 0.15).toFixed(3)});
-    vec2 u = (lo - q0) / q1, v = (hi - q0) / q1, m = min(u, v), M = max(u, v);
-    acc += max(0., min(min(M.x, M.y), tz) - max(max(m.x, m.y), 0.));
-  }
-  return acc * len * uSunColor * .0017;
+vec3 airShaft(vec3 a, vec3 b){${AIR_SHAFT}
 }`;
 
 export class Pipeline {
@@ -151,6 +139,7 @@ export class Pipeline {
           vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); vec3 fc = vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
           col = mix(col, below ? fc * .4 : fc, foam * .78);
           col += uScatter * ax.z * .16 * uAmb;           // entrained bubbles
+          ${DOOR.lift ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the culvert` : ''}
           if (below) col = col * waterT(dist) + inscatter(uCam, vP, j, true); else col += airShaft(uCam, vP);
           gl_FragColor = vec4(mix(back, min(col, vec3(40.)), smoothstep(.0008, .005, w.w)), 1.);
         }` });

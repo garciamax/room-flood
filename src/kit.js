@@ -80,7 +80,10 @@ export async function makeKit(scene, renderer) {
     for (const y of [0.35, P.valve - 0.09, P.valve + 0.09, 1.55, P.burst - 0.07, P.burst + 0.07, 2.6]) cyl(0.043, 0.045, y === 0.35 || y === 1.55 || y === 2.6 ? steel : brass, P.x, y, P.z);
     for (const y of [0.35, 1.55, 2.6]) cyl(0.012, 0.12, steel, P.x - 0.06, y, P.z, 0, Math.PI / 2);
     cyl(0.02, 0.05, dark, P.x + 0.022, P.burst, P.z, 0, Math.PI / 2 - 0.2);
-    const valve = new THREE.Group(); valve.position.set(P.x + 0.11, P.valve, P.z); valve.rotation.y = Math.PI / 2; scene.add(valve);
+    return addWheel(P.x + 0.11, P.valve, P.z);
+  };
+  const addWheel = (x, y, z) => {
+    const valve = new THREE.Group(); valve.position.set(x, y, z); valve.rotation.y = Math.PI / 2; scene.add(valve);
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.011, 12, 40), red); wheel.castShadow = true; valve.add(wheel);
     for (let i = 0; i < 3; i++) { const s = cyl(0.007, 0.165, red, 0, 0, 0, 0, (i * Math.PI) / 3, valve); s.receiveShadow = true; } cyl(0.016, 0.1, brass, 0, 0, -0.045, Math.PI / 2, 0, valve);
     return valve;
@@ -101,6 +104,11 @@ export async function makeKit(scene, renderer) {
     const L = new THREE.Vector3(...SUN).normalize(); sun.position.copy(L).multiplyScalar(9).add(new THREE.Vector3(0, 1, 0)); sun.target.position.set(0, 1, 0); scene.add(sun, sun.target);
     sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1536 : 3072); Object.assign(sun.shadow.camera, { left: -6.8, right: 6.8, top: 5.4, bottom: -5.4, near: 0.5, far: 20 }); sun.shadow.bias = LITE ? -0.0008 : -0.0004; sun.shadow.radius = 2.2;
     U.uSunShadow.value = sun.shadow.matrix;
+    if (w.bars) {                                  // straight down through a grate
+      sun.shadow.camera.up.set(0, 0, -1);
+      const sky = new THREE.RectAreaLight(0xd6e6f2, w.sky, w.x1 - w.x0, w.z1 - w.z0); sky.position.set((w.x0 + w.x1) / 2, w.top - 0.06, (w.z0 + w.z1) / 2); sky.rotation.x = -Math.PI / 2; scene.add(sky);
+      return { sun, sky };
+    }
     const sky = new THREE.RectAreaLight(0xd6e6f2, 15, w.x1 - w.x0, w.y1 - w.y0); sky.position.set((w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, z0 + 0.03); sky.lookAt(sky.position.x, sky.position.y - 0.3, 5); scene.add(sky);
     return { sun, sky };
   };
@@ -121,7 +129,7 @@ export async function makeKit(scene, renderer) {
     const g = new THREE.Group(), m = cache[n].clone(), b = new THREE.Box3().setFromObject(m), ctr = b.getCenter(new THREE.Vector3());
     m.position.sub(ctr); g.add(m); scene.add(g); return { mesh: g, half: b.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
   };
-  return { outside, std, surf, box, cyl, mats: { paint, doorPaint, copper, brass, steel, red, dark, conc }, addWindow, addDoor, addPipe, addDrain, addDaylight, addBulb, load, cache, put, prop };
+  return { outside, std, surf, box, cyl, mats: { paint, doorPaint, copper, brass, steel, red, dark, conc }, addWindow, addDoor, addPipe, addWheel, addDrain, addDaylight, addBulb, load, cache, put, prop };
 }
 
 // Bounce lighting: photograph the lit room from its centre and reuse it as ambient.

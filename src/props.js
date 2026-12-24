@@ -25,4 +25,9 @@ export const PROPS = {
   milkcrate: { model: 'plastic_crate_01', mass: 1.6, rel: 0.6 },
   jerrycan: { model: 'plastic_jerrycan', mass: 1.1, rel: 0.06, low: 0.5 },
   ladder: { model: 'wooden_ladder', mass: 8, rel: 0.5, parts: [[0, 0.6, 0, 0.1, 0.03, 0.17], ...[0, 1, 2, 3].flatMap((i) => [1, -1].map((s) => [s * (0.12 + i * 0.1), 0.45 - i * 0.33, 0, 0.05, 0.17, 0.2 + i * 0.012]))] },
+  // sewer
+  oildrum: { model: 'Barrel_01', mass: 19, rel: 0.09, shape: 'cylinder' },
+  trashbag: { model: 'trashbag', mass: 5, rel: 0.13, parts: [[0, -0.12, 0, 0.21, 0.16, 0.18], [0, 0.13, 0, 0.11, 0.13, 0.1]] },
+  wetsign: { model: 'WetFloorSign_01', mass: 1.1, rel: 0.55, parts: [[0, -0.16, -0.13, 0.14, 0.15, 0.03], [0, -0.16, 0.13, 0.14, 0.15, 0.03], [0, 0.15, 0, 0.12, 0.16, 0.06]] },
+  plunger: { model: 'plunger', mass: 0.5, rel: 0.5, low: 0.3, parts: [[0, -0.15, 0, 0.075, 0.06, 0.075], [0, 0.06, 0, 0.014, 0.15, 0.014]] },
 };

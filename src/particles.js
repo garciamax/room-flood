@@ -19,16 +19,17 @@ export class Particles {
 
   kill(i) { const l = --this.n; if (i !== l) this.d.copyWithin(i * F, l * F, l * F + F); }
 
-  jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03) {
+  jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03, mouth = 0, mist = 0.3) {
     if (LITE) { rate *= 0.6; size *= 1.15; }
     const want = rate * dt + (this.carry || 0), n = want | 0; this.carry = want - n;
     if (!n) return;
     const vol = (flow * dt) / n;
     for (let i = 0; i < n; i++) {
       const s = speed * (0.93 + Math.random() * 0.12), t = Math.random() * dt;
+      const a = Math.random() * 6.283, r = mouth * (0.88 + Math.random() * 0.12), oy = Math.sin(a) * r + rnd(0.008), oz = Math.cos(a) * r + rnd(0.008);   // a wide pipe points along x; only its skin shows
       const vx = dir.x * s + rnd(spread), vy = dir.y * s + rnd(spread), vz = dir.z * s + rnd(spread);
-      this.add(p.x - vx * t + rnd(0.008), p.y - vy * t + rnd(0.008), p.z - vz * t + rnd(0.008), vx, vy, vz, size * (0.55 + Math.random() * 0.8), vol);
-      if (Math.random() < 0.3) this.add(p.x, p.y, p.z, vx + rnd(spread * 3), vy + rnd(spread * 3), vz + rnd(spread * 3), 0.012 + Math.random() * 0.02, 0, 1, 0.8);
+      this.add(p.x - vx * t + rnd(0.008), p.y - vy * t + oy, p.z - vz * t + oz, vx, vy, vz, size * (0.55 + Math.random() * 0.8), vol);
+      if (Math.random() < mist) this.add(p.x, p.y + oy, p.z + oz, vx + rnd(spread * 3), vy + rnd(spread * 3), vz + rnd(spread * 3), 0.012 + Math.random() * 0.02, 0, 1, 0.8);
     }
   }
 
