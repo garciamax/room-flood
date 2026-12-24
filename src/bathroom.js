@@ -5,6 +5,8 @@ import { ROOM, DOOR, WINDOW, BASINS, HUNG, SOLIDS } from './config.js';
 import { makeKit } from './kit.js';
 import { loft, bowl, ringPoint } from './basins.js';
 import { glassMaterial } from './glass.js';
+import { liner } from './liner.js';
+import { yacht } from './yacht.js';
 import { LITE } from './device.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -183,8 +185,10 @@ export async function build(scene, renderer) {
   { const spiral = (y, s) => { const c = []; for (let i = 0; i <= 90; i++) { const a = i * 0.21; c.push(V(Math.cos(a) * (0.012 + i * 0.00058), y, Math.sin(a) * (0.012 + i * 0.00058))); } return cloth(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), 180, 0.0052, 8).scale(1, s, 1).translate(0, y * (1 - s), 0), 1.2, 0.03); };
     make('rolled_towel', [terry, cloth(lathe([[0.001, -0.168], [0.055, -0.17], [0.068, -0.166], [0.0705, -0.155], [0.0705, 0.155], [0.068, 0.166], [0.055, 0.17], [0.001, 0.168]], 48), 0.44, 0.36), spiral(0.168, 0.8), spiral(-0.168, 0.8)]); }
   { const fold = (y, k) => [0, 1].map((i) => cloth(new RoundedBoxGeometry(0.4 - k, 0.033, 0.27 - k, 5, 0.0155).translate(0, y + 0.0165 + i * 0.032, 0), 0.4, 0.27)); make('folded_towels', [teal, ...fold(0, 0), ...fold(0.132, 0.012)], [terry, ...fold(0.066, 0.006)]); }
-  { const hull = (k) => { const s = new THREE.Shape(); s.moveTo(-0.1 * k, -0.034 * k); s.lineTo(0.02, -0.042 * k); s.quadraticCurveTo(0.08 * k, -0.036 * k, 0.125 * k, 0); s.quadraticCurveTo(0.08 * k, 0.036 * k, 0.02, 0.042 * k); s.lineTo(-0.1 * k, 0.034 * k); s.closePath(); return s; }, up = (g, y) => g.rotateX(-Math.PI / 2).translate(0, y, 0), ex = (k, d) => new THREE.ExtrudeGeometry(hull(k), { depth: d, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 4, curveSegments: 20 }), red = std({ color: 0xb5271d, roughness: 0.25 }, { porous: 0 }), white = std({ color: 0xf2eee4, roughness: 0.3 }, { porous: 0 });
-    make('toy_boat', [red, up(ex(0.94, 0.03), 0), new THREE.CylinderGeometry(0.012, 0.012, 0.022, 24).translate(-0.03, 0.108, 0)], [white, up(ex(1, 0.008), 0.034), new RoundedBoxGeometry(0.075, 0.032, 0.045, 4, 0.005).translate(-0.02, 0.062, 0), new THREE.CylinderGeometry(0.012, 0.012, 0.024, 24).translate(-0.03, 0.086, 0)], [glaze, new RoundedBoxGeometry(0.088, 0.006, 0.054, 3, 0.002).translate(-0.02, 0.08, 0), new THREE.CylinderGeometry(0.0123, 0.0123, 0.008, 24).translate(-0.03, 0.123, 0)]); }
+  { const parts = liner(), skin = (color, roughness) => std({ color, roughness }, { porous: 0 });
+    make('toy_liner', [skin(0x9c2418, 0.3), ...parts.red], [skin(0x101214, 0.25), ...parts.black], [skin(0xf2eee4, 0.3), ...parts.white], [skin(0xc98a3c, 0.35), ...parts.buff], [skin(0x9a6b42, 0.6), ...parts.wood], [skin(0x1c2226, 0.2), ...parts.glass], [brass, ...parts.gold]);
+    const y = yacht(), two = (color, roughness) => std({ color, roughness, side: THREE.DoubleSide }, { porous: 0.1 });
+    make('toy_yacht', [skin(0xf4f1e8, 0.2), ...y.white], [two(0x1b3157, 0.3), ...y.navy], [skin(0xa8632e, 0.28), ...y.wood], [two(0xf3ead6, 0.85), ...y.sail], [brass, ...y.brass], [skin(0x6a5b46, 0.8), ...y.line]); }
 
   await Promise.all([K.outside, K.load(['wicker_basket_02', 'painted_wooden_cabinet', 'bleach_bottle', 'all_purpose_cleaner', 'multi_cleaner_bottle', 'wooden_stool_01', 'plunger', 'rubber_duck_toy', 'potted_plant_02', 'potted_plant_04'])]);
 

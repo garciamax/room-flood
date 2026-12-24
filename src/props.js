@@ -35,7 +35,8 @@ export const PROPS = {
   tomatoes: { model: 'tomatoes', mass: 0.46, rel: 1.15, shape: 'cylinder' },
   tap: { model: 'torn_tap', mass: 0.9, rel: 6, parts: [[0, -0.03, -0.08, 0.018, 0.12, 0.018], [0, 0.09, 0.01, 0.014, 0.05, 0.1]] },
   // bathroom
-  boat: { model: 'toy_boat', mass: 0.3, rel: 0.3, low: 0.7 },
+  liner: { model: 'toy_liner', mass: 0.62, rel: 0.36, low: 0.9, parts: [[0, -0.054, 0, 0.25, 0.025, 0.011], ...[-1, 1].map((s) => [-0.02, -0.054, s * 0.028, 0.2, 0.025, 0.007]), [-0.01, -0.012, 0, 0.13, 0.017, 0.024]] },
+  yacht: { model: 'toy_yacht', mass: 0.21, rel: 0.5, low: 0.8, parts: [[0, -0.125, 0, 0.12, 0.013, 0.009], ...[-1, 1].map((s) => [0, -0.121, s * 0.018, 0.085, 0.011, 0.009]), [-0.005, -0.17, 0, 0.034, 0.034, 0.005], [-0.015, 0.05, 0.008, 0.055, 0.12, 0.004]] },
   roll: { model: 'loo_roll', mass: 0.12, rel: 0.13, shape: 'cylinder' },
   soap: { model: 'soap', mass: 0.1, rel: 0.85 },
   sponge: { model: 'sponge', mass: 0.03, rel: 0.09 },

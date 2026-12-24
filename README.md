@@ -41,6 +41,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
+- `src/liner.js`, `src/yacht.js`: the toy ocean liner and the sailing yacht in the bath
 - `src/glass.js`: the mirror on the wall
 - `src/opening.js`: where the sun comes in, a window or a street grate
 - `src/living.js`, `src/kitchen.js`, `src/bathroom.js`, `src/basement.js`, `src/sewer.js`, `src/mine.js`: how each room looks, built from the shared parts in `src/kit.js`

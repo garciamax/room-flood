@@ -131,7 +131,10 @@ export class Pipeline {
             vec3 T = refract(-V, n, .75); float reach = clamp(w.w / max(.12, -T.y), 0., 4.);
             vec2 uv2 = inside(suv, proj(uVP, vP + T * reach));
             vec3 Q = worldAt(uv2, texture2D(tD, uv2).r);
-            if (Q.y > vP.y + .02 || dot(Q - vP, V) > 0.) { uv2 = suv; Q = worldAt(suv, texture2D(tD, suv).r); }
+            if (Q.y > vP.y + .02 || dot(Q - vP, V) > 0.) {   // something floating is in the way: look just past its edge instead
+              vec2 ok = suv, no = uv2; for (int i = 0; i < 8; i++) { vec2 m = (ok + no) * .5; vec3 q = worldAt(m, texture2D(tD, m).r); if (q.y > vP.y + .02 || dot(q - vP, V) > 0.) no = m; else ok = m; }
+              vec2 d = (ok - suv) * uRes; float l = length(d); uv2 = suv + d / uRes * max(0., 1. - 4. / max(l, 1e-3)); Q = worldAt(uv2, texture2D(tD, uv2).r);
+            }
             vec3 bg = texture2D(tC, uv2).rgb; float len = min(length(Q - vP), 7.);
             col = bg * waterT(len) + inscatter(vP, vP + normalize(Q - vP) * len, j, w.w > .12);
             col = mix(col, refl, F);
