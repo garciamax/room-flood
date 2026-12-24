@@ -19,7 +19,11 @@ There are three rooms: a sunny living room, a basement where the water comes dow
 | Slow motion, reset | T, R | top bar |
 | Back to the rooms | M | top bar |
 
-Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to the address to force either version.
+Phones get half-size textures and lighter effects, and so do computers with slow graphics. Add `?lite=1` or `?lite=0` to the address to force either version.
+
+### Slow on a fast Windows laptop?
+
+Chrome and Edge often use the small graphics chip built into the processor instead of the graphics card, and a web page cannot change that. Open `chrome://flags/#force-high-performance-gpu` (or `edge://flags/#force-high-performance-gpu`), choose Enabled and restart the browser. The game shows this tip when it spots such a chip.
 
 ## Development
 
@@ -30,7 +34,8 @@ Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
 - `src/shared.js`: wetness and caustics added to every material
 - `src/physics.js`, `src/props.js`: buoyancy, and the floating objects with their densities
-- `src/touch.js`, `src/device.js`: thumb controls and the lighter picture for phones
+- `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
+- `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
 - `src/start.js`: the room menu
 - `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
 - `src/opening.js`: where the sun comes in, a window or a street grate

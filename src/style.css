@@ -19,10 +19,16 @@ body:has(#cover:not(.off)) #cross{display:none}
 #hud button[aria-pressed=true]{color:#14181a;background:var(--accent)}
 #hud #prompt{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);color:var(--ink);padding:0;pointer-events:none;text-shadow:0 1px 5px #000c}
 #prompt:empty{display:none}
+#hud #slow{position:absolute;left:50%;top:24px;transform:translateX(-50%);max-width:calc(100% - 32px);white-space:normal;color:var(--ink);background:var(--glass)}
+#hud #slow kbd{margin:0 2px;opacity:1}
+.touch #hud #slow{top:auto;bottom:calc(var(--b) + 232px)}
 #cover{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(24px,6vw,80px);background:linear-gradient(75deg,#0b1113e6 0%,#0b111399 38%,#0b111300 72%);transition:opacity .35s}
 #cover.off{opacity:0;pointer-events:none}
 h1{font-size:clamp(44px,7vw,88px);line-height:1;letter-spacing:-.03em;font-weight:600;margin:0 0 16px}
 #cover p{margin:0 0 24px;color:var(--dim);font-size:17px;max-width:38ch}
+#cover #tip{font-size:14px;max-width:62ch;margin:0 0 24px;padding:12px 16px;border-radius:10px;background:var(--glass);color:var(--ink)}
+#rooms:not([hidden])+#tip{margin:20px 0 0}
+#tip code{font:600 13px/1.4 ui-monospace,Consolas,Menlo,monospace;color:var(--accent);user-select:all;overflow-wrap:anywhere}
 #play{font:inherit;font-weight:600;font-size:17px;line-height:1;padding:16px 34px;border:0;border-radius:10px;background:var(--accent);color:#14181a;cursor:pointer}
 #go{display:flex;gap:10px}
 #back{font:inherit;font-size:15px;line-height:1;padding:16px 20px;border:0;border-radius:10px;background:var(--glass);color:var(--ink);cursor:pointer}

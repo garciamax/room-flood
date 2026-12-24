@@ -1,10 +1,14 @@
 // The menu. A room only loads once it is picked; the choice lives in the address, so a
 // link or a refresh goes straight to that room and Back returns here.
 import { LAYOUTS } from './layouts.js';
-import { TOUCH } from './device.js';
+import { TOUCH, GPU, SLOW } from './device.js';
+import { advice } from './gpu.js';
 
 const $ = (s) => document.querySelector(s), asked = new URLSearchParams(location.search).get('room');
 document.body.classList.toggle('touch', TOUCH);
+
+const tip = GPU.weak || SLOW ? advice(GPU, navigator.userAgent) : null;
+if (tip) { const c = document.createElement('code'); c.textContent = tip[1] ?? ''; $('#tip').append(tip[0], c, tip[2] ?? ''); $('#tip').hidden = false; }
 
 const load = (id) => {
   document.title = `${LAYOUTS[id].name} – Room flood`;

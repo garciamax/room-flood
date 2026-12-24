@@ -10,7 +10,8 @@ import { Pipeline } from './pipeline.js';
 import { captureEnvironment } from './kit.js';
 import { PROPS } from './props.js';
 import { Sound } from './audio.js';
-import { TOUCH, LITE } from './device.js';
+import { TOUCH, LITE, GPU, CAN_LIGHTEN, lighten } from './device.js';
+import { Pace } from './pace.js';
 import { touchControls } from './touch.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#view');
@@ -102,7 +103,7 @@ async function boot() {
   addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey) return; key[e.code] = true; if (!S.playing) { if (e.code === 'Enter' && !$('#play').hidden) play(); return; }
     if (/^Digit[1-4]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
-    if (e.code === 'KeyE') { const it = looked(); if (it) toggle(it); } if (e.code === 'KeyR') reset(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyE') { const it = looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
   });
   addEventListener('keyup', (e) => { key[e.code] = false; }); addEventListener('blur', () => { for (const k in key) key[k] = false; S.lmb = false; });
   const lock = async () => { try { await canvas.requestPointerLock(); } catch { S.noLock = !document.pointerLockElement; } };
@@ -131,8 +132,8 @@ async function boot() {
   $('#prompt').onclick = () => { sound.start(); if (player.held) drop(); else if (hover) toggle(hover); hudT = 0; };
   document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 
-  let quality = Math.min(devicePixelRatio, 1.5);
-  const resize = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * quality), Math.round(h * quality), false); camera.aspect = w / h;
+  const pace = new Pace(Math.min(devicePixelRatio, GPU.weak ? 1 : 1.5), LITE ? 0.55 : 0.7);
+  const resize = () => { const quality = pace.quality, w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * quality), Math.round(h * quality), false); camera.aspect = w / h;
     const d = Math.PI / 180, half = Math.max(Math.tan(36 * d), Math.min(Math.tan(46 * d), Math.tan(26 * d) / camera.aspect)); camera.fov = (2 * Math.atan(half)) / d;   // upright phones see taller, not narrower
     nozzle.position.x = Math.min(0.2, 0.38 * half * camera.aspect * 0.72); camera.updateProjectionMatrix(); pipe.resize(w * quality, h * quality); };
   addEventListener('resize', resize); resize(); paint();
@@ -157,24 +158,24 @@ async function boot() {
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack(); gpu.update(dt, [drops.splats, phys.splats]);
   };
 
-  let last = performance.now(), ema = 16, slowFor = 0, bd = 0, before = 0, settled = 0; S.cpu = 0;
+  // Too slow even with fewer pixels: before play just restart with the lighter picture, later ask first.
+  const offer = () => { if (!S.playing) lighten(); else if (!offered) { offered = true; $('#slow').hidden = false; setTimeout(() => { $('#slow').hidden = true; }, 20000); } };
+  $('#slow').onclick = lighten;
+
+  let last = performance.now(), bd = 0, offered = false; S.cpu = 0; S.ms = 16;
   const frame = (now) => {
-    const real = Math.min(0.1, (now - last) / 1000); last = now; if (real <= 0) return;
+    const ms = now - last, real = Math.min(0.1, ms / 1000); last = now; if (real <= 0) return;
     const t0 = performance.now(); tick(Math.min(1 / 30, real) * (S.slow ? 0.25 : 1)); S.cpu += (performance.now() - t0 - S.cpu) * 0.05; pipe.render(real);
-    ema += (real * 1000 - ema) * 0.05; S.ms = ema; slowFor = ema > 21 ? slowFor + real : 0;
-    if (slowFor > 1.5 && now > settled && document.hasFocus()) {
-      // Fewer pixels only help if pixels are the problem. A phone saving battery is capped at 30 fps whatever we do.
-      const low = LITE ? 0.55 : 0.7; slowFor = 0;
-      if (before && ema > before * 0.94) { quality = Math.min(1.5, devicePixelRatio, quality / 0.85); settled = now + 30000; before = 0; resize(); }
-      else if (quality > low) { before = ema; quality = Math.max(low, quality * 0.85); ema = 16; resize(); }
-    }
+    S.ms += (Math.min(ms, 3000) - S.ms) * 0.05;
+    if (!document.hasFocus()) pace.clear(); else if (pace.frame(ms, now)) resize();
+    if (pace.stuck && CAN_LIGHTEN) offer();
     sound.under(pipe.under); sound.set('jet', valveT * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('rush', clamp(doorT * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', drainT * (sim.volume > 0.05 ? 0.5 : 0));
     if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = S.tool === 1 && S.lmb && !S.touch ? null : looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? aim()?.body : null;
       $('#prompt').textContent = hover ? (S.touch ? '' : 'E: ') + { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', door: `${S.door ? 'Close' : 'Open'} the ${gate}` }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
       $('#use').textContent = player.held ? 'Throw' : VERBS[S.tool]; $('#use').classList.toggle('idle', S.tool === 0 && !player.held && !h); $('#dive').hidden = !player.swim; $('#up').textContent = player.swim ? 'Up' : 'Jump'; }
   };
   renderer.setAnimationLoop(frame);
-  window.flood = { S, key, sim, phys, player, drops, pipe, gpu, camera, renderer, scene, room, tick, toggle, pick, reset, splashAt, frame, quality: () => quality };
+  window.flood = { S, key, sim, phys, player, drops, pipe, gpu, camera, renderer, scene, room, tick, toggle, pick, reset, splashAt, frame, quality: () => pace.quality };
   $('#status').textContent = 'No goals and no timer. Flood it, drain it, throw things in it.'; $('#play').hidden = $('#keys').hidden = $('#thumbs').hidden = false; if (!S.touch) $('#play').focus();
 }
 
