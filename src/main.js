@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROOM, ROOM_ID, ROOM_NAME, WELL, DOOR, PIPE, DRAIN, FLOOD, menuURL, LAYOUT, TOSS, NAMES, clamp, ceilingAt } from './config.js';
+import { ROOM, ROOM_ID, ROOM_NAME, WELL, DOOR, PIPE, DRAIN, FLOOD, menuURL, LAYOUT, TOSS, NAMES, DRIPS, PROBE, clamp, ceilingAt, inRock } from './config.js';
 import { U, floodify } from './shared.js';
 import { WaterSim } from './water-sim.js';
 import { WaterGPU } from './water-gpu.js';
@@ -16,7 +16,7 @@ import { touchControls } from './touch.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#view');
 const S = { pipe: true, door: false, drain: false, slow: false, tool: 1, playing: false, lmb: false, look: false, noLock: false, touch: TOUCH };
-const BUILD = { living: () => import('./living.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js') };
+const BUILD = { living: () => import('./living.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js'), mine: () => import('./mine.js') };
 const key = {}, dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 async function boot() {
@@ -34,8 +34,9 @@ async function boot() {
   gpu.update(0.016, []);
 
   const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const cubeCam = new THREE.CubeCamera(0.05, 60, cube); cubeCam.position.set(0, 1.4, 0.2); scene.add(cubeCam);
-  captureEnvironment(scene, renderer, cube, cubeCam);
+  const cubeCam = new THREE.CubeCamera(0.05, 60, cube); cubeCam.position.set(...PROBE); scene.add(cubeCam);
+  const lamp = room.headlamp, glow = lamp?.intensity; if (lamp) { camera.add(lamp, lamp.target); lamp.intensity = 0; }   // it moves, so it is not part of the room's own light
+  captureEnvironment(scene, renderer, cube, cubeCam); if (lamp) lamp.intensity = glow;
 
   const spawn = (kind, pos, rot = 0, extra = {}) => { const d = PROPS[kind], p = room.prop(d.model); return phys.add(p.mesh, { ...d, half: p.half, pos, rot, name: kind, ...extra }); };
   for (const [k, p, r] of LAYOUT) spawn(k, p, r);
@@ -85,9 +86,10 @@ async function boot() {
     for (const B of phys.bodies) { const dx = B.pos.x - x, dz = B.pos.z - z, d = Math.hypot(dx, dz); if (d < 1.1 && Math.abs(B.pos.y - y) < 0.6) { const k = (1.1 - d) * power * Math.min(B.mass, 9) * 0.8 / (d + 0.1); B.rb.applyImpulse({ x: dx * k, y: Math.min(B.mass, 9) * power * 0.5 * (1.1 - d), z: dz * k }, true); } }
   };
   const splashOnce = (reach) => { const p = surfacePoint(reach); if (p) splashAt(p.x, p.y, p.z, p.h, 2); };
+  const nearRock = (x, z) => [-0.25, 0.25].some((a) => inRock(x + a, z) || inRock(x, z + a));
   const tossOnce = () => {
     const k = TOSS[tossI++ % TOSS.length], o = camera.position, up = WELL && o.y > ROOM.h - 0.3;
-    const x = clamp(o.x + dir.x * 0.8, up ? WELL.x0 + 0.5 : ROOM.x0 + 0.5, ROOM.x1 - 0.5), z = clamp(o.z + dir.z * 0.8, up ? WELL.z0 + 0.5 : ROOM.z0 + 0.5, ROOM.z1 - 0.5);
+    let x, z, reach = 0.8; do { x = clamp(o.x + dir.x * reach, up ? WELL.x0 + 0.5 : ROOM.x0 + 0.5, ROOM.x1 - 0.5); z = clamp(o.z + dir.z * reach, up ? WELL.z0 + 0.5 : ROOM.z0 + 0.5, ROOM.z1 - 0.5); } while (nearRock(x, z) && (reach -= 0.2) > 0.1);
     const p = [x, clamp(o.y + dir.y * 0.8, Math.max(0, sim.b[sim.cell(x, z)]) + 0.3, ceilingAt(x, z) - 0.4), z];
     spawn(k, p, Math.random() * 6, { spawned: true, vel: { x: dir.x * 5, y: dir.y * 5 + 1.6, z: dir.z * 5 } }); const extra = phys.bodies.filter((b) => b.spawned); if (extra.length > (LITE ? 14 : 24)) phys.remove(extra[0]);
   };
@@ -155,6 +157,8 @@ async function boot() {
     if (player.held) { const h = player.held, reach = 0.75 + h.rad; tmp.copy(camera.position).addScaledVector(dir, reach).sub(h.pos); if (tmp.length() > 2.6) drop(); else { const k = Math.min(12, 90 / h.mass + 3); h.rb.setLinvel({ x: tmp.x * k, y: tmp.y * k, z: tmp.z * k }, true); const a = h.rb.angvel(); h.rb.setAngvel({ x: a.x * 0.9, y: a.y * 0.9, z: a.z * 0.9 }, true); } }
     player.step(dt, S.playing ? key : {}); phys.step(dt);
     for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size))); phys.splashes.length = 0;
+    for (const v of phys.knocks) sound.knock(v); phys.knocks.length = 0; room.tick?.(phys);
+    for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack(); gpu.update(dt, [drops.splats, phys.splats]);
   };
 

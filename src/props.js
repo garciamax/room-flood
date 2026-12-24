@@ -30,4 +30,11 @@ export const PROPS = {
   trashbag: { model: 'trashbag', mass: 5, rel: 0.13, parts: [[0, -0.12, 0, 0.21, 0.16, 0.18], [0, 0.13, 0, 0.11, 0.13, 0.1]] },
   wetsign: { model: 'WetFloorSign_01', mass: 1.1, rel: 0.55, parts: [[0, -0.16, -0.13, 0.14, 0.15, 0.03], [0, -0.16, 0.13, 0.14, 0.15, 0.03], [0, 0.15, 0, 0.12, 0.16, 0.06]] },
   plunger: { model: 'plunger', mass: 0.5, rel: 0.5, low: 0.3, parts: [[0, -0.15, 0, 0.075, 0.06, 0.075], [0, 0.06, 0, 0.014, 0.15, 0.014]] },
+  // coal mine
+  cart: { model: 'coal_tub', mass: 240, rel: 1.4, rail: [-2.5, 3.25], parts: [[0, 0.06, 0, 0.52, 0.36, 0.37], [0, -0.38, 0, 0.42, 0.07, 0.33]] },
+  coal: { model: 'coal_lump', mass: 4, rel: 1.35 },
+  log: { model: 'pit_prop', mass: 14, rel: 0.55, shape: 'cylinder' },
+  lantern: { model: 'Lantern_01', mass: 1.2, rel: 0.62, low: 0.6 },
+  pick: { model: 'picke_dirty_01', mass: 3, rel: 1.6, parts: [[0, 0, 0, 0.018, 0.55, 0.018], [0, 0.5, 0, 0.25, 0.03, 0.022]] },
+  spade: { model: 'rusted_spade_01', mass: 2.2, rel: 1.5, parts: [[0, 0.12, 0, 0.018, 0.43, 0.018], [0, -0.42, 0, 0.08, 0.13, 0.018]] },
 };

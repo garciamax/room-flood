@@ -5,11 +5,16 @@ import { LAYOUTS } from './layouts.js';
 const asked = new URLSearchParams(location.search).get('room');
 export const ROOM_ID = Object.hasOwn(LAYOUTS, asked ?? '') ? asked : 'living';
 // SUN points towards the sun. NAMES: what the switches call the door and the pipe, in full and for phones.
-export const { name: ROOM_NAME, ROOM, DOOR, WINDOW, PIPE, DRAIN, STEPS, RAMPS = [], BANKS = [], HUNG = [], WELL = null, VAULT = null, SOLIDS, FLOOD, LIGHT, START, LAYOUT, TOSS, SUN = [0.22, 0.6, -1], NAMES = { door: ['Flood door', 'Door'], pipe: ['Burst pipe', 'Pipe'] } } = LAYOUTS[ROOM_ID];
+export const { name: ROOM_NAME, ROOM, DOOR, WINDOW, PIPE, DRAIN, STEPS, RAMPS = [], BANKS = [], HUNG = [], ROCKS = [], HEAPS = [], DRIPS = [], ROUGH = 0, PROBE = [0, 1.4, 0.2], WELL = null, VAULT = null, SOLIDS, FLOOD, LIGHT, START, LAYOUT, TOSS, SUN = [0.22, 0.6, -1], NAMES = { door: ['Flood door', 'Door'], pipe: ['Burst pipe', 'Pipe'] } } = LAYOUTS[ROOM_ID];
 export const DX = 0.05;
 export const NX = 192, NZ = 120;                 // 9.6 m x 6 m
 export const DOMAIN = { x: -4, z: -3, w: NX * DX, d: NZ * DX };
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// The bare floor. A millimetre or two of unevenness gives puddles natural outlines; a mine has real hollows, but none under the drain.
+export const floorAt = (x, z) => 0.0015 * (Math.sin(x * 3.1 + z * 1.7) + Math.sin(z * 4.3 - x * 2.2) * 0.7)
+  + ROUGH * clamp(Math.hypot(x - DRAIN.x, z - DRAIN.z) * 2 - 0.5, 0, 1) * (Math.sin(x * 2.1 + z * 1.3) + Math.sin(z * 2.9 - x * 1.4) * 0.7 + Math.sin(x * 5.3 - z * 4.1) * 0.35);
+export const heapAt = (x, z) => HEAPS.reduce((y, [a, b, r, h]) => Math.max(y, h * (1 - Math.hypot(x - a, z - b) / r)), 0);
+export const inRock = (x, z) => ROCKS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
 export const inWell = (x, z) => !!WELL && x > WELL.x0 && x < WELL.x1 && z > WELL.z0 && z < WELL.z1;
 export const vaultAt = (z) => VAULT.spring + (ROOM.h - VAULT.spring) * Math.sqrt(Math.max(0, 1 - (z / ROOM.z1) ** 2));
 const inGrate = (x, z) => !!WINDOW.bars && x > WINDOW.x0 && x < WINDOW.x1 && z > WINDOW.z0 && z < WINDOW.z1;

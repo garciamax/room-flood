@@ -11,6 +11,13 @@ export class Sound {
   pause(off) { if (this.c) off ? this.c.suspend() : this.c.resume(); }
   set(k, v) { if (this.c) this[k].g.setTargetAtTime(v, this.c.currentTime, 0.12); }
   under(u) { if (this.c) this.lp.frequency.setTargetAtTime(u ? 420 : 18000, this.c.currentTime, 0.05); }
+  knock(p) {                                      // iron and timber stopping dead
+    if (!this.c) return; const c = this.c, t = c.currentTime;
+    for (const [type, freq, q, vol, len] of [['lowpass', 150, 3, 1.6, 0.3], ['bandpass', 1150, 22, 1.1, 0.5]]) {
+      const s = c.createBufferSource(); s.buffer = this.buf; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const g = c.createGain(); g.gain.setValueAtTime(Math.min(1, p * 0.4) * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(this.lp); s.start(t, Math.random() * 3, len);
+    }
+  }
   splash(p) {
     if (!this.c || this.c.currentTime - (this.t || 0) < 0.05) return; const c = this.c, t = (this.t = c.currentTime);
     const s = c.createBufferSource(); s.buffer = this.buf; s.playbackRate.value = 0.7 + Math.random() * 0.5; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(380, t + 0.4);

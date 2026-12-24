@@ -139,7 +139,7 @@ export class Pipeline {
           vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); vec3 fc = vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
           col = mix(col, below ? fc * .4 : fc, foam * .78);
           col += uScatter * ax.z * .16 * uAmb;           // entrained bubbles
-          ${DOOR.lift ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the culvert` : ''}
+          ${DOOR.lift || DOOR.dark ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the passage` : ''}
           if (below) col = col * waterT(dist) + inscatter(uCam, vP, j, true); else col += airShaft(uCam, vP);
           gl_FragColor = vec4(mix(back, min(col, vec3(40.)), smoothstep(.0008, .005, w.w)), 1.);
         }` });

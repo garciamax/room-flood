@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are three rooms: a sunny living room, a basement where the water comes down a full flight of stairs, and a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate. Add `?room=living`, `?room=basement` or `?room=sewer` to the address to go straight to one.
+There are four rooms: a sunny living room, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, and a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track. Add `?room=living`, `?room=basement`, `?room=sewer` or `?room=mine` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -39,7 +39,8 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/start.js`: the room menu
 - `src/layouts.js`: every room as data (walls, door, window, stairs, furniture, floating objects, water levels); `src/config.js` unpacks the chosen one
 - `src/opening.js`: where the sun comes in, a window or a street grate
-- `src/living.js`, `src/basement.js`, `src/sewer.js`: how each room looks, built from the shared parts in `src/kit.js`
+- `src/living.js`, `src/basement.js`, `src/sewer.js`, `src/mine.js`: how each room looks, built from the shared parts in `src/kit.js`
+- `src/rock.js`: hewn rock for the mine: walls grown around a distance function, loose lumps and the coal seam
 
 To add a room, add an entry to `src/layouts.js`, a file that builds it (picked in `src/main.js`) and a 640x400 picture in `public/assets/rooms`.
 

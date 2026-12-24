@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, SOLIDS, clamp, vaultAt } from './config.js';
+import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, ROCKS, HEAPS, SOLIDS, clamp, vaultAt } from './config.js';
 
 const q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Euler(), W = {};
 const turn = (rot) => (Array.isArray(rot) ? q.setFromEuler(e.set(...rot, 'YXZ')) : q.setFromAxisAngle(v.set(0, 1, 0), rot));   // a yaw, or a full tilt
@@ -9,11 +9,11 @@ export class Physics {
   static async create(sim) { await RAPIER.init(); return new Physics(sim); }
 
   constructor(sim) {
-    this.R = RAPIER; this.sim = sim; this.bodies = []; this.splats = []; this.splashes = [];
+    this.R = RAPIER; this.sim = sim; this.bodies = []; this.splats = []; this.splashes = []; this.knocks = [];
     const w = (this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }));
     const box = (x0, x1, y0, y1, z0, z1) => w.createCollider(
       RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.6));
-    const { x0, x1, z0, z1 } = ROOM, T = 1, h = WELL ? WELL.h : VAULT ? WINDOW.top : ROOM.h;
+    const { x0, x1, z0, z1 } = ROOM, T = 1, h = WELL ? WELL.h : WINDOW.bars ? WINDOW.top : ROOM.h;
     const hull = (p) => w.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p)).setFriction(0.6));
     box(x0 - T, 7, -T, 0, z0 - T, z1 + T); box(x0 - T, 7, h, h + T, z0 - T, z1 + T);
     if (WELL) { box(x0, WELL.x0, ROOM.h, h, z0, z1); box(WELL.x0, x1, ROOM.h, h, z0, WELL.z0); }
@@ -24,21 +24,24 @@ export class Physics {
     for (const [a, b, c, d, t0, t1] of RAMPS) hull([a, 0, c, a, 0, d, b, 0, c, b, 0, d, a, t0, c, a, t0, d, b, t1, c, b, t1, d]);
     for (const [a, b, c, d, t0, t1] of BANKS) hull([a, -0.1, c, a, -0.1, d, b, -0.1, c, b, -0.1, d, a, t0, c, b, t0, c, a, t1, d, b, t1, d]);
     for (const s of HUNG) box(...s);
+    for (const [a, b, c, d] of ROCKS) box(a, b, 0, h, c, d);
+    for (const [x, z, r, t] of HEAPS) w.createCollider(RAPIER.ColliderDesc.cone(t / 2, r).setTranslation(x, t / 2, z).setFriction(0.9));
     if (VAULT) {                                  // slices along the tunnel, with a gap for the grate
       const G = WINDOW, zs = [G.z1, 1, 1.5, 2, 2.4, 2.7, 2.9, z1];
       for (let i = 0; i + 1 < zs.length; i++) for (const s of [1, -1]) { const c = s * zs[i], d = s * zs[i + 1], t0 = vaultAt(c), t1 = vaultAt(d); hull([x0, h, c, x0, h, d, x1, h, c, x1, h, d, x0, t0, c, x1, t0, c, x0, t1, d, x1, t1, d]); }
       box(x0, G.x0, ROOM.h, h, G.z0, G.z1); box(G.x1, x1, ROOM.h, h, G.z0, G.z1);
-    }
+    } else if (WINDOW.bars) { const G = WINDOW; box(x0, G.x0, ROOM.h, h, z0, z1); box(G.x1, x1, ROOM.h, h, z0, z1); box(G.x0, G.x1, ROOM.h, h, z0, G.z0); box(G.x0, G.x1, ROOM.h, h, G.z1, z1); }
     for (const { box: s, round: r } of SOLIDS) if (r) w.createCollider(RAPIER.ColliderDesc.cylinder(r[3] / 2, r[2]).setTranslation(r[0], r[3] / 2, r[1]).setFriction(0.6)); else box(s[0], s[1], 0, s[4], s[2], s[3]);
     this.door = box(x1, x1 + 0.08, DOOR.y0, DOOR.y1, DOOR.z0, DOOR.z1);
   }
 
-  // parts: [cx,cy,cz,hx,hy,hz] boxes relative to the model centre.
-  add(mesh, { parts, shape = 'box', half, mass, rel, low = 0, pos, rot = 0, spawned = false, vel, name }) {
+  // parts: [cx,cy,cz,hx,hy,hz] boxes relative to the model centre. rail: rolls along x only, between these two ends.
+  add(mesh, { rail, parts, shape = 'box', half, mass, rel, low = 0, pos, rot = 0, spawned = false, vel, name }) {
     const R = RAPIER, w = this.world;
     turn(rot);
     const desc = R.RigidBodyDesc.dynamic().setTranslation(pos[0], pos[1], pos[2]).setRotation(q).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true);
     if (vel) desc.setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: Math.random() * 4 - 2, y: Math.random() * 4 - 2, z: Math.random() * 4 - 2 });
+    if (rail) desc.enabledTranslations(true, false, false).enabledRotations(false, false, false).setLinearDamping(0.5);
     const rb = w.createRigidBody(desc);
     const list = parts || [[0, 0, 0, half.x, half.y, half.z]];
     const vols = list.map((p) => p[3] * p[4] * p[5]), tot = vols.reduce((a, b) => a + b, 0);
@@ -57,7 +60,7 @@ export class Physics {
     });
     if (low) w.createCollider(R.ColliderDesc.ball(0.01).setTranslation(list[0][0], -half.y * 0.75, list[0][2]).setMass(mass * low).setCollisionGroups(0), rb);
     const B = {
-      name, mesh, rb, half, mass, vol: mass / (1000 * rel), samples, spawned, rad: half.length() + 0.03, wet: 0,
+      name, rail, mesh, rb, half, mass, vol: mass / (1000 * rel), samples, spawned, rad: half.length() + 0.03, wet: 0,
       pos: new THREE.Vector3(...pos), quat: new THREE.Quaternion(), inv: new THREE.Quaternion(), home: { pos, rot },
       contains(dx, dy, dz) {
         v.set(dx, dy, dz).applyQuaternion(B.inv);
@@ -99,9 +102,11 @@ export class Physics {
       if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad });
       B.rb.setAngularDamping(0.3 + wet * 1.6);
     }
+    for (const B of this.bodies) if (B.rail) { B.rb.setLinvel({ x: B.rb.linvel().x, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); }   // hands set a velocity outright, which a locked axis does not stop
     this.world.timestep = dt; this.world.step();
     for (const B of this.bodies) {
       this.sync(B);
+      if (B.rail) { const [a, b] = B.rail, v = B.rb.linvel().x; if ((B.pos.x < a && v < 0) || (B.pos.x > b && v > 0)) { if (Math.abs(v) > 0.3) this.knocks.push(Math.abs(v)); B.rb.setTranslation({ x: clamp(B.pos.x, a, b), y: B.pos.y, z: B.pos.z }, true); B.rb.setLinvel({ x: v * -0.15, y: 0, z: 0 }, true); } }
       if (B.pos.y < -1 || Math.abs(B.pos.x) > 7 || Math.abs(B.pos.z) > 4) { B.rb.setTranslation({ x: 0, y: 1.5, z: 0 }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
   }
