@@ -1,0 +1,4 @@
+{
+  "limits": { "triangles": 2200000, "draw calls": 900, "download MB": 30, "phone MB": 20 },
+  "drift": { "flooded s": [0.15, 2], "drained s": [0.15, 2], "taps run over s": [0.25, 2], "walkable m2": [0.05, 0.5], "triangles": [0.1, 0], "draw calls": [0.1, 5], "download MB": [0.1, 0.5], "phone MB": [0.1, 0.5] }
+}

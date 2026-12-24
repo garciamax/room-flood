@@ -1,0 +1,96 @@
+// What check.mjs does with one room in the browser.
+import fs from 'node:fs';
+import path from 'node:path';
+import { LAYOUTS, OUT, Findings, round } from './util.mjs';
+import { openRoom, savePicture } from './game.mjs';
+import { openPage, serve } from './chrome.mjs';
+import { readSizes } from './build.mjs';
+import { PROPS } from '../../src/props.js';
+
+export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
+
+// The same eight pictures of every room: dry from five sides, the first wave, full, and from under water.
+export async function pictures(page, L, save, F) {
+  const [x, y, z] = L.PROBE ?? [0, 1.4, 0.2], up = Math.min(L.FLOOD.door, L.FLOOD.max - 0.1), look = (h, yaw, pitch = -0.12) => `tool.look(${x}, ${h}, ${z}, ${yaw}, ${pitch});`;
+  const shots = { start: 'tool.fresh(); tool.go(1);', north: look(y, 0), west: look(y, Math.PI / 2), south: look(y, Math.PI), east: look(y, -Math.PI / 2),
+    flood: 'tool.fresh(); flood.S.door = true; tool.go(6);', full: `tool.fill(${up}, 2); tool.go(2); ${look(Math.min(up + 0.4, (L.WINDOW.bars ? L.WINDOW.top : L.ROOM.h) - 0.2), 0.6, -0.25)}`, under: `${look(Math.min(0.9, up / 2), -1.2, 0.1)} tool.go(0.1);` };
+  const most = { triangles: 0, calls: 0 };
+  for (const [name, js] of Object.entries(shots)) {
+    if (name === 'flood') await page.again();                      // so the picture does not depend on how well reset works
+    const p = await page.evaluate(`(() => { ${js} return tool.picture(); })()`); save(name, p.url);
+    F?.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)}, contrast ${p.spread.toFixed(3)})`);
+    for (const k in most) most[k] = Math.max(most[k], p.cost[k]);
+  }
+  return most;
+}
+
+const brief = (e) => e.message.split('\n    at ')[0];                // the stack points into the bundle, which helps nobody
+const trouble = (F, page) => { F.check(!page.errors.length, `errors in the browser: ${[...new Set(page.errors.map((m) => m.split('\n    at ')[0]))].slice(0, 3).join(' | ')}`); F.check(!page.stats?.missing.length, `files that could not be loaded: ${[...new Set(page.stats?.missing)].join(', ')}`); };
+
+// The full game: pictures, cost, props, and random play.
+export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}) {
+  const F = new Findings(`play ${room}`), L = LAYOUTS[room]; let page;
+  try {
+    page = await openRoom(dist, room); const mb = page.stats.bytes / 1e6;
+    const cost = await pictures(page, L, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url), F);
+    F.note('triangles', cost.triangles); F.note('draw calls', cost.calls); F.note('download MB', round(mb, 1));
+    const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await page.evaluate('tool.sizes()')).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
+    F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
+    for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS.map((k) => [k, PROPS[k].model]))})`)) F.check(half, `throwing "${n}" would fail, its model is not loaded in this room (${why})`);
+    for (const [f, what] of [['tosses', 'throwing'], ['pours', 'water'], ['resets', 'reset'], ['frames', 'playing']]) { const w = await page.evaluate(`tool.${f}()`); F.check(!w, `${what}: ${w}`); }
+    for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
+    trouble(F, page);
+  } catch (e) { F.check(false, brief(e)); } finally { await page?.close(); }
+  return F;
+}
+
+// The lighter version on an upright phone.
+export async function phoneRoom(dist, room) {
+  const F = new Findings(`phone ${room}`); let page;
+  try {
+    page = await openRoom(dist, room, { lite: 1, width: 390, height: 780, mobile: true });
+    const p = await page.evaluate('(() => { tool.fresh(); flood.S.door = true; tool.go(4); return tool.picture(); })()'); savePicture(path.join(OUT, 'now', `${room}-phone.png`), p.url);
+    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await thumbs(page, F); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
+  } catch (e) { F.check(false, e.message); } finally { await page?.close(); }
+  return F;
+}
+
+// Real touches: the left thumb walks, the right one looks, the round button throws, and nothing overlaps.
+async function thumbs(page, F) {
+  const at = () => page.evaluate('({ x: flood.camera.position.x, z: flood.camera.position.z, yaw: flood.player.yaw, things: flood.phys.bodies.length })'), go = (s) => page.evaluate(`tool.go(${s})`);
+  await page.evaluate(`tool.fresh(); document.querySelector('#play').click(); flood.S.pipe && flood.toggle('pipe'); flood.pick(3)`);
+  const a = await at(); let up = await page.finger([[90, 640], [90, 610], [90, 580]]); await go(0.8); await up(); await go(0.4);
+  const b = await at(); F.check(Math.hypot(a.x - b.x, a.z - b.z) > 0.15, 'the left thumb does not walk'); await go(0.5); const c = await at(); F.check(Math.hypot(c.x - b.x, c.z - b.z) < 0.1, 'the player keeps walking after the thumb is lifted');
+  up = await page.finger([[300, 400], [270, 400], [240, 400]]); await up(); const d = await at(); F.check(Math.abs(d.yaw - c.yaw) > 0.1, 'the right thumb does not turn the view');
+  const [x, y] = await page.evaluate(`(() => { const r = document.querySelector('#use').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  up = await page.finger([[x, y]]); await go(0.1); await up(); F.check((await at()).things > d.things, 'the round button does not throw');
+  for (const [w, h] of [[390, 780], [360, 640], [780, 390]]) { await page.resize(w, h); const bad = await page.evaluate('flood.player.swim = true, document.querySelector("#dive").hidden = false, tool.screen()'); F.check(!bad, bad); }
+}
+
+// The menu: every room there, every picture loaded, nothing cut off, and a click opens the room.
+export async function menu(dist) {
+  const F = new Findings('menu'), server = await serve(dist), names = Object.values(LAYOUTS).map((l) => l.name); let page;
+  try {
+    page = await openPage(server.url, { width: 1280, height: 800 });
+    F.check(await page.until(`document.querySelectorAll('#rooms button').length > 0 && [...document.querySelectorAll('#rooms img')].every((i) => i.complete)`), 'the menu does not appear');
+    const cards = await page.evaluate(`[...document.querySelectorAll('#rooms button')].map((b) => [b.textContent, b.querySelector('img').naturalWidth])`);
+    F.check(cards.map((c) => c[0]).join() === names.join(), `the menu shows ${cards.map((c) => c[0]).join(', ')}, expected ${names.join(', ')}`); F.check(cards.every((c) => c[1]), `no picture for ${cards.filter((c) => !c[1]).map((c) => c[0]).join(', ')}`);
+    for (const [w, h] of [[1440, 900], [1024, 667], [844, 390], [375, 667]]) {
+      await page.resize(w, h, w < 900); const bad = await page.evaluate(`[...document.querySelectorAll('#rooms button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1 || r.width < 60 || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.textContent)`);
+      F.check(!bad.length, `at ${w}x${h} these cards are cut off: ${bad.join(', ')}`); fs.mkdirSync(path.join(OUT, 'now'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'now', `menu-${w}x${h}.png`), await page.screenshot());
+    }
+    // Room to grow: with more rooms than now, can you still get to the title and to the last card?
+    for (const more of [0, 1, 6]) for (const [w, h] of [[1440, 900], [1024, 667], [844, 390], [375, 667]]) {
+      await page.resize(w, h, w < 900); const cut = await page.evaluate(`(() => {
+        const g = document.querySelector('#rooms'), c = document.querySelector('#cover'), n = ${names.length + more}; while (g.children.length < n) g.append(g.children[0].cloneNode(true));
+        const box = (e) => e.getBoundingClientRect(); c.scrollTop = 0; if (box(document.querySelector('h1')).top < 0) return 'the title';
+        c.scrollTop = 1e6; const last = box(g.lastElementChild).bottom; c.scrollTop = 0; return last > innerHeight ? 'the last room' : null; })()`);
+      F.check(!cut, `with ${names.length + more} rooms at ${w}x${h} you cannot get to ${cut}`);
+    }
+    await page.resize(375, 667, true); await page.touchable(); const lift = await page.finger([[180, 500], [180, 440], [180, 360], [180, 280], [180, 200]]); await lift();
+    F.check(await page.until(`document.querySelector('#cover').scrollTop > 20`, 2000), 'a finger does not scroll the menu on a phone');
+    await page.resize(1280, 800, false); await page.evaluate(`document.querySelector('#rooms button').click()`); F.check(await page.until(`!!window.flood && !document.querySelector('#play').hidden`), 'clicking the first room does not open it');
+    trouble(F, { errors: page.errors, stats: server.stats });
+  } catch (e) { F.check(false, e.message); } finally { await page?.close(); server.close(); }
+  return F;
+}

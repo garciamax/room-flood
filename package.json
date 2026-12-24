@@ -5,7 +5,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check": "node tools/check.mjs",
+    "approve": "node tools/approve.mjs",
+    "play": "node tools/play.mjs",
+    "shots": "node tools/shots.mjs",
+    "menu-picture": "node tools/menu-picture.mjs",
+    "prop-sizes": "node tools/prop-sizes.mjs",
+    "new-room": "node tools/new-room.mjs",
+    "live": "node tools/live.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,78 @@
+// Is every room described completely, and is every file it needs there? Takes well under a second.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT, LAYOUTS, Findings } from './util.mjs';
+import { PROPS } from '../../src/props.js';
+
+const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN'];
+// Rows of numbers: how many, and which pairs must run from low to high.
+const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
+const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+const src = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
+const asset = (...p) => path.join(ROOT, 'public/assets', ...p);
+
+export function checkRoomData(id) {
+  const F = new Findings(`data ${id}`), L = LAYOUTS[id], where = `src/layouts.js, ${id}`;
+  for (const k of NEED) F.check(L[k] !== undefined, `${where}: ${k} is missing`);
+  for (const k of Object.keys(L)) F.check(NEED.includes(k) || MAY.includes(k), `${where}: ${k} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
+  if (F.fails.length) return F;
+  const { ROOM: R, DOOR: D, DRAIN, FLOOD, START } = L, inside = (x, z, m = 0) => x >= R.x0 + m && x <= R.x1 - m && z >= R.z0 + m && z <= R.z1 - m;
+  F.check(R.x0 >= -4 && R.x1 === 4 && R.z0 >= -3 && R.z1 <= 3 && R.x0 < R.x1 && R.z0 < R.z1, `${where}: ROOM must fit x -4..4 and z -3..3, with the door wall at x = 4`);
+  F.check(D.x === R.x1 && D.z0 < D.z1 && D.z0 >= R.z0 && D.z1 <= R.z1 && D.y0 < D.y1 && D.end > D.x && (D.swing || D.lift), `${where}: DOOR must be in the wall at x = ${R.x1} and have a swing or a lift`);
+  F.check(D.y1 <= (L.WELL?.h ?? R.h), `${where}: DOOR is taller than the room`);
+  for (const [k, [n, ...pairs]] of Object.entries(ROWS)) (L[k] ?? []).forEach((r, i) => F.check(nums(r, n) && pairs.every(([a, b]) => r[a] < r[b]), `${where}: ${k}[${i}] must be ${n} numbers, each range from low to high, got ${JSON.stringify(r)}`));
+  for (const s of L.SOLIDS) F.check(s.box ? nums(s.box, 5) && s.box[0] < s.box[1] && s.box[2] < s.box[3] : nums(s.round, 4), `${where}: solid "${s.name}" needs box [x0,x1,z0,z1,top] or round [x,z,radius,top]`);
+  F.check(FLOOD.door <= FLOOD.max && FLOOD.pipe <= FLOOD.max && FLOOD.max < (L.WELL?.h ?? R.h) && FLOOD.rate > 0 && FLOOD.behind > D.y0, `${where}: FLOOD needs door and pipe <= max < ceiling, and behind above the door sill`);
+  const W = L.WINDOW, P = L.PIPE, J = P?.jet, some = (...v) => v.every(Number.isFinite), G = L.LIGHT;
+  F.check(some(W.x0, W.x1) && W.x0 < W.x1 && (W.bars ? some(W.z0, W.z1, W.y, W.top) && W.z0 < W.z1 && W.top > W.y : some(W.y0, W.y1, W.z) && W.y0 < W.y1), `${where}: WINDOW must be x0,x1,y0,y1,z, or for a grate bars,x0,x1,z0,z1,y,top`);
+  F.check(some(G.exposure, G.under, G.ambient) && G.exposure > 0 && G.under > 0, `${where}: LIGHT needs exposure, under and ambient`);
+  F.check(!P || (some(P.x, P.z) && (nums(P.wheel, 3) || some(P.valve)) && (nums(J?.from, 3) || some(P.burst))), `${where}: PIPE needs x, z, a wheel or valve to turn, and burst or jet.from where the water comes out`);
+  F.check(P || L.FIXTURES?.length, `${where}: no water comes in: it needs a PIPE or FIXTURES`);
+  F.check(!L.PROBE || (nums(L.PROBE, 3) && inside(L.PROBE[0], L.PROBE[2], 0.2)), `${where}: PROBE must be a point inside the room`);
+  F.check(inside(DRAIN.x, DRAIN.z, DRAIN.r), `${where}: DRAIN is outside the room`);
+  F.check(nums(START.pos, 3) && inside(START.pos[0], START.pos[2], 0.24), `${where}: START is outside the room or in a wall`);
+  for (const [i, [k, p, r]] of L.LAYOUT.entries()) F.check(PROPS[k] && nums(p, 3) && inside(p[0], p[2]) && (Number.isFinite(r) || nums(r, 3)), `${where}: LAYOUT[${i}] ${JSON.stringify([k, p, r])} needs a prop from src/props.js, a place inside the room and a turn`);
+  F.check(L.TOSS.length, `${where}: TOSS needs at least one thing to throw`);
+  for (const k of L.TOSS) F.check(PROPS[k], `${where}: TOSS names "${k}", which is not in src/props.js`);
+  for (const f of L.FIXTURES ?? []) { F.check(f.id && f.spots?.every((s) => nums(s, 4)) && f.say?.length === 2, `${where}: fixture "${f.id}" needs spots [x,y,z,reach] and two texts in say`); if (f.well) F.check((L.BASINS ?? []).some((b) => b.id === f.id), `${where}: fixture "${f.id}" wells up in a basin that does not exist`); }
+  for (const b of L.BASINS ?? []) F.check(b.floor < b.fill && b.fill < b.rim, `${where}: basin "${b.id}" needs floor < fill < rim`);
+
+  const file = path.join(ROOT, 'src', `${id}.js`);
+  if (F.check(fs.existsSync(file), `src/${id}.js, which builds the room, is missing`)) {
+    const text = src(`${id}.js`);
+    for (const [, list] of text.matchAll(/K\.load\(\[([^\]]*)\]/g)) for (const [, m] of list.matchAll(/'([^']+)'/g)) F.check(fs.existsSync(asset('models', m, 'model.gltf')), `src/${id}.js loads the model ${m}, which is not in public/assets/models`);
+    for (const [, t] of text.matchAll(/surf\('([^']+)'/g)) for (const k of ['diff', 'nor', 'arm']) F.check(fs.existsSync(asset('textures', t, `${k}.webp`)), `src/${id}.js uses public/assets/textures/${t}/${k}.webp, which is missing`);
+  }
+  F.check(src('main.js').includes(`import('./${id}.js')`), `src/main.js does not list the room in BUILD`);
+  F.check(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`?room=${id}`), `README.md does not mention ?room=${id}`);
+  const pic = asset('rooms', `${id}.webp`);
+  if (F.check(fs.existsSync(pic), `public/assets/rooms/${id}.webp is missing: npm run menu-picture ${id}`)) { const s = webpSize(fs.readFileSync(pic)); F.check(s?.join() === '640,400', `public/assets/rooms/${id}.webp is ${s?.join('x') ?? 'not a WebP'}, not 640x400: npm run menu-picture ${id}`); }
+  return F;
+}
+
+export function checkFiles() {
+  const F = new Findings('data files'), code = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js')).map(src).join('\n'), idle = [];
+  for (const kind of ['models', 'textures']) for (const n of fs.readdirSync(asset(kind))) {
+    if (n.startsWith('.')) continue; if (!code.includes(`'${n}'`)) idle.push(`${kind}/${n}`);
+    const dir = kind === 'models' ? asset(kind, n, 'textures') : asset(kind, n); if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.endsWith('.webp') || f.endsWith('.s.webp')) continue;
+      const file = path.join(dir, f), twin = file.replace(/\.webp$/, '.s.webp'), at = path.relative(ROOT, file), size = webpSize(fs.readFileSync(file));
+      F.check(size && Math.max(...size) <= 2048, `${at} is ${size?.join('x') ?? 'not a WebP'}, the largest allowed is 2048`);
+      if (!F.check(fs.existsSync(twin), `${at} has no half-size .s.webp twin for phones`)) continue;
+      const half = webpSize(fs.readFileSync(twin)); F.check(half && size && half.every((v, i) => v <= size[i] / 2 + 1), `the phone twin of ${at} is ${half?.join('x') ?? 'not a WebP'}, not half of ${size?.join('x')}`);
+    }
+  }
+  F.check(!idle.length, `public/assets has files no room uses: ${idle.join(', ')}`);
+  for (const [k, p] of Object.entries(PROPS)) F.check(p.model && p.mass > 0 && p.rel > 0 && (p.low ?? 0) < 1, `src/props.js: ${k} needs a model, a mass, a rel above 0 and low below 1`);
+  return F;
+}
+
+function webpSize(b) {
+  if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP') return null;
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  if (kind === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}

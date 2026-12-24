@@ -1,0 +1,57 @@
+{
+ "bathroom": {
+  "walkable m2": 16.2,
+  "taps run over s": 3,
+  "flooded s": 27,
+  "drained s": 27,
+  "triangles": 2013395,
+  "draw calls": 501,
+  "download MB": 15.4,
+  "phone MB": 11.9
+ },
+ "living": {
+  "triangles": 763171,
+  "draw calls": 273,
+  "download MB": 20.3,
+  "phone MB": 14.8,
+  "walkable m2": 41.3,
+  "flooded s": 41,
+  "drained s": 47
+ },
+ "basement": {
+  "triangles": 1113775,
+  "draw calls": 856,
+  "download MB": 22.4,
+  "phone MB": 15.6,
+  "walkable m2": 38.7,
+  "flooded s": 53,
+  "drained s": 46
+ },
+ "kitchen": {
+  "triangles": 1692815,
+  "draw calls": 666,
+  "download MB": 21.1,
+  "phone MB": 16.6,
+  "walkable m2": 36,
+  "flooded s": 36,
+  "drained s": 44
+ },
+ "sewer": {
+  "triangles": 617012,
+  "draw calls": 418,
+  "download MB": 16.4,
+  "phone MB": 11.7,
+  "walkable m2": 40.9,
+  "flooded s": 26,
+  "drained s": 37
+ },
+ "mine": {
+  "phone MB": 12.7,
+  "triangles": 1269135,
+  "draw calls": 213,
+  "download MB": 18.1,
+  "walkable m2": 30.7,
+  "flooded s": 27,
+  "drained s": 40
+ }
+}

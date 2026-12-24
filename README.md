@@ -47,6 +47,26 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/living.js`, `src/kitchen.js`, `src/bathroom.js`, `src/basement.js`, `src/sewer.js`, `src/mine.js`: how each room looks, built from the shared parts in `src/kit.js`
 - `src/rock.js`: hewn rock for the mine: walls grown around a distance function, loose lumps and the coal seam
 
-To add a room, add an entry to `src/layouts.js`, a file that builds it (picked in `src/main.js`) and a 640x400 picture in `public/assets/rooms`.
+To add a room: `npm run new-room attic "Attic"`. It adds an entry to `src/layouts.js`, a file that builds the room, its line in `src/main.js` and a menu picture, and already passes the check.
+
+### Checks
+
+`npm run check` tries everything and needs Google Chrome; name rooms to check only those. It prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
+
+- `tools/lib/data.mjs`: are the layouts complete, and are all files there?
+- `tools/sim.mjs`: floods and drains each room without a browser: levels, times, overlapping or lost objects, places a person cannot walk to
+- `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, throwing, pipes and taps, reset, the frame loop, random play, touch controls on a phone, the menu with room to grow
+- `tools/lib/owned.mjs`: which changes belong to one room and which are shared. Only a room's own changes may alter how it looks
+- `tools/lib/compare.mjs`: pictures against the live version (strict) and against the approved ones in `tools/approved` (drift)
+- `tools/limits.json`: the most a room may cost, and how far its numbers may drift
+
+| | |
+|---|---|
+| `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
+| `npm run play kitchen 1-20` | more random play, or one seed again |
+| `npm run menu-picture kitchen` | a new picture for the menu |
+| `npm run prop-sizes` | measure the objects again after changing a model |
+| `npm run approve kitchen` | accept how a room looks now |
+| `npm run live` | after a push: wait for the deploy and open every room on the site |
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.

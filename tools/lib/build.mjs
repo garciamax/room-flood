@@ -1,0 +1,51 @@
+// Builds the game: the files as they are now, or an earlier commit to compare with.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { ROOT, CACHE, LAYOUTS, pool, run } from './util.mjs';
+import { PROPS } from '../../src/props.js';
+import { openRoom } from './game.mjs';
+
+export const SIZES = path.join(ROOT, 'tools/prop-sizes.json');
+const vite = path.join(ROOT, 'node_modules/vite/bin/vite.js');
+
+export async function build() {
+  const dist = path.join(CACHE, `now-${process.pid}`);           // two tools may run at once
+  process.on('exit', () => fs.rmSync(dist, { recursive: true, force: true }));
+  const once = () => run(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error']);
+  let { code, text } = await once();                               // Vite builds a project once at a time, so wait for a turn
+  for (let i = 0; i < 60 && code && /another Vite build process/i.test(text); i++) { await new Promise((r) => setTimeout(r, 500)); ({ code, text } = await once()); }
+  if (code) { console.log(`FAIL  build\n${text.trim().split('\n').filter((l) => !/^\s+at /.test(l)).slice(0, 20).join('\n')}`); return null; } return dist;
+}
+
+// The version to compare with. Built once per commit and kept. With files: only its files, not built.
+export async function buildBase(ref, { files = false } = {}) {
+  const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  let sha; try { sha = git('rev-parse', '--verify', `${ref}^{commit}`); } catch { return { error: `there is no commit called ${ref}` }; }
+  const dir = path.join(CACHE, 'base', sha), dist = path.join(dir, 'dist');
+  if (!fs.existsSync(path.join(dir, 'src/layouts.js'))) {
+    fs.rmSync(path.join(CACHE, 'base'), { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    const tar = path.join(dir, 'src.tar'); git('archive', '-o', tar, sha); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+  }
+  if (!files && !fs.existsSync(path.join(dist, 'index.html'))) {
+    const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); if (code) { fs.rmSync(dir, { recursive: true, force: true }); return { error: `${ref} does not build: ${text.slice(0, 300)}` }; }
+  }
+  const { LAYOUTS: layouts } = await import(path.join(dir, 'src/layouts.js')); return { sha, dir, dist, layouts };
+}
+
+// The files as they are now, but with these files as they were. Shows what the shared changes do on their own.
+export async function buildMixed(base, files) {
+  const dir = path.join(CACHE, `mixed-${process.pid}`), dist = path.join(dir, 'dist'), clone = { recursive: true, mode: fs.constants.COPYFILE_FICLONE };
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true })); fs.mkdirSync(dir, { recursive: true });
+  for (const f of ['src', 'public', 'index.html', 'vite.config.js', 'package.json']) fs.cpSync(path.join(ROOT, f), path.join(dir, f), clone);
+  for (const f of files) { const was = path.join(base.dir, f), to = path.join(dir, f); if (fs.existsSync(was)) fs.copyFileSync(was, to); else fs.rmSync(to, { force: true }); }
+  const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); return code ? { error: text.trim().slice(0, 300) } : { dist };
+}
+
+export const readSizes = () => { try { return JSON.parse(fs.readFileSync(SIZES, 'utf8')); } catch { return {}; } };
+export async function measure(dist, rooms) {
+  const found = readSizes();
+  await pool(rooms.map((r) => async () => { const page = await openRoom(dist, r); try { Object.assign(found, await page.evaluate('tool.sizes()')); for (const [n, half] of await page.evaluate(`tool.toss(${JSON.stringify(LAYOUTS[r].TOSS.map((k) => [k, PROPS[k].model]))})`)) if (half) found[n] = half; } finally { await page.close(); } }), 4);
+  const names = Object.keys(PROPS).filter((k) => found[k]); fs.writeFileSync(SIZES, `{\n${names.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(found[k])}`).join(',\n')}\n}\n`);
+  return `tools/prop-sizes.json: ${names.length} of ${Object.keys(PROPS).length} props measured`;
+}
