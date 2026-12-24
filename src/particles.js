@@ -1,0 +1,91 @@
+// Ballistic droplets. "Liquid" drops carry volume and return it to the grid when they
+// land; "mist" is purely visual.
+import { ROOM, DX, NX, DOOR, clamp } from './config.js';
+import { LITE } from './device.js';
+
+export const MAX = 9000;
+const F = 10; // x y z vx vy vz size life volume kind
+const rnd = (s) => (Math.random() - 0.5) * 2 * s;
+
+export class Particles {
+  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.n = 0; this.splats = []; this.hits = 0; }
+
+  add(x, y, z, vx, vy, vz, size, vol = 0, mist = 0, life = 4) {
+    if (this.n >= MAX) { if (vol) this.sim.addWater(x, z, vol, vx, vz); return; }
+    const o = this.n++ * F, d = this.d;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz;
+    d[o + 6] = size; d[o + 7] = life; d[o + 8] = vol; d[o + 9] = mist;
+  }
+
+  kill(i) { const l = --this.n; if (i !== l) this.d.copyWithin(i * F, l * F, l * F + F); }
+
+  jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03) {
+    if (LITE) { rate *= 0.6; size *= 1.15; }
+    const want = rate * dt + (this.carry || 0), n = want | 0; this.carry = want - n;
+    if (!n) return;
+    const vol = (flow * dt) / n;
+    for (let i = 0; i < n; i++) {
+      const s = speed * (0.93 + Math.random() * 0.12), t = Math.random() * dt;
+      const vx = dir.x * s + rnd(spread), vy = dir.y * s + rnd(spread), vz = dir.z * s + rnd(spread);
+      this.add(p.x - vx * t + rnd(0.008), p.y - vy * t + rnd(0.008), p.z - vz * t + rnd(0.008), vx, vy, vz, size * (0.55 + Math.random() * 0.8), vol);
+      if (Math.random() < 0.3) this.add(p.x, p.y, p.z, vx + rnd(spread * 3), vy + rnd(spread * 3), vz + rnd(spread * 3), 0.012 + Math.random() * 0.02, 0, 1, 0.8);
+    }
+  }
+
+  crown(x, y, z, power, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, r = 0.06 + Math.random() * 0.12 * power, s = (0.4 + Math.random()) * power;
+      const mist = Math.random() < 0.45 ? 1 : 0;
+      this.add(x + Math.cos(a) * r, y + 0.02, z + Math.sin(a) * r, Math.cos(a) * s * 0.75, s * (1 + Math.random() * 0.9), Math.sin(a) * s * 0.75,
+        mist ? 0.012 + Math.random() * 0.025 : 0.005 + Math.random() * 0.012, 0, mist, 2);
+    }
+  }
+
+  step(dt, bodies) {
+    const { d, sim } = this, { b, h } = sim;
+    this.hits = 0;
+    // spray thrown off fast, steep or falling water
+    const fr = sim.fronts, tries = Math.min(90, fr.length * 0.35);
+    for (let k = 0; k < tries; k++) {
+      const c = fr[(Math.random() * fr.length) | 0], i = c % NX, j = (c / NX) | 0;
+      if (i >= sim.iDoor + 4) continue;
+      const u = sim.u[i + j * (NX + 1)], w = sim.w[c], s = Math.hypot(u, w), m = Math.random() < 0.6 ? 1 : 0;
+      this.add(ROOM.x0 + (i + Math.random()) * DX, b[c] + h[c] + 0.01, ROOM.z0 + (j + Math.random()) * DX,
+        u * 0.8 + rnd(0.5), 0.3 + Math.random() * (0.6 + s * 0.45), w * 0.8 + rnd(0.5), m ? 0.015 + Math.random() * 0.03 : 0.004 + Math.random() * 0.01, 0, m, 1.5);
+    }
+    for (let i = this.n - 1; i >= 0; i--) {
+      const o = i * F, mist = d[o + 9] > 0.5;
+      d[o + 7] -= dt; if (d[o + 7] <= 0) { if (d[o + 8]) sim.addWater(d[o], d[o + 2], d[o + 8]); this.kill(i); continue; }
+      const drag = Math.exp(-dt * (mist ? 2.2 : 0.12));
+      let vx = d[o + 3] * drag, vy = (d[o + 4] - 9.81 * dt) * drag, vz = d[o + 5] * drag;
+      const px = d[o], py = d[o + 1], pz = d[o + 2];
+      let x = px + vx * dt, y = py + vy * dt, z = pz + vz * dt, hitWall = false;
+      const inDoor = z > DOOR.z0 && z < DOOR.z1 && sim.door > 0.5 && y > DOOR.y0 && y < DOOR.y1;
+      if (x < ROOM.x0 + 0.02) { x = ROOM.x0 + 0.02; vx *= -0.12; hitWall = true; }
+      if (x > ROOM.x1 - 0.02 && !(inDoor && x < DOOR.end)) { x = ROOM.x1 - 0.02; vx *= -0.12; hitWall = true; }
+      if (z < ROOM.z0 + 0.02) { z = ROOM.z0 + 0.02; vz *= -0.12; hitWall = true; }
+      if (z > ROOM.z1 - 0.02) { z = ROOM.z1 - 0.02; vz *= -0.12; hitWall = true; }
+      if (y > ROOM.h - 0.02) { y = ROOM.h - 0.02; vy *= -0.1; hitWall = true; }
+      if (hitWall) { vx = vx * 0.6 + rnd(0.5); vy = vy * 0.55 + rnd(0.4); vz = vz * 0.6 + rnd(0.5); }
+      if (!mist && bodies) for (const B of bodies) {
+        const dx = x - B.pos.x, dy = y - B.pos.y, dz = z - B.pos.z;
+        if (dx * dx + dy * dy + dz * dz > B.rad * B.rad || !B.contains(dx, dy, dz)) continue;
+        if (d[o + 8]) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6);
+        const l = Math.hypot(dx, dy, dz) || 1, s = Math.hypot(vx, vy, vz) * 0.22;
+        vx = (dx / l) * s + rnd(0.6); vy = (dy / l) * s + rnd(0.6); vz = (dz / l) * s + rnd(0.6); x = px; y = py; z = pz; break;
+      }
+      const c = sim.cell(x, z), top = b[c] + h[c];
+      if (y < top) {
+        if (b[c] - py > 0.06 && b[sim.cell(px, pz)] < b[c]) { x = px; z = pz; vx *= -0.15; vz *= -0.15; }  // side of a step or sofa
+        else {
+          const sp = Math.hypot(vx, vy, vz);
+          if (d[o + 8]) { sim.addWater(x, z, d[o + 8], vx * 0.8, vz * 0.8, 0.012 + sp * 0.004); this.hits++; }
+          if (h[c] > 0.006 && this.splats.length < 1500) this.splats.push(x, z, 0.018 + d[o + 6] * 0.6, -Math.min(0.006, sp * d[o + 6] * (mist ? 0.004 : 0.02)));
+          if (d[o + 8] && Math.random() < 0.3) this.add(x, top + 0.015, z, vx * 0.25 + rnd(0.7), 0.5 + Math.random() * Math.min(2, sp * 0.3), vz * 0.25 + rnd(0.7), 0.007 + Math.random() * 0.016, 0, Math.random() < 0.6 ? 1 : 0, 1.2);
+          this.kill(i); continue;
+        }
+      }
+      d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz;
+    }
+  }
+}

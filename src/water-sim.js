@@ -1,0 +1,316 @@
+// Shallow-water solver on a staggered grid. Depth h lives in cell centres, u/w on
+// faces. Fluxes are upwinded and limited, so depth never goes negative and no
+// volume is lost, which is what lets water pour down steps and dry out cleanly.
+import { DX, NX, NZ, DOMAIN, DOOR, STEPS, SOLIDS, DRAIN, clamp } from './config.js';
+
+const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
+const WALL = 10;
+
+export class WaterSim {
+  constructor() {
+    this.b = new Float32Array(N);
+    this.h = new Float32Array(N);
+    this.u = new Float32Array((NX + 1) * NZ);
+    this.w = new Float32Array(NX * (NZ + 1));
+    this.u2 = new Float32Array(this.u.length);
+    this.w2 = new Float32Array(this.w.length);
+    this.qx = new Float32Array(this.u.length);
+    this.qz = new Float32Array(this.w.length);
+    this.k = new Float32Array(N);
+    this.foam = new Float32Array(N);
+    this.foam2 = new Float32Array(N);
+    this.wet = new Float32Array(N).fill(-1);
+    this.disp = new Float32Array(N);
+    this.dispNew = new Float32Array(N);
+    this.texA = new Float32Array(N * 4);          // surface, depth, foam, wet line
+    this.texB = new Float32Array(N * 4);          // velocity x,z, bed height, -
+    this.flag = new Uint8Array(N);
+    this.fronts = [];                             // places that should throw spray
+    this.door = 0; this.drain = 0; this.drainSpin = 0;
+    this.level = 0; this.meanDepth = 0; this.volume = 0; this.activity = 0;
+    this.iDoor = Math.round((DOOR.x - DOMAIN.x) / DX);
+    this.jd0 = Math.round((DOOR.z0 - DOMAIN.z) / DX);
+    this.jd1 = Math.round((DOOR.z1 - DOMAIN.z) / DX);
+    this.buildBed();
+    this.reset();
+  }
+
+  buildBed() {
+    const { b } = this;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const x = DOMAIN.x + (i + 0.5) * DX, z = DOMAIN.z + (j + 0.5) * DX;
+      // A millimetre or two of unevenness gives puddles natural outlines.
+      let y = 0.0015 * (Math.sin(x * 3.1 + z * 1.7) + Math.sin(z * 4.3 - x * 2.2) * 0.7);
+      for (const [x0, x1, z0, z1, top] of STEPS) if (x > x0 && x < x1 && z > z0 && z < z1) y = top;
+      for (const { box: [x0, x1, z0, z1, top] } of SOLIDS) if (x > x0 && x < x1 && z > z0 && z < z1) y = Math.max(y, top);
+      if (x > DOOR.x) y = z > DOOR.z0 && z < DOOR.z1 && x < DOOR.end ? DOOR.y0 : WALL;
+      b[i + j * NX] = y;
+    }
+  }
+
+  reset() {
+    this.h.fill(0); this.u.fill(0); this.w.fill(0); this.foam.fill(0);
+    this.wet.fill(-1); this.disp.fill(0); this.dispNew.fill(0);
+    this.fillCorridor(1e9);
+  }
+
+  fillCorridor(maxVolume) {
+    const top = 2.25; let need = 0;
+    for (let j = this.jd0; j < this.jd1; j++) for (let i = this.iDoor; i < NX; i++) {
+      const c = i + j * NX; if (this.b[c] < WALL) need += Math.max(0, top - this.b[c] - this.h[c]);
+    }
+    const f = Math.min(1, maxVolume / Math.max(1e-6, need * AREA));
+    for (let j = this.jd0; j < this.jd1; j++) for (let i = this.iDoor; i < NX; i++) {
+      const c = i + j * NX; if (this.b[c] < WALL) this.h[c] += f * Math.max(0, top - this.b[c] - this.h[c]);
+    }
+  }
+
+  cell(x, z) {
+    const i = clamp(((x - DOMAIN.x) / DX) | 0, 0, NX - 1), j = clamp(((z - DOMAIN.z) / DX) | 0, 0, NZ - 1);
+    return i + j * NX;
+  }
+
+  // Smoothed surface, depth and velocity, ignoring dry neighbours.
+  sample(x, z, out) {
+    const fx = (x - DOMAIN.x) / DX - 0.5, fz = (z - DOMAIN.z) / DX - 0.5;
+    const i = clamp(Math.floor(fx), 0, NX - 2), j = clamp(Math.floor(fz), 0, NZ - 2);
+    const tx = clamp(fx - i, 0, 1), tz = clamp(fz - j, 0, 1);
+    let W = 0, e = 0, d = 0;
+    for (let q = 0; q < 4; q++) {
+      const ii = i + (q & 1), jj = j + (q >> 1), c = ii + jj * NX;
+      if (this.h[c] < 0.002) continue;
+      const k = ((q & 1) ? tx : 1 - tx) * ((q >> 1) ? tz : 1 - tz) + 1e-4;
+      W += k; e += k * (this.b[c] + this.h[c]); d += k * this.h[c];
+    }
+    const c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
+    out.bed = this.b[c];
+    if (W < 0.01) { out.eta = -10; out.h = 0; out.vx = out.vz = 0; return out; }
+    out.eta = e / W; out.h = d / W;
+    out.vx = (this.u[ci + cj * (NX + 1)] + this.u[ci + 1 + cj * (NX + 1)]) / 2;
+    out.vz = (this.w[c] + this.w[c + NX]) / 2;
+    return out;
+  }
+
+  addWater(x, z, vol, vx = 0, vz = 0, foam = 0) {
+    let c = this.cell(x, z);
+    if (this.b[c] > 1.5) c = this.cell(SOLIDS[2].box[1] + 0.1, z);   // runs off the shelf
+    const i = c % NX, j = (c / NX) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = i + di, jj = j + dj;
+      if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+      const n = ii + jj * NX;
+      const t = (di ? 0.25 : 0.5) * (dj ? 0.25 : 0.5);
+      if (this.b[n] > this.b[c] + 0.1) { this.h[c] += (vol * t) / AREA; continue; }
+      const add = (vol * t) / AREA, mix = add / (this.h[n] + add + 1e-6);
+      this.h[n] += add;
+      this.foam[n] = Math.min(1.5, this.foam[n] + foam * t);
+      const a = ii + jj * (NX + 1);
+      this.u[a] += (vx - this.u[a]) * mix; this.u[a + 1] += (vx - this.u[a + 1]) * mix;
+      this.w[n] += (vz - this.w[n]) * mix; this.w[n + NX] += (vz - this.w[n + NX]) * mix;
+    }
+  }
+
+  // Shove water outwards from a point.
+  impulse(x, z, radius, speed) {
+    const r = Math.ceil(radius / DX), c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const i = ci + di, j = cj + dj; if (i < 1 || j < 1 || i >= NX || j >= NZ) continue;
+      const d = Math.hypot(di, dj) / r; if (d > 1) continue;
+      const n = i + j * NX, s = speed * Math.sin(d * Math.PI), inv = 1 / Math.max(1, Math.hypot(di, dj));
+      if (this.h[n] < 0.004) continue;
+      this.u[i + j * (NX + 1)] += s * di * inv; this.w[n] += s * dj * inv;
+      this.foam[n] = Math.min(1.5, this.foam[n] + (1 - d) * 0.6);
+    }
+  }
+
+  // A body occupying `vol` below the surface; the change since last step moves the water.
+  displace(x, z, radius, vol) {
+    const r = Math.max(1, Math.ceil(radius / DX)), c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
+    let W = 0;
+    for (let pass = 0; pass < 2; pass++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NX || j >= NZ) continue;
+      const k = 1 - (di * di + dj * dj) / ((r + 0.5) * (r + 0.5)), n = i + j * NX;
+      if (k <= 0 || this.b[n] > this.b[c] + 0.3) continue;
+      if (pass === 0) W += k; else this.dispNew[n] += (vol / AREA) * (k / W);
+    }
+  }
+
+  applyDisplacement() {
+    const { disp, dispNew, h } = this;
+    for (let c = 0; c < N; c++) {
+      const d = dispNew[c] - disp[c];
+      if (d !== 0) h[c] = Math.max(0, h[c] + clamp(d, -0.02, 0.02));
+      disp[c] = dispNew[c]; dispNew[c] = 0;
+    }
+  }
+
+  doorBlocks(j) { return (j - this.jd0) >= Math.round(this.door * (this.jd1 - this.jd0)); }
+
+  advect(dt) {
+    const { u, w, u2, w2, foam, foam2, h } = this, k = dt / DX, S = NX + 1;
+    const lerp2 = (a, stride, ni, nj, x, y) => {
+      x = clamp(x, 0, ni - 1.001); y = clamp(y, 0, nj - 1.001);
+      const i = x | 0, j = y | 0, s = x - i, t = y - j, o = i + j * stride;
+      return (a[o] * (1 - s) + a[o + 1] * s) * (1 - t) + (a[o + stride] * (1 - s) + a[o + stride + 1] * s) * t;
+    };
+    for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
+      const o = i + j * S, c = i + j * NX, uu = u[o];
+      if (h[c] < 1e-4 && h[c - 1] < 1e-4) { u2[o] = 0; continue; }
+      const ww = (w[c] + w[c - 1] + w[c + NX] + w[c + NX - 1]) * 0.25;
+      u2[o] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? uu : lerp2(u, S, S, NZ, i - uu * k, j - ww * k);
+    }
+    for (let j = 1; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const c = i + j * NX, o = i + j * S, ww = w[c];
+      if (h[c] < 1e-4 && h[c - NX] < 1e-4) { w2[c] = 0; continue; }
+      const uu = (u[o] + u[o + 1] + u[o - S] + u[o + 1 - S]) * 0.25;
+      w2[c] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? ww : lerp2(w, NX, NX, NZ + 1, i - uu * k, j - ww * k);
+    }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const c = i + j * NX, o = i + j * S;
+      const uu = (u[o] + u[o + 1]) * 0.5, ww = (w[c] + w[c + NX]) * 0.5;
+      foam2[c] = lerp2(foam, NX, NX, NZ, i - uu * k, j - ww * k);
+    }
+    u.set(u2); w.set(w2);
+    this.foam.set(foam2);
+  }
+
+  // Eddy viscosity calms cell-sized spikes. It runs every substep with a small
+  // coefficient: applied once per frame it excites checkerboard waves in deep water.
+  smooth(dt) {
+    const { u, w, u2, w2 } = this, S = NX + 1, nu = (0.0085 * dt) / (DX * DX);
+    u2.set(u); w2.set(w);
+    for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX; i++) {
+      const o = i + j * S, v = u2[o]; if (v === 0) continue;
+      const a = u2[o - 1], b = u2[o + 1], d = u2[o - S], e = u2[o + S]; let l = 0;
+      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; u[o] = v + nu * l;
+    }
+    for (let j = 1; j < NZ; j++) for (let i = 1; i < NX - 1; i++) {
+      const c = i + j * NX, v = w2[c]; if (v === 0) continue;
+      const a = w2[c - 1], b = w2[c + 1], d = w2[c - NX], e = w2[c + NX]; let l = 0;
+      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; w[c] = v + nu * l;
+    }
+  }
+
+  substep(dt) {
+    this.smooth(dt);
+    const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt;
+    const face = (L, R, v) => {
+      const bm = b[L] > b[R] ? b[L] : b[R];
+      const eL = b[L] + h[L], eR = b[R] + h[R];
+      v -= a * ((eR > bm ? eR : bm) - (eL > bm ? eL : bm));
+      const up = v > 0 ? eL - bm : eR - bm;
+      if (up <= 0) return 0;
+      const down = v > 0 ? h[R] : h[L];
+      if (up < 0.0016 && down < 0.0003) return 0;   // surface tension holds thin edges
+      const av = v < 0 ? -v : v;
+      v /= 1 + dt * (0.06 + (0.005 * av) / (up + 0.002) + 1.2e-5 / (up * up + 1e-6));
+      return v > vmax ? vmax : v < -vmax ? -vmax : v;
+    };
+    for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
+      const o = i + j * S, R = i + j * NX, L = R - 1;
+      if (h[L] + h[R] === 0 || (i === this.iDoor && this.doorBlocks(j))) { u[o] = qx[o] = 0; continue; }
+      const v = (u[o] = face(L, R, u[o]));
+      if (v === 0) { qx[o] = 0; continue; }
+      const bm = b[L] > b[R] ? b[L] : b[R];
+      qx[o] = v * (v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm);
+    }
+    for (let j = 1; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const R = i + j * NX, L = R - NX;
+      if (h[L] + h[R] === 0) { w[R] = qz[R] = 0; continue; }
+      const v = (w[R] = face(L, R, w[R]));
+      if (v === 0) { qz[R] = 0; continue; }
+      const bm = b[L] > b[R] ? b[L] : b[R];
+      qz[R] = v * (v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm);
+    }
+    const r = dt / DX;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const c = i + j * NX, o = i + j * S;
+      const out = (qx[o + 1] > 0 ? qx[o + 1] : 0) - (qx[o] < 0 ? qx[o] : 0) + (qz[c + NX] > 0 ? qz[c + NX] : 0) - (qz[c] < 0 ? qz[c] : 0);
+      k[c] = out * r > h[c] ? h[c] / (out * r) : 1;
+    }
+    for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
+      const o = i + j * S; let q = qx[o]; if (q === 0) continue;
+      const R = i + j * NX; q *= r * (q > 0 ? k[R - 1] : k[R]); h[R - 1] -= q; h[R] += q;
+    }
+    for (let c = NX; c < N; c++) {
+      let q = qz[c]; if (q === 0) continue;
+      q *= r * (q > 0 ? k[c - NX] : k[c]); h[c - NX] -= q; h[c] += q;
+    }
+    for (let c = 0; c < N; c++) if (h[c] < 0) h[c] = 0;
+  }
+
+  runDrain(dt) {
+    const c = this.cell(DRAIN.x, DRAIN.z), ci = c % NX, cj = (c / NX) | 0, r = Math.round((DRAIN.r + 0.14) / DX), R = 16;
+    let taken = 0;
+    // A hole this size would take minutes; a slow seep everywhere keeps it fun.
+    const seep = 0.011 * this.drain * dt;
+    for (let c2 = 0; c2 < N; c2++) if (c2 % NX < this.iDoor && this.h[c2] > 0) { const q = Math.min(this.h[c2], seep); this.h[c2] -= q; taken += q; }
+    for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+      const i = ci + di, j = cj + dj, d = Math.hypot(di, dj); if (d > R || i < 1 || j < 1 || j >= NZ) continue;
+      const n = i + j * NX;
+      if (d <= r) { const q = Math.min(this.h[n], this.drain * dt * (2.5 + 5 * Math.sqrt(this.h[n]))); this.h[n] -= q; taken += q; }
+      if (this.h[n] > 0.01 && d > 0.5) {           // swirl feeds a visible whirlpool
+        const s = this.drain * dt * 3.5 * Math.min(1, this.h[n] * 4) * (1 - d / R) / (0.4 + d * 0.25);
+        this.u[i + j * (NX + 1)] += (-dj / d) * s; this.w[n] += (di / d) * s;
+      }
+    }
+    return taken * AREA;
+  }
+
+  step(dt) {
+    if (this.door > 0.01) { if (this.level < 2.2) this.fillCorridor(2.4 * dt); } else this.fillCorridor(1.2 * dt);
+    this.drained = this.drain > 0 ? this.runDrain(dt) : 0;
+    this.advect(dt);
+    const n = Math.max(1, Math.ceil(dt / SUB));
+    for (let s = 0; s < n; s++) this.substep(dt / n);
+    this.analyse(dt);
+  }
+
+  // Foam, wet line, spray sites and level statistics.
+  analyse(dt) {
+    const { b, h, u, w, foam, wet } = this, S = NX + 1;
+    this.fronts.length = 0;
+    let vol = 0, volEta = 0, wetArea = 0, act = 0;
+    const decay = Math.exp(-dt * 1.1), thinDecay = Math.exp(-dt * 2.5);
+    for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
+      const c = i + j * NX, d = h[c];
+      wet[c] = Math.max(wet[c] - dt * 0.004, d > 0.0015 ? b[c] + d : -1);
+      if (d < 0.002) { foam[c] *= 0.9; continue; }
+      const o = i + j * S, uu = (u[o] + u[o + 1]) / 2, ww = (w[c] + w[c + NX]) / 2, sp = Math.hypot(uu, ww);
+      const e = b[c] + d;
+      const drop = Math.max(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) - e;
+      const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
+      const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
+      foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5);
+      if (d > 0.015 && src > 1.6) this.fronts.push(c);
+      if (i < this.iDoor) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
+    }
+    this.volume = vol * AREA;
+    this.level = vol > 1 ? volEta / vol : 0;
+    this.meanDepth = wetArea ? vol / wetArea : 0;
+    this.activity = vol > 0 ? act / vol : 0;
+  }
+
+  // Pack textures, extending the surface under dry banks so edges stay clean.
+  pack() {
+    const { b, h, foam, wet, flag, texA, texB, u, w } = this, S = NX + 1, hideDoor = this.door < 0.02;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && !(hideDoor && i >= this.iDoor);
+      flag[c] = on ? 1 : 0;
+      texA[q] = on ? b[c] + h[c] : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
+      const o = i + j * S;
+      texB[q] = (u[o] + u[o + 1]) / 2; texB[q + 1] = (w[c] + w[c + NX]) / 2; texB[q + 2] = b[c]; texB[q + 3] = 0;
+    }
+    for (let it = 1; it <= 3; it++) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const c = i + j * NX; if (flag[c]) continue;
+      if (hideDoor && i >= this.iDoor) continue;
+      let e = 0, d = 0, f = 0, wt = -1, n = 0;
+      const add = (m) => { const g = flag[m]; if (g && g <= it) { e += texA[m * 4]; d += texA[m * 4 + 1]; f += texA[m * 4 + 2]; wt = Math.max(wt, texA[m * 4 + 3]); n++; } };
+      if (i) add(c - 1); if (i < NX - 1) add(c + 1); if (j) add(c - NX); if (j < NZ - 1) add(c + NX);
+      if (!n) continue;
+      flag[c] = it + 1; const q = c * 4; e /= n;
+      if (e < b[c]) { texA[q] = e; texA[q + 1] = d / n; texA[q + 2] = f / n; texA[q + 3] = Math.max(texA[q + 3], wt); }
+      else { texA[q] = Math.min(e, b[c] + 0.003); texA[q + 1] = 0; }
+    }
+  }
+}

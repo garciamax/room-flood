@@ -1,0 +1,113 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import { ROOM, DOOR, STEPS, SOLIDS, clamp } from './config.js';
+
+const q = new THREE.Quaternion(), v = new THREE.Vector3(), W = {};
+
+export class Physics {
+  static async create(sim) { await RAPIER.init(); return new Physics(sim); }
+
+  constructor(sim) {
+    this.R = RAPIER; this.sim = sim; this.bodies = []; this.splats = []; this.splashes = [];
+    const w = (this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }));
+    const box = (x0, x1, y0, y1, z0, z1) => w.createCollider(
+      RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.6));
+    const { x0, x1, z0, z1, h } = ROOM, T = 1;
+    box(x0 - T, 7, -T, 0, z0 - T, z1 + T); box(x0 - T, 7, h, h + T, z0 - T, z1 + T);
+    box(x0 - T, x0, 0, h, z0, z1); box(x0 - T, 7, 0, h, z0 - T, z0); box(x0 - T, 7, 0, h, z1, z1 + T);
+    box(x1, 7, 0, h, z0, DOOR.z0); box(x1, 7, 0, h, DOOR.z1, z1); box(x1, 7, DOOR.y1, h, DOOR.z0, DOOR.z1);
+    box(x1, 7, 0, DOOR.y0, DOOR.z0, DOOR.z1); box(DOOR.end, 7, 0, h, DOOR.z0, DOOR.z1);
+    for (const [a, b, c, d, t] of STEPS) box(a, b, 0, t, c, d);
+    for (const { box: [a, b, c, d, t] } of SOLIDS) box(a, b, 0, t, c, d);
+    this.door = box(x1, x1 + 0.08, DOOR.y0, DOOR.y1, DOOR.z0, DOOR.z1);
+  }
+
+  // parts: [cx,cy,cz,hx,hy,hz] boxes relative to the model centre.
+  add(mesh, { parts, shape = 'box', half, mass, rel, low = 0, pos, rot = 0, spawned = false, vel, name }) {
+    const R = RAPIER, w = this.world;
+    q.setFromAxisAngle(v.set(0, 1, 0), rot);
+    const desc = R.RigidBodyDesc.dynamic().setTranslation(pos[0], pos[1], pos[2]).setRotation(q).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true);
+    if (vel) desc.setLinvel(vel.x, vel.y, vel.z).setAngvel({ x: Math.random() * 4 - 2, y: Math.random() * 4 - 2, z: Math.random() * 4 - 2 });
+    const rb = w.createRigidBody(desc);
+    const list = parts || [[0, 0, 0, half.x, half.y, half.z]];
+    const vols = list.map((p) => p[3] * p[4] * p[5]), tot = vols.reduce((a, b) => a + b, 0);
+    const samples = [];
+    list.forEach((p, i) => {
+      let c;
+      if (shape === 'ball') c = R.ColliderDesc.ball((p[3] + p[4] + p[5]) / 3);
+      else if (shape === 'cylinder') c = R.ColliderDesc.cylinder(p[4], Math.max(p[3], p[5]));
+      else c = R.ColliderDesc.roundCuboid(Math.max(0.004, p[3] - 0.008), Math.max(0.004, p[4] - 0.008), Math.max(0.004, p[5] - 0.008), 0.008);
+      w.createCollider(c.setTranslation(p[0], p[1], p[2]).setMass(((1 - low) * mass * vols[i]) / tot).setFriction(0.45).setRestitution(shape === 'ball' ? 0.55 : 0.12), rb);
+      const nx = p[3] > 0.07 ? 2 : 1, ny = p[4] > 0.07 ? 2 : 1, nz = p[5] > 0.07 ? 2 : 1, n = nx * ny * nz;
+      for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) for (let c2 = 0; c2 < nz; c2++) samples.push({
+        x: p[0] + (nx > 1 ? (a - 0.5) * p[3] : 0), y: p[1] + (ny > 1 ? (b - 0.5) * p[4] : 0), z: p[2] + (nz > 1 ? (c2 - 0.5) * p[5] : 0),
+        r: Math.max(0.02, Math.min(p[3] / nx, p[4] / ny, p[5] / nz)), f: vols[i] / tot / n, foot: Math.max(p[3] / nx, p[5] / nz),
+      });
+    });
+    if (low) w.createCollider(R.ColliderDesc.ball(0.01).setTranslation(list[0][0], -half.y * 0.75, list[0][2]).setMass(mass * low).setCollisionGroups(0), rb);
+    const B = {
+      name, mesh, rb, half, mass, vol: mass / (1000 * rel), samples, spawned, rad: half.length() + 0.03, wet: 0,
+      pos: new THREE.Vector3(...pos), quat: new THREE.Quaternion(), inv: new THREE.Quaternion(), home: { pos, rot },
+      contains(dx, dy, dz) {
+        v.set(dx, dy, dz).applyQuaternion(B.inv);
+        return Math.abs(v.x) < half.x + 0.02 && Math.abs(v.y) < half.y + 0.02 && Math.abs(v.z) < half.z + 0.02;
+      },
+      push(x, y, z, vx, vy, vz, m) { rb.applyImpulseAtPoint({ x: vx * m, y: vy * m, z: vz * m }, { x, y, z }, true); },
+    };
+    mesh.userData.body = B; this.bodies.push(B); this.sync(B); return B;
+  }
+
+  remove(B) { this.world.removeRigidBody(B.rb); this.bodies.splice(this.bodies.indexOf(B), 1); B.mesh.removeFromParent(); }
+
+  sync(B) {
+    const t = B.rb.translation(), r = B.rb.rotation();
+    B.pos.set(t.x, t.y, t.z); B.quat.set(r.x, r.y, r.z, r.w); B.inv.copy(B.quat).invert();
+    B.mesh.position.copy(B.pos); B.mesh.quaternion.copy(B.quat);
+  }
+
+  step(dt) {
+    const { sim } = this;
+    for (const B of this.bodies) {
+      const lv = B.rb.linvel(), av = B.rb.angvel(), was = B.wet; let wet = 0;
+      for (const s of B.samples) {
+        v.set(s.x, s.y, s.z).applyQuaternion(B.quat);
+        const rx = v.x, ry = v.y, rz = v.z, x = B.pos.x + rx, y = B.pos.y + ry, z = B.pos.z + rz;
+        sim.sample(x, z, W); if (W.h < 0.004) continue;
+        const f = clamp((W.eta - (y - s.r)) / (2 * s.r), 0, 1); if (f <= 0) continue;
+        wet += f * s.f;
+        const V = B.vol * s.f * f, m = B.mass * s.f;
+        const vx = lv.x + av.y * rz - av.z * ry - W.vx, vy = lv.y + av.z * rx - av.x * rz, vz = lv.z + av.x * ry - av.y * rx - W.vz;
+        const sp = Math.hypot(vx, vy, vz), kk = m * Math.min(0.45, dt * f * (2.6 + sp * 2.6));
+        // Added mass: a light body must also accelerate the water around it, so it bobs instead of launching.
+        const D = V * 1000, lift = m * 9.81 * ((D - m) / (m + 0.6 * D) + 1) * dt;
+        B.rb.applyImpulseAtPoint({ x: -vx * kk, y: lift - vy * kk, z: -vz * kk }, { x, y, z }, true);
+        sim.displace(x, z, s.foot + 0.12, V * 0.4);
+        if (f < 1 && sp > 0.12 && this.splats.length < 800) this.splats.push(x + (Math.random() - 0.5) * s.foot, z + (Math.random() - 0.5) * s.foot, 0.03 + s.foot * 0.35, clamp(vy * 0.0015 - sp * 0.0004, -0.004, 0.004));
+      }
+      B.wet = wet;
+      if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad });
+      B.rb.setAngularDamping(0.3 + wet * 1.6);
+    }
+    this.world.timestep = dt; this.world.step();
+    for (const B of this.bodies) {
+      this.sync(B);
+      if (B.pos.y < -1 || Math.abs(B.pos.x) > 7 || Math.abs(B.pos.z) > 4) { B.rb.setTranslation({ x: 0, y: 1.5, z: 0 }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+    }
+  }
+
+  reset() {
+    for (const B of [...this.bodies]) {
+      if (B.spawned) { this.remove(B); continue; }
+      q.setFromAxisAngle(v.set(0, 1, 0), B.home.rot);
+      B.rb.setTranslation({ x: B.home.pos[0], y: B.home.pos[1], z: B.home.pos[2] }, true); B.rb.setRotation(q, true);
+      B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; this.sync(B);
+    }
+  }
+
+  ray(o, d, max) {
+    const hit = this.world.castRay(new RAPIER.Ray(o, d), max, true, undefined, undefined, undefined, this.playerBody);
+    if (!hit) return null;
+    const rb = hit.collider.parent();
+    return { t: hit.timeOfImpact, body: rb && this.bodies.find((b) => b.rb.handle === rb.handle) };
+  }
+}

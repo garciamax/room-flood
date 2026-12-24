@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A water sandbox in the browser. Flood the room, drain it, throw things in it.">
+<meta name="theme-color" content="#0b1113">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Room flood</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="cross"></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button id="dive" hidden>Dive</button>
+  <button id="up">Jump</button>
+  <button id="use">Spray</button>
+</div>
+<div id="hud" hidden>
+  <div id="level"><b>0</b><span>cm deep</span></div>
+  <div id="tools"></div>
+  <div id="switches"></div>
+  <button id="prompt" tabindex="-1"></button>
+</div>
+<div id="cover">
+  <div>
+    <h1>Room flood</h1>
+    <p id="status">Loading the room…</p>
+    <button id="play" hidden>Play</button>
+    <dl id="keys" hidden>
+      <dt>W A S D</dt><dd>walk or swim</dd>
+      <dt>Mouse</dt><dd>look, click to use the tool</dd>
+      <dt>Space / C</dt><dd>jump or swim up / dive</dd>
+      <dt>1 – 4</dt><dd>hands, hose, splash, toss</dd>
+      <dt>F  P  G</dt><dd>flood door, burst pipe, floor drain</dd>
+      <dt>T / R / Esc</dt><dd>slow motion / reset / release mouse</dd>
+    </dl>
+    <dl id="thumbs" hidden>
+      <dt>Left thumb</dt><dd>walk or swim, push further to run</dd>
+      <dt>Right thumb</dt><dd>look around</dd>
+      <dt>Round button</dt><dd>use the tool, slide to aim</dd>
+      <dt>Tap</dt><dd>splash, throw or grab right there</dd>
+    </dl>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
