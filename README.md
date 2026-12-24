@@ -13,7 +13,7 @@ A water sandbox in the browser, for desktop and phones. Flood the room, drain it
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss | 1–4 | top bar |
-| Flood door, burst pipe, floor drain | F, P, G | top bar |
+| Flood door, burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 
 Phones get half-size textures and lighter effects. Add `?lite=1` or `?lite=0` to the address to force either version.

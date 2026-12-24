@@ -163,8 +163,8 @@ async function boot() {
       else if (quality > low) { before = ema; quality = Math.max(low, quality * 0.85); ema = 16; resize(); }
     }
     sound.under(pipe.under); sound.set('jet', valveT * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('rush', clamp(doorT * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', drainT * (sim.volume > 0.05 ? 0.5 : 0));
-    if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = S.tool === 1 && !S.touch ? null : looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? aim()?.body : null;
-      $('#prompt').textContent = hover ? { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', door: S.door ? 'Close the door' : 'Open the door' }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
+    if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = S.tool === 1 && S.lmb && !S.touch ? null : looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? aim()?.body : null;
+      $('#prompt').textContent = hover ? (S.touch ? '' : 'E: ') + { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', door: S.door ? 'Close the door' : 'Open the door' }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
       $('#use').textContent = player.held ? 'Throw' : VERBS[S.tool]; $('#use').classList.toggle('idle', S.tool === 0 && !player.held && !h); $('#dive').hidden = !player.swim; $('#up').textContent = player.swim ? 'Up' : 'Jump'; }
   };
   renderer.setAnimationLoop(frame);
