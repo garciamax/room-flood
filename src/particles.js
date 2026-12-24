@@ -1,6 +1,6 @@
 // Ballistic droplets. "Liquid" drops carry volume and return it to the grid when they
 // land; "mist" is purely visual.
-import { ROOM, WELL, DX, NX, DOOR, clamp, CUPBOARDS, inWell, ceilingAt } from './config.js';
+import { ROOM, WELL, DOMAIN, DX, NX, DOOR, clamp, CUPBOARDS, inWell, ceilingAt } from './config.js';
 import { LITE } from './device.js';
 
 export const MAX = 9000;
@@ -8,7 +8,7 @@ const F = 10; // x y z vx vy vz size life volume kind
 const rnd = (s) => (Math.random() - 0.5) * 2 * s;
 
 export class Particles {
-  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.n = 0; this.splats = []; this.hits = 0; }
+  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; }
 
   add(x, y, z, vx, vy, vz, size, vol = 0, mist = 0, life = 4) {
     if (this.n >= MAX) { if (vol) this.sim.addWater(x, z, vol, vx, vz); return; }
@@ -19,9 +19,9 @@ export class Particles {
 
   kill(i) { const l = --this.n; if (i !== l) this.d.copyWithin(i * F, l * F, l * F + F); }
 
-  jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03, mouth = 0, mist = 0.3) {
+  jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03, mouth = 0, mist = 0.3, id = 0) {   // id: each jet keeps its own fraction of a drop
     if (LITE) { rate *= 0.6; size *= 1.15; }
-    const want = rate * dt + (this.carry || 0), n = want | 0; this.carry = want - n;
+    const want = rate * dt + (this.carry[id] || 0), n = want | 0; this.carry[id] = want - n;
     if (!n) return;
     const vol = (flow * dt) / n;
     for (let i = 0; i < n; i++) {
@@ -51,7 +51,7 @@ export class Particles {
       const c = fr[(Math.random() * fr.length) | 0], i = c % NX, j = (c / NX) | 0;
       if (i >= sim.iDoor + 4) continue;
       const u = sim.u[i + j * (NX + 1)], w = sim.w[c], s = Math.hypot(u, w), m = Math.random() < 0.6 ? 1 : 0;
-      this.add(ROOM.x0 + (i + Math.random()) * DX, b[c] + h[c] + 0.01, ROOM.z0 + (j + Math.random()) * DX,
+      this.add(DOMAIN.x + (i + Math.random()) * DX, b[c] + h[c] + 0.01, DOMAIN.z + (j + Math.random()) * DX,
         u * 0.8 + rnd(0.5), 0.3 + Math.random() * (0.6 + s * 0.45), w * 0.8 + rnd(0.5), m ? 0.015 + Math.random() * 0.03 : 0.004 + Math.random() * 0.01, 0, m, 1.5);
     }
     for (let i = this.n - 1; i >= 0; i--) {

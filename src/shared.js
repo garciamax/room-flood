@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { DOMAIN, SUN, NX, NZ, ROOM, DOOR, LIGHT } from './config.js';
 import { SUN_THROUGH } from './opening.js';
+import { BASIN_GLSL } from './basins.js';
 
 const g = (n) => Number(n).toFixed(4);
 const L = new THREE.Vector3(...SUN).normalize();
@@ -10,6 +11,7 @@ export const U = {
   uWater: { value: null },                 // hi-res: gradient.xy, surface, depth
   uAux: { value: null },                   // sim-res: surface, depth, foam, wet line
   uFlow: { value: null },                  // sim-res: velocity.xy
+  uWater2: { value: null }, uAux2: { value: null },   // the same two for the insides of baths and sinks
   uCaustic: { value: null },
   uSunShadow: { value: new THREE.Matrix4() },
   uSunColor: { value: new THREE.Color(1, 0.88, 0.72).multiplyScalar(17) },
@@ -25,7 +27,9 @@ uniform vec3 uSunColor, uSigma, uScatter;
 uniform float uTime;
 const vec3 SUN_L = vec3(${g(L.x)}, ${g(L.y)}, ${g(L.z)});
 const vec3 SUN_W = vec3(${g(L.x / 1.333)}, ${g(Math.sqrt(1 - (L.x * L.x + L.z * L.z) / 1.7769))}, ${g(L.z / 1.333)}); // refracted, still pointing at the light
+#define PLAN(uv) ((uv) * vec2(${g(DOMAIN.w)}, ${g(DOMAIN.d)}) + vec2(${g(DOMAIN.x)}, ${g(DOMAIN.z)}))
 vec2 floodUV(vec2 xz){ return clamp((xz - vec2(${g(DOMAIN.x)}, ${g(DOMAIN.z)})) / vec2(${g(DOMAIN.w)}, ${g(DOMAIN.d)}), vec2(${g(0.5 / NX)}, ${g(0.5 / NZ)}), vec2(${g(1 - 0.5 / NX)}, ${g(1 - 0.5 / NZ)})); }
+${BASIN_GLSL}
 // Fraction of the sun visible from p through the opening.
 float sunWindow(vec3 p){
   if (p.x > ${g(ROOM.x1)}) return 0.0;
@@ -42,11 +46,12 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 `;
 
 // Teach a standard material about wetness, caustics, refracted sunlight and corners.
-export function floodify(mat, { porous = 0.45, grime = 0 } = {}) {
+// shell: the outside of a vessel, which has nothing to do with the water in it.
+export function floodify(mat, { porous = 0.45, grime = 0, shell = false } = {}) {
   if (mat.userData.flood || !mat.isMeshStandardMaterial) return mat;
   mat.userData.flood = true; mat.shadowSide = THREE.DoubleSide;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uPorous: { value: porous }, uGrime: { value: grime } });
+    Object.assign(s.uniforms, U, { uPorous: { value: porous }, uGrime: { value: grime }, uShell: { value: +shell } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFloodW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvFloodW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -54,9 +59,9 @@ export function floodify(mat, { porous = 0.45, grime = 0 } = {}) {
       .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= fSunT;')
       .replace('vDirectionalShadowCoord[ i ] )', 'fShadow )');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vFloodW; uniform float uPorous, uGrime; uniform mat4 uSunShadow;`)
+      .replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vFloodW; uniform float uPorous, uGrime, uShell; uniform mat4 uSunShadow;`)
       .replace('#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
-        vec3 fW = vFloodW; vec4 fA = texture2D(uAux, floodUV(fW.xz));
+        vec3 fW = vFloodW; vec4 fA = uShell > .5 ? texture2D(uAux, floodUV(fW.xz)) : auxAt(fW);
         if (uGrime > 0.) {                             // slime up to an old water line, streaks above it
           vec2 gp = vec2(fW.x + fW.z, fW.y); float gn = vnoise(gp * vec2(2.3, 1.1)) * .55 + vnoise(gp * vec2(11., 3.)) * .3 + vnoise(fW.xz * 9. + fW.y * 14.) * .15;
           float gl = smoothstep(.55, -.35, fW.y - uGrime - (gn - .5) * .9), gs = smoothstep(.56, .8, vnoise(vec2(gp.x * 6., fW.y * .5)) * .7 + gn * .3);
@@ -83,8 +88,8 @@ export function floodify(mat, { porous = 0.45, grime = 0 } = {}) {
         // light bounced off the surface dances over walls and ceiling
         if (fUnder < 1.0 && fW.x < ${g(ROOM.x1)}) {
           vec2 wuv; float t = (fW.y - fA.x) / SUN_L.y; vec3 w = fW + vec3(SUN_L.x, -SUN_L.y, SUN_L.z) * t;
-          float eta = texture2D(uAux, floodUV(w.xz)).x; t = (fW.y - eta) / SUN_L.y; w = fW + vec3(SUN_L.x, -SUN_L.y, SUN_L.z) * t;
-          vec4 wa = texture2D(uAux, floodUV(w.xz));
+          float eta = topAux(w.xz).x; t = (fW.y - eta) / SUN_L.y; w = fW + vec3(SUN_L.x, -SUN_L.y, SUN_L.z) * t;
+          vec4 wa = topAux(w.xz);
           if (w.z > ${g(ROOM.z0)} && t > 0.0 && wa.y > .002) {
             float c = texture2D(uCaustic, floodUV(w.xz)).r;
             float nl = max(0., dot(fNw, vec3(SUN_L.x, -SUN_L.y, SUN_L.z)));

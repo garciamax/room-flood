@@ -1,12 +1,15 @@
 // Frame: mirror view -> opaque scene -> ambient occlusion -> water -> droplets -> bloom -> grade.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DOMAIN, DOOR, LIGHT } from './config.js';
+import { DOMAIN, DOOR, LIGHT, BASINS, ROOM, PROBE } from './config.js';
 import { AIR_SHAFT } from './opening.js';
 import { U, COMMON } from './shared.js';
+import { patch, cupUniforms, CUP_CLIP, curtain } from './basins.js';
+import { reflect, Glass } from './glass.js';
 import { LITE } from './device.js';
 
 const quadV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+const P0 = new THREE.Vector3(), UP = new THREE.Vector3();
 const HF = THREE.HalfFloatType, AO = LITE ? 8 : 14, MIRROR = LITE ? 0.45 : 0.6;
 
 const CAM = /* glsl */`
@@ -19,7 +22,7 @@ vec3 inscatter(vec3 a, vec3 b, float jitter, bool shafts){
   if (shafts) {
     vec3 acc = vec3(0.); const int N = ${LITE ? 9 : 18}; float ds = min(len, 6.) / float(N); vec3 d = (b - a) / max(len, 1e-4);
     for (int i = 0; i < N; i++) {
-      float t = (float(i) + jitter) * ds; vec3 p = a + d * t; float dep = texture2D(uAux, floodUV(p.xz)).x - p.y; if (dep < 0.) continue;
+      float t = (float(i) + jitter) * ds; vec3 p = a + d * t; float dep = auxAt(p).x - p.y; if (dep < 0.) continue;
       vec3 e = p + SUN_W * (dep / SUN_W.y); float c = textureLod(uCaustic, floodUV(e.xz), 2.5).r;
       acc += waterT(t + dep / SUN_W.y) * sunWindow(e) * c * c;
     }
@@ -81,7 +84,7 @@ export class Pipeline {
       void main(){
         float d = texture2D(tD, vUv).r; vec3 c = texture2D(tC, vUv).rgb, P = worldAt(vUv, d), N = worldAt(vUv, 0.);
         float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFrame * 5.588, vec2(.06711056, .00583715))));
-        vec4 w = texture2D(uWater, floodUV(N.xz));
+        vec4 w = topWater(N.xz);
         if (w.w > .01 && N.y < w.z) c = c * waterT(length(P - uCam)) + inscatter(uCam, P, j, true);
         else c += airShaft(uCam, P);
         gl_FragColor = vec4(c, 1.); gl_FragDepth = d;
@@ -102,7 +105,13 @@ export class Pipeline {
           float a = 0.; for (int o = 0; o < 2; o++) { vec2 q = p * (o == 0 ? 13. : 34.), i = floor(q), f = fract(q); float m = 1.;
             for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + vec2(hash12(i + g), hash12(i + g + 71.)) - f; m = min(m, dot(r, r)); }
             a += (o == 0 ? .6 : .4) * sqrt(m); } return a; }
+        #ifdef CUP
+        uniform vec4 uRing; uniform vec3 uCup;
+        #endif
         void main(){
+          #ifdef CUP
+          ${BASINS.length ? CUP_CLIP : ''}
+          #endif
           vec2 suv = gl_FragCoord.xy / uRes, fuv = floodUV(vP.xz); vec4 w = texture2D(uWater, fuv), ax = texture2D(uAux, fuv);
           if (w.w < .0006) discard;
           vec3 V = uCam - vP; float dist = length(V); V /= dist;
@@ -113,6 +122,9 @@ export class Pipeline {
           vec3 back = texture2D(tC, suv).rgb, col, R = reflect(-V, n);
           vec2 ruv = proj(uMirror, vP + R * (below ? 1.4 : 2.4)); vec2 cl = clamp(ruv, .002, .998);
           vec3 refl = mix(min(texture2D(tR, cl).rgb, vec3(30.)), textureLod(tEnv, R, 2.).rgb, smoothstep(0., .12, length(ruv - cl)));
+          #ifdef CUP                                    // too high up for the mirror view: look it up on the walls of the room instead
+          { vec3 t = max((vec3(${[ROOM.x0, 0, ROOM.z0].map((v) => v.toFixed(2))}) - vP) / R, (vec3(${[ROOM.x1, ROOM.h, ROOM.z1].map((v) => v.toFixed(2))}) - vP) / R); refl = textureLod(tEnv, vP + R * min(t.x, min(t.y, t.z)) - vec3(${PROBE.map((v) => v.toFixed(2))}), 1.).rgb; }
+          #endif
           float sun = sunWindow(vP);
           if (!below) {
             float F = .02 + .98 * pow(1. - nv, 5.);
@@ -144,6 +156,11 @@ export class Pipeline {
           gl_FragColor = vec4(mix(back, min(col, vec3(40.)), smoothstep(.0008, .005, w.w)), 1.);
         }` });
     this.water = new THREE.Mesh(geo, this.waterM); this.water.frustumCulled = false; this.wScene = new THREE.Scene(); this.wScene.add(this.water);
+    this.cups = BASINS.map((B, i) => {
+      const { side, vertexShader, fragmentShader, uniforms } = this.waterM, m = new THREE.ShaderMaterial({ side, vertexShader, fragmentShader, defines: { CUP: 1 }, uniforms: { ...uniforms, uWater: U.uWater2, uAux: U.uAux2, ...cupUniforms(B) } });
+      const top = new THREE.Mesh(patch(B, DOMAIN, 0.015), m), fall = curtain(B, { ...U, ...cu, tC: this.waterM.uniforms.tC, tEnv: this.waterM.uniforms.tEnv }, COMMON + CAM);
+      top.frustumCulled = false; top.renderOrder = 1; this.wScene.add(top, fall); return { cup: sim.cups[i], top, fall };
+    });
 
     // droplets
     const ig = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(2, 2); ig.index = q.index; ig.setAttribute('position', q.attributes.position);
@@ -219,6 +236,9 @@ export class Pipeline {
       }`);
   }
 
+  // The mirror on the wall, if the room has one.
+  setGlass(mesh) { mesh.material.uniforms.tEnv.value = this.waterM.uniforms.tEnv.value; this.glass = new Glass(mesh, this.camera, [[this.water, () => true], ...this.cups.map((c) => [c.top, () => !c.cup.sunk])], { uSigma: U.uSigma, uAmb: this.cu.uAmb }, COMMON + CAM); }
+
   setEnv(cube) { this.waterM.uniforms.tEnv.value = cube; this.compM.uniforms.tEnv.value = cube; }
 
   resize(w, h) {
@@ -226,7 +246,7 @@ export class Pipeline {
     for (const t of [this.A, this.lit, this.B, this.pd, this.pd2, this.C]) t.setSize(w, h);
     this.ao.setSize(w >> 1, h >> 1); this.refl.setSize(Math.round(w * MIRROR), Math.round(h * MIRROR));
     this.bloom.forEach((b, i) => b.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
-    this.cu.uRes.value.set(w, h);
+    this.glass?.resize(w, h); this.cu.uRes.value.set(w, h);
   }
 
   pass(m, t) { this.fsq.material = m; this.r.setRenderTarget(t); this.fsq.render(this.r); }
@@ -234,16 +254,8 @@ export class Pipeline {
   // Reflect the camera through the mean water plane and clip what lies on the far side.
   renderMirror(under) {
     const { camera: c, mirror: m, r } = this, y = this.mirrorY;
-    const flip = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1);
-    const p = c.position, d = c.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion);
-    m.position.set(p.x, 2 * y - p.y, p.z); m.up.set(up.x, -up.y, up.z); m.lookAt(p.x + d.x, 2 * y - p.y - d.y, p.z + d.z); m.updateMatrixWorld();
-    m.projectionMatrix.copy(c.projectionMatrix);
-    const s = under ? -1 : 1, pl = new THREE.Plane(new THREE.Vector3(0, s, 0), -s * (y - s * 0.015)).applyMatrix4(m.matrixWorldInverse);
-    const cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), P = m.projectionMatrix, e = P.elements;
-    this.mirrorVP.multiplyMatrices(P, m.matrixWorldInverse);
-    const q = new THREE.Vector4((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
-    cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; m.projectionMatrixInverse.copy(P).invert();
-    r.setRenderTarget(this.refl); r.clear(); r.render(this.scene, m); void flip;
+    reflect(c, m, P0.set(0, y, 0), UP.set(0, under ? -1 : 1, 0), 0.015); this.mirrorVP.multiplyMatrices(c.projectionMatrix, m.matrixWorldInverse);
+    r.setRenderTarget(this.refl); r.clear(); r.render(this.scene, m);
   }
 
   render(dt) {
@@ -255,10 +267,12 @@ export class Pipeline {
     const f = this.finalM.uniforms; f.uDrip.value = under ? 0 : Math.max(0, (this.was ? 1 : f.uDrip.value) - dt * 0.45); f.uSub.value = under ? 1 : 0; this.was = under; this.under = under;
     f.uExp.value += ((under ? LIGHT.under : LIGHT.exposure) - f.uExp.value) * Math.min(1, dt * 3);
     r.setClearColor(0, 1);
-    this.renderMirror(under); r.shadowMap.autoUpdate = false;
+    this.renderMirror(under); r.shadowMap.autoUpdate = false; this.glass?.render(r, this.scene, camera);
     r.setRenderTarget(this.A); r.clear(); r.render(this.scene, camera); r.shadowMap.autoUpdate = true;
     this.pass(this.aoM, this.ao); this.pass(this.litM, this.lit);
-    r.setRenderTarget(this.B); r.clear(); this.pass(this.baseM, this.B); r.render(this.wScene, camera);
+    r.setRenderTarget(this.B); r.clear(); this.pass(this.baseM, this.B);
+    for (const { cup, top, fall } of this.cups) { top.visible = !cup.sunk; fall.visible = cup.spill > 0.001; }
+    r.render(this.wScene, camera);
     const n = this.particles.n; this.ig.instanceCount = n;
     r.setRenderTarget(this.pd); r.setClearColor(0, 0); r.clear();
     if (n) {

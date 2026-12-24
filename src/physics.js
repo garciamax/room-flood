@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, CUPBOARDS, ROCKS, HEAPS, SOLIDS, clamp, vaultAt } from './config.js';
+import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, CUPBOARDS, ROCKS, HEAPS, SOLIDS, BASINS, clamp, vaultAt } from './config.js';
+import { ringPoint } from './basins.js';
 
 const q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Euler(), W = {};
 const turn = (rot) => (Array.isArray(rot) ? q.setFromEuler(e.set(...rot, 'YXZ')) : q.setFromAxisAngle(v.set(0, 1, 0), rot));   // a yaw, or a full tilt
@@ -32,6 +33,10 @@ export class Physics {
       box(x0, G.x0, ROOM.h, h, G.z0, G.z1); box(G.x1, x1, ROOM.h, h, G.z0, G.z1);
     } else if (WINDOW.bars) { const G = WINDOW; box(x0, G.x0, ROOM.h, h, z0, z1); box(G.x1, x1, ROOM.h, h, z0, z1); box(G.x0, G.x1, ROOM.h, h, z0, G.z0); box(G.x0, G.x1, ROOM.h, h, G.z1, z1); }
     for (const { box: s, round: r } of SOLIDS) if (r) w.createCollider(RAPIER.ColliderDesc.cylinder(r[3] / 2, r[2]).setTranslation(r[0], r[3] / 2, r[1]).setFriction(0.6)); else box(s[0], s[1], 0, s[4], s[2], s[3]);
+    for (const B of BASINS) {                      // a ring of blocks for the rim, and one in the middle for the bottom
+      const n = 24; for (let i = 0; i < n; i++) { const p = [], a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2; for (const [o, t] of [[0, a], [0, b], [B.wall, a], [B.wall, b]]) { const [x, z] = ringPoint(B, o, t); p.push(x, 0, z, x, B.rim, z); } hull(p); }
+      const p = []; for (let i = 0; i < 16; i++) { const [x, z] = ringPoint(B, B.wall, (i / 16) * Math.PI * 2); p.push(x, 0, z, x, B.floor, z); } hull(p);
+    }
     this.door = box(x1, x1 + 0.08, DOOR.y0, DOOR.y1, DOOR.z0, DOOR.z1);
   }
 

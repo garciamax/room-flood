@@ -2,7 +2,7 @@
 // and the caustic map. All of it lives in floor-plan space.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { NX, NZ, DOMAIN } from './config.js';
+import { NX, NZ, DOMAIN, BASINS } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
 
@@ -23,8 +23,9 @@ export class WaterGPU {
     this.ping = rt(...RES, THREE.HalfFloatType, THREE.RGFormat); this.pong = this.ping.clone();
     this.combined = rt(...RES); this.caustic = rt(...(LITE ? [800, 500] : [1200, 750]), THREE.HalfFloatType, THREE.RedFormat); this.caustic.texture.generateMipmaps = true; this.caustic.texture.minFilter = THREE.LinearMipmapLinearFilter;
     U.uWater.value = this.combined.texture; U.uAux.value = this.texA; U.uFlow.value = this.texB; this.exact = { value: this.texA };
+    this.maps = [this.texA, this.texB]; if (BASINS.length) { this.texC = tex(sim.texC); this.combined2 = this.combined.clone(); U.uWater2.value = this.combined2.texture; U.uAux2.value = this.texC; this.maps.push(this.texC); }
     if (!smooth) {
-      this.half = [rt(NX, NZ), rt(NX, NZ)]; U.uAux.value = this.half[0].texture; U.uFlow.value = this.half[1].texture;
+      this.half = this.maps.map(() => rt(NX, NZ)); if (this.texC) U.uAux2.value = this.half[2].texture; U.uAux.value = this.half[0].texture; U.uFlow.value = this.half[1].texture;
       this.copyM = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, vertexShader: quadV, fragmentShader: 'uniform sampler2D t; void main(){ gl_FragColor = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }' });
     }
     U.uCaustic.value = this.caustic.texture;
@@ -36,7 +37,7 @@ export class WaterGPU {
         const vec2 px = 1. / vec2(${RES[0]}., ${RES[1]}.);
         float bed(vec2 uv){ return texture2D(uFlow, uv).z; }
         void main(){
-          vec4 a = texture2D(uAux, vUv); vec4 f = texture2D(uFlow, vUv);
+          vec4 a = topAux(PLAN(vUv)); vec4 f = texture2D(uFlow, vUv);
           if (a.y < .002) { gl_FragColor = vec4(0.); return; }
           vec2 uv = vUv - f.xy * uDt / vec2(${DOMAIN.w.toFixed(3)}, ${DOMAIN.d.toFixed(3)});
           vec2 s = texture2D(uState, uv).rg; float lap = 0.;
@@ -76,6 +77,8 @@ export class WaterGPU {
           gl_FragColor = vec4(clamp(g, -6., 6.), r.x + texture2D(uState, vUv).r, h);
         }` });
 
+    if (this.texC) { const { vertexShader, fragmentShader, uniforms } = this.combineM; this.combine2 = new THREE.ShaderMaterial({ depthTest: false, vertexShader, fragmentShader, uniforms: { ...uniforms, uAux: U.uAux2, uExact: { value: this.texC } } }); }
+
     // splats: volume-neutral dimples stamped into the ripple field
     const sg = new THREE.BufferGeometry();
     this.sp = new THREE.BufferAttribute(new Float32Array(MAXS * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -96,7 +99,7 @@ export class WaterGPU {
       vertexShader: COMMON + /* glsl */`
         uniform float uD; varying vec2 vOld, vNew;
         void main(){
-          vec2 g = texture2D(uWater, uv).xy; vec3 n = normalize(vec3(-g.x, 1., -g.y));
+          vec2 g = topWater(PLAN(uv)).xy; vec3 n = normalize(vec3(-g.x, 1., -g.y));
           vec3 r = refract(-SUN_L, n, .75), r0 = -SUN_W; r.y = min(r.y, -.15);
           vec2 size = vec2(${DOMAIN.w.toFixed(3)}, ${DOMAIN.d.toFixed(3)});
           vOld = uv * size; vNew = vOld + clamp(r.xz / -r.y - r0.xz / -r0.y, -1.5, 1.5) * uD;
@@ -113,9 +116,9 @@ export class WaterGPU {
 
   update(dt, splats) {
     const { r } = this, auto = r.autoClear;
-    this.texA.needsUpdate = this.texB.needsUpdate = true;
+    for (const t of this.maps) t.needsUpdate = true;
     r.autoClear = false;
-    if (this.half) [this.texA, this.texB].forEach((t, i) => { this.copyM.uniforms.t.value = t; this.pass(this.copyM, this.half[i]); });
+    if (this.half) this.maps.forEach((t, i) => { this.copyM.uniforms.t.value = t; this.pass(this.copyM, this.half[i]); });
     let n = 0; const a = this.sp.array;
     for (const S of splats) { for (let i = 0; i + 3 < S.length && n < MAXS; i += 4) { a.set([S[i], S[i + 1], S[i + 2], S[i + 3]], n * 4); n++; } S.length = 0; }
     if (n) {
@@ -127,7 +130,7 @@ export class WaterGPU {
       this.stepM.uniforms.uDt.value = dt / k; this.stepM.uniforms.uState.value = this.ping.texture;
       this.pass(this.stepM, this.pong); [this.ping, this.pong] = [this.pong, this.ping];
     }
-    this.combineM.uniforms.uState.value = this.ping.texture; this.pass(this.combineM, this.combined);
+    this.combineM.uniforms.uState.value = this.ping.texture; this.pass(this.combineM, this.combined); if (this.combine2) { this.combine2.uniforms.uState = this.combineM.uniforms.uState; this.pass(this.combine2, this.combined2); }
     this.causticM.uniforms.uD.value = Math.min(1.1, Math.max(0.12, this.sim.meanDepth));
     r.setRenderTarget(this.caustic); r.setClearColor(0, 0); r.clear(); r.render(this.cScene, this.cam);
     r.setRenderTarget(null); r.autoClear = auto;

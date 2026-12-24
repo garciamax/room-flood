@@ -1,7 +1,8 @@
 // Shallow-water solver on a staggered grid. Depth h lives in cell centres, u/w on
 // faces. Fluxes are upwinded and limited, so depth never goes negative and no
 // volume is lost, which is what lets water pour down steps and dry out cleanly.
-import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, DRAIN, FLOOD, clamp, floorAt, heapAt, inRock } from './config.js';
+import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, BASINS, DRAIN, FLOOD, clamp, floorAt, heapAt, inRock } from './config.js';
+import { inset, bowl } from './basins.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
 const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does not count towards the level
@@ -25,7 +26,11 @@ export class WaterSim {
     this.dispNew = new Float32Array(N);
     this.texA = new Float32Array(N * 4);          // surface, depth, foam, wet line
     this.texB = new Float32Array(N * 4);          // velocity x,z, bed height, -
+    this.texC = new Float32Array(N * 4);          // texA for the insides of baths and sinks
     this.flag = new Uint8Array(N);
+    this.cup = new Uint8Array(N);                 // number of the vessel over a cell, from 1
+    this.under = new Int32Array(N);               // for those, the open floor nearest to it
+    this.cups = BASINS.map((B) => ({ B, cells: [], edge: [], sunk: false, spill: 0, wet: 0 }));
     this.fronts = [];                             // places that should throw spray
     this.door = 0; this.drain = 0; this.drainSpin = 0;
     this.level = 0; this.meanDepth = 0; this.volume = 0; this.activity = 0;
@@ -45,17 +50,26 @@ export class WaterSim {
       for (const [x0, x1, z0, z1, a, e] of RAMPS) if (x > x0 && x < x1 && z > z0 && z < z1) y = a + ((e - a) * (x - x0)) / (x1 - x0);
       for (const [x0, x1, z0, z1, a, e] of BANKS) if (x > x0 && x < x1 && z > z0 && z < z1) y = Math.max(y, a + ((e - a) * (z - z0)) / (z1 - z0));
       for (const s of SOLIDS) if (over(s, x, z)) y = Math.max(y, (s.box || s.round).at(-1));
-      if (inRock(x, z)) y = WALL;
+      BASINS.forEach((B, k) => { const o = inset(B, x, z); if (o < 0) return; y = bowl(B, o); const c = i + j * NX, u = this.cups[k]; this.cup[c] = k + 1; u.cells.push(c); if (o < B.wall) u.edge.push(c); });
+      if (inRock(x, z) || x < ROOM.x0 || z < ROOM.z0 || z > ROOM.z1) y = WALL;
       if (x > DOOR.x) y = z > DOOR.z0 && z < DOOR.z1 && x < DOOR.end ? DOOR.y0 : WALL;
       b[i + j * NX] = y;
     }
+    for (const u of this.cups) {
+      const is = u.cells.map((c) => c % NX), js = u.cells.map((c) => (c / NX) | 0), lim = (v, n) => clamp(v, 0, n); u.box = [lim(Math.min(...is) - 4, NX), lim(Math.max(...is) + 5, NX), lim(Math.min(...js) - 4, NZ), lim(Math.max(...js) + 5, NZ)];
+      for (const c of u.cells) { let best = 1e9; for (let j = u.box[2]; j < u.box[3]; j++) for (let i = u.box[0]; i < u.box[1]; i++) { const n = i + j * NX, d = (i - (c % NX)) ** 2 + (j - ((c / NX) | 0)) ** 2; if (d < best && !this.cup[n] && b[n] < 0.1) { best = d; this.under[c] = n; } } }
+    }
   }
+
+  // Water in a bath or sink that the flood has not reached yet: a world of its own.
+  apart(c) { const k = this.cup[c]; return k > 0 && !this.cups[k - 1].sunk; }
 
   reset() {
     this.h.fill(0); this.u.fill(0); this.w.fill(0); this.foam.fill(0);
     this.wet.fill(-1); this.disp.fill(0); this.dispNew.fill(0);
     this.fillCorridor(1e9);
     if (FLOOD.start) for (let c = 0; c < N; c++) if (c % NX < this.iDoor) this.h[c] = Math.max(0, FLOOD.start - this.b[c]);
+    for (const u of this.cups) { u.sunk = false; u.spill = u.wet = 0; for (const c of u.cells) this.h[c] = Math.max(0, u.B.fill - this.b[c]); }
   }
 
   fillCorridor(maxVolume) {
@@ -254,7 +268,7 @@ export class WaterSim {
     let taken = 0;
     // A hole this size would take minutes; a slow seep everywhere keeps it fun.
     const seep = 0.011 * this.drain * dt;
-    for (let c2 = 0; c2 < N; c2++) if (c2 % NX < this.iDoor && this.h[c2] > 0) { const q = Math.min(this.h[c2], seep); this.h[c2] -= q; taken += q; }
+    for (let c2 = 0; c2 < N; c2++) if (c2 % NX < this.iDoor && this.h[c2] > 0 && !this.apart(c2)) { const q = Math.min(this.h[c2], seep); this.h[c2] -= q; taken += q; }
     for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
       const i = ci + di, j = cj + dj, d = Math.hypot(di, dj); if (d > R || i < 1 || j < 1 || j >= NZ) continue;
       const n = i + j * NX;
@@ -293,34 +307,45 @@ export class WaterSim {
       const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
       foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5);
       if (d > 0.015 && src > 1.6) this.fronts.push(c);
-      if (i < this.iDoor && b[c] < LOW) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
+      if (i < this.iDoor && b[c] < LOW && !this.apart(c)) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
     }
     this.volume = vol * AREA;
     this.level = vol > 1 ? volEta / vol : 0;
     this.meanDepth = wetArea ? vol / wetArea : 0;
     this.activity = vol > 0 ? act / vol : 0;
+    for (const u of this.cups) {
+      u.sunk = this.level > u.B.rim + 0.015; let s = 0; for (const c of u.edge) s += h[c];
+      u.spill = u.sunk ? 0 : s / u.edge.length; u.wet = u.spill > 0.003 ? 1 : Math.max(0, u.wet - dt * 0.03);   // how deep it runs over the rim, and how wet that leaves the outside
+    }
   }
 
   // Pack textures, extending the surface under dry banks so edges stay clean.
   pack() {
-    const { b, h, foam, wet, flag, texA, texB, u, w } = this, S = NX + 1, hideDoor = this.door < 0.02;
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const { b, u, w, texA, texB } = this, S = NX + 1;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const c = i + j * NX, q = c * 4, o = i + j * S; texB[q] = (u[o] + u[o + 1]) / 2; texB[q + 1] = (w[c] + w[c + NX]) / 2; texB[q + 2] = b[c]; texB[q + 3] = 0; }
+    this.layer(texA, 0, NX, 0, NZ, false);
+    for (const { B, box, cells, sunk, wet } of this.cups) {
+      this.layer(this.texC, ...box, true);
+      if (!sunk) for (const c of cells) { const q = c * 4, n = this.under[c] * 4; for (let k = 0; k < 4; k++) texA[q + k] = texA[n + k]; if (wet > 0) texA[q + 3] = Math.max(texA[q + 3], B.rim * wet); }   // the flood passes under it
+    }
+  }
+
+  layer(texA, i0, i1, j0, j1, inside) {
+    const { b, h, foam, wet, flag } = this, hideDoor = this.door < 0.02;
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.
-      const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
+      const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && (inside ? this.cup[c] > 0 : !this.apart(c)) && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
       flag[c] = on ? 1 : 0;
       texA[q] = on ? b[c] + h[c] : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
-      const o = i + j * S;
-      texB[q] = (u[o] + u[o + 1]) / 2; texB[q + 1] = (w[c] + w[c + NX]) / 2; texB[q + 2] = b[c]; texB[q + 3] = 0;
     }
-    for (let it = 1; it <= 3; it++) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const c = i + j * NX; if (flag[c]) continue;
-      if (hideDoor && i >= this.iDoor) continue;
+    for (let it = 1; it <= 3; it++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+      const c = i + j * NX; if (flag[c] || (!inside && this.apart(c))) continue;
       let e = 0, d = 0, f = 0, wt = -1, n = 0;
       const add = (m) => { const g = flag[m]; if (g && g <= it) { e += texA[m * 4]; d += texA[m * 4 + 1]; f += texA[m * 4 + 2]; wt = Math.max(wt, texA[m * 4 + 3]); n++; } };
-      if (i) add(c - 1); if (i < NX - 1) add(c + 1); if (j) add(c - NX); if (j < NZ - 1) add(c + NX);
+      if (i > i0) add(c - 1); if (i < i1 - 1) add(c + 1); if (j > j0) add(c - NX); if (j < j1 - 1) add(c + NX);
       if (!n) continue;
       flag[c] = it + 1; const q = c * 4; e /= n;
-      if (e < b[c]) { texA[q] = e; texA[q + 1] = d / n; texA[q + 2] = f / n; texA[q + 3] = Math.max(texA[q + 3], wt); }
+      if (e < b[c] || (hideDoor && i >= this.iDoor)) { texA[q] = e; texA[q + 1] = d / n; texA[q + 2] = f / n; texA[q + 3] = Math.max(texA[q + 3], wt); }   // a closed door is a wall like any other
       else { texA[q] = Math.min(e, b[c] + 0.003); texA[q + 1] = 0; }
     }
   }

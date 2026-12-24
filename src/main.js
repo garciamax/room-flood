@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROOM, ROOM_ID, ROOM_NAME, WELL, DOOR, PIPE, DRAIN, FLOOD, menuURL, LAYOUT, TOSS, NAMES, DRIPS, PROBE, clamp, ceilingAt, inRock } from './config.js';
+import { ROOM, ROOM_ID, ROOM_NAME, WELL, DOOR, PIPE, DRAIN, FLOOD, menuURL, LAYOUT, TOSS, NAMES, DRIPS, FIXTURES, PROBE, clamp, ceilingAt, inRock } from './config.js';
 import { U, floodify } from './shared.js';
 import { WaterSim } from './water-sim.js';
 import { WaterGPU } from './water-gpu.js';
@@ -11,12 +11,13 @@ import { captureEnvironment } from './kit.js';
 import { PROPS } from './props.js';
 import { Sound } from './audio.js';
 import { TOUCH, LITE, GPU, CAN_LIGHTEN, lighten } from './device.js';
+import { Fixtures } from './fixtures.js';
 import { Pace } from './pace.js';
 import { touchControls } from './touch.js';
 
 const $ = (s) => document.querySelector(s), canvas = $('#view');
-const S = { pipe: true, door: false, drain: false, slow: false, tool: 1, playing: false, lmb: false, look: false, noLock: false, touch: TOUCH };
-const BUILD = { living: () => import('./living.js'), kitchen: () => import('./kitchen.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js'), mine: () => import('./mine.js') };
+const S = { pipe: true, door: false, drain: false, slow: false, tool: 1, playing: false, lmb: false, look: false, noLock: false, touch: TOUCH, ...Object.fromEntries(FIXTURES.map((f) => [f.id, true])) };
+const BUILD = { living: () => import('./living.js'), kitchen: () => import('./kitchen.js'), bathroom: () => import('./bathroom.js'), basement: () => import('./basement.js'), sewer: () => import('./sewer.js'), mine: () => import('./mine.js') };
 const key = {}, dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 async function boot() {
@@ -29,7 +30,7 @@ async function boot() {
   scene.add(camera);
 
   const sim = new WaterSim(); sim.pack();
-  const gpu = new WaterGPU(renderer, sim), drops = new Particles(sim), sound = new Sound();
+  const gpu = new WaterGPU(renderer, sim), drops = new Particles(sim), sound = new Sound(), taps = new Fixtures(sim, drops);
   const [phys, room] = await Promise.all([Physics.create(sim), BUILD[ROOM_ID]().then((m) => m.build(scene, renderer))]);
   gpu.update(0.016, []);
 
@@ -41,7 +42,7 @@ async function boot() {
   const spawn = (kind, pos, rot = 0, extra = {}) => { const d = PROPS[kind], p = room.prop(d.model); return phys.add(p.mesh, { ...d, half: p.half, pos, rot, name: kind, ...extra }); };
   for (const [k, p, r] of LAYOUT) spawn(k, p, r);
   const player = new Player(phys, sim, camera);
-  const pipe = new Pipeline(renderer, scene, camera, sim, drops); pipe.setEnv(cube.texture);
+  const pipe = new Pipeline(renderer, scene, camera, sim, drops); pipe.setEnv(cube.texture); if (room.glass) pipe.setGlass(room.glass);
 
   // hose nozzle in the player's hand
   const nozzle = new THREE.Group(), nm = floodify(new THREE.MeshStandardMaterial({ color: 0xc9a254, metalness: 1, roughness: 0.3 }), { porous: 0 }), hm = floodify(new THREE.MeshStandardMaterial({ color: 0x2f6b46, roughness: 0.6 }), { porous: 0 });
@@ -54,8 +55,9 @@ async function boot() {
   const tb = TOOLS.map((t, i) => btn($('#tools'), i + 1, t, () => pick(i))), sb = SW.map(([k, l, p, s]) => btn($('#switches'), k, l, () => (typeof p === 'string' ? toggle(p) : p()), s));
   const paint = () => { tb.forEach((b, i) => b.setAttribute('aria-pressed', i === S.tool)); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; hudT = 0; };
   const pick = (i) => { drop(); S.tool = i; paint(); };
-  const toggle = (k) => { S[k] = !S[k]; sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2); paint(); };
-  const reset = () => { drop(); S.pipe = true; S.door = S.drain = S.slow = false; doorT = 0; drainT = 0; sim.door = 0; sim.reset(); drops.n = 0; phys.reset(); player.reset(); gpu.clear(); paint(); };
+  const toggle = (k) => { S[k] = !S[k]; if (k === 'pipe') setAll(S.pipe); else S.pipe = FIXTURES.length ? FIXTURES.some((f) => S[f.id]) : S.pipe; sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2); paint(); };
+  const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
+  const reset = () => { drop(); S.pipe = true; setAll(true); S.door = S.drain = S.slow = false; doorT = 0; drainT = 0; sim.door = 0; sim.reset(); drops.n = 0; phys.reset(); player.reset(); gpu.clear(); paint(); };
   let hudT = 0, doorT = 0, drainT = 0, valveT = 1, tossI = 0, cool = 0, hover = null;
 
   // --- hands
@@ -67,17 +69,18 @@ async function boot() {
     for (let i = 0; i < 12 && !h?.body; i++) { const a = i * 1.047, r = i < 6 ? 0.06 : 0.12, m = camera.matrixWorld.elements; facing(); tmp.set(m[0], m[1], m[2]).multiplyScalar(Math.cos(a) * r).add(tmp2.set(m[4], m[5], m[6]).multiplyScalar(Math.sin(a) * r)); h = phys.ray(camera.position, dir.add(tmp).normalize(), 2.8); }  // thumbs are less exact than a mouse
     facing(); return h;
   };
-  const WHEEL = PIPE.wheel ?? [PIPE.x + 0.1, PIPE.valve, PIPE.z], gate = NAMES.door[1].toLowerCase();
-  const looked = () => {                          // valve, drain or door under the crosshair
+  const WHEEL = PIPE && (PIPE.wheel ?? [PIPE.x + 0.1, PIPE.valve, PIPE.z]), gate = NAMES.door[1].toLowerCase();
+  const looked = () => {                          // valve, tap, drain or door under the crosshair
     facing(); const near = (x, y, z, r, reach) => { tmp.set(x, y, z).sub(camera.position); const t = tmp.dot(dir); return t > 0 && t < reach && tmp.addScaledVector(dir, -t).length() < r; };
-    if (near(...WHEEL, 0.2, 2.6)) return 'pipe';
+    if (WHEEL && near(...WHEEL, 0.2, 2.6)) return 'pipe';
+    for (const f of FIXTURES) for (const s of f.spots) if (near(...s, 2.6)) return f.id;
     if (near(DRAIN.x, 0, DRAIN.z, 0.3, 2.8)) return 'drain';
     if (near(DOOR.x, clamp(camera.position.y, DOOR.y0 + 1, DOOR.y1 - 0.4), (DOOR.z0 + DOOR.z1) / 2, 0.55, 2.6)) return 'door';
     return null;
   };
   const surfacePoint = (max) => {                 // where the view ray meets water or floor
     facing(); const o = {}; tmp2.copy(camera.position);
-    for (let t = 0; t < max; t += 0.06) { tmp2.addScaledVector(dir, 0.06); if (Math.abs(tmp2.x) > ROOM.x1 - 0.05 || Math.abs(tmp2.z) > ROOM.z1 - 0.05) return null; sim.sample(tmp2.x, tmp2.z, o); if (o.h > 0.004 && tmp2.y < o.eta) return { x: tmp2.x, y: o.eta, z: tmp2.z, h: o.h }; if (tmp2.y < o.bed) return null; }
+    for (let t = 0; t < max; t += 0.06) { tmp2.addScaledVector(dir, 0.06); if (tmp2.x < ROOM.x0 + 0.05 || tmp2.x > ROOM.x1 - 0.05 || tmp2.z < ROOM.z0 + 0.05 || tmp2.z > ROOM.z1 - 0.05) return null; sim.sample(tmp2.x, tmp2.z, o); if (o.h > 0.004 && tmp2.y < o.eta) return { x: tmp2.x, y: o.eta, z: tmp2.z, h: o.h }; if (tmp2.y < o.bed) return null; }
     return null;
   };
   const splashAt = (x, y, z, h, power) => {
@@ -140,20 +143,21 @@ async function boot() {
     nozzle.position.x = Math.min(0.2, 0.38 * half * camera.aspect * 0.72); camera.updateProjectionMatrix(); pipe.resize(w * quality, h * quality); };
   addEventListener('resize', resize); resize(); paint();
 
-  const jetO = new THREE.Vector3(...(PIPE.jet?.from ?? [PIPE.x + 0.05, PIPE.burst, PIPE.z])), jetD = new THREE.Vector3(), jetP = new THREE.Vector3(), J = { rise: 0.22, side: 0.12, speed: 6.2, spread: 0.2, flow: 0.16, rate: 3200, size: 0.0095, mouth: 0, mist: 0.3, ...PIPE.jet }, [ja, jb, jc] = J.dir ?? [1, J.rise, J.side], jetW = {};
+  const jetO = new THREE.Vector3(...(PIPE ? PIPE.jet?.from ?? [PIPE.x + 0.05, PIPE.burst, PIPE.z] : [])), jetD = new THREE.Vector3(), jetP = new THREE.Vector3(), J = { rise: 0.22, side: 0.12, speed: 6.2, spread: 0.2, flow: 0.16, rate: 3200, size: 0.0095, mouth: 0, mist: 0.3, ...PIPE?.jet }, [ja, jb, jc] = J.dir ?? [1, J.rise, J.side], jetW = {};
   const tick = (dt) => {
     U.uTime.value += dt; cool -= dt;
     doorT = clamp(doorT + (S.door ? dt * 1.5 : -dt * 1.1) * (DOOR.lift ? 0.4 : 1), 0, 1); const e = doorT * doorT * (3 - 2 * doorT);
     if (DOOR.lift) { sim.door = e; room.door.position.y = DOOR.y0 + e * DOOR.lift; phys.door.setTranslation({ x: DOOR.x + 0.04, y: (DOOR.y0 + DOOR.y1) / 2 + e * DOOR.lift, z: (DOOR.z0 + DOOR.z1) / 2 }); }
     else { sim.door = doorT; room.door.rotation.y = -e * DOOR.swing; phys.door.setEnabled(doorT < 0.3); }
-    drainT += ((S.drain ? 1 : 0) - drainT) * Math.min(1, dt * 4); sim.drain = drainT > 0.01 ? drainT : 0; valveT += ((S.pipe ? 1 : 0) - valveT) * Math.min(1, dt * 3); room.valve.rotation.z = valveT * 5;
-    if (valveT > 0.05 && sim.level < FLOOD.pipe) { jetD.set(ja, jb + Math.sin(U.uTime.value * 7) * 0.02, jc + Math.sin(U.uTime.value * 5.3) * 0.03).normalize(); 
+    drainT += ((S.drain ? 1 : 0) - drainT) * Math.min(1, dt * 4); sim.drain = drainT > 0.01 ? drainT : 0; valveT += ((S.pipe ? 1 : 0) - valveT) * Math.min(1, dt * 3); taps.step(dt, S, room.turn);
+    if (PIPE) room.valve.rotation.z = valveT * 5;
+    if (PIPE && valveT > 0.05 && sim.level < FLOOD.pipe) { jetD.set(ja, jb + Math.sin(U.uTime.value * 7) * 0.02, jc + Math.sin(U.uTime.value * 5.3) * 0.03).normalize(); 
       let force = J.speed * valveT; jetP.copy(jetO);
       if (jb > ja) { sim.sample(jetO.x, jetO.z, jetW); const over = clamp(jetW.eta - jetO.y, 0, 2); if (over) { jetP.y += over + 0.02; force *= Math.exp(-over * 1.6); } }   // straight up, it still breaks through the water above it
       drops.jet(jetP, jetD, force, J.spread, J.flow * valveT, dt, J.rate * valveT, J.size, J.mouth, J.mist); }
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) {
-      if (S.tool === 1) { nozzle.localToWorld(tmp.set(0, 0, -0.16)); tmp2.copy(camera.position).addScaledVector(dir, 6).sub(tmp).normalize(); drops.carry2 ??= 0; const c = drops.carry; drops.carry = drops.carry2; drops.jet(tmp, tmp2, 10.5, 0.14, 0.07, dt, 3000, 0.0085); drops.carry2 = drops.carry; drops.carry = c; }
+      if (S.tool === 1) { nozzle.localToWorld(tmp.set(0, 0, -0.16)); tmp2.copy(camera.position).addScaledVector(dir, 6).sub(tmp).normalize(); drops.jet(tmp, tmp2, 10.5, 0.14, 0.07, dt, 3000, 0.0085, 0, 0.3, 'hose'); }
       if (S.tool === 2 && cool <= 0) { splashOnce(4); cool = 0.28; }
       if (S.tool === 3 && cool <= 0) { cool = 0.35; tossOnce(); }
     }
@@ -176,9 +180,9 @@ async function boot() {
     S.ms += (Math.min(ms, 3000) - S.ms) * 0.05;
     if (!document.hasFocus()) pace.clear(); else if (pace.frame(ms, now)) resize();
     if (pace.stuck && CAN_LIGHTEN) offer();
-    sound.under(pipe.under); sound.set('jet', valveT * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('rush', clamp(doorT * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', drainT * (sim.volume > 0.05 ? 0.5 : 0));
+    sound.under(pipe.under); sound.set('jet', (PIPE ? valveT : taps.loud * 0.7) * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('rush', clamp(doorT * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', drainT * (sim.volume > 0.05 ? 0.5 : 0));
     if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = S.tool === 1 && S.lmb && !S.touch ? null : looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? aim()?.body : null;
-      $('#prompt').textContent = hover ? (S.touch ? '' : 'E: ') + { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', door: `${S.door ? 'Close' : 'Open'} the ${gate}` }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
+      $('#prompt').textContent = hover ? (S.touch ? '' : 'E: ') + { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', door: `${S.door ? 'Close' : 'Open'} the ${gate}`, ...Object.fromEntries(FIXTURES.map((f) => [f.id, f.say[+S[f.id]]])) }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
       $('#use').textContent = player.held ? 'Throw' : VERBS[S.tool]; $('#use').classList.toggle('idle', S.tool === 0 && !player.held && !h); $('#dive').hidden = !player.swim; $('#up').textContent = player.swim ? 'Up' : 'Jump'; }
   };
   renderer.setAnimationLoop(frame);
