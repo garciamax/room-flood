@@ -57,7 +57,11 @@ async function boot() {
   const pick = (i) => { drop(); S.tool = i; paint(); };
   const toggle = (k) => { S[k] = !S[k]; if (k === 'pipe') setAll(S.pipe); else S.pipe = FIXTURES.length ? FIXTURES.some((f) => S[f.id]) : S.pipe; sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2); paint(); };
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
-  const reset = () => { drop(); S.pipe = true; setAll(true); S.door = S.drain = S.slow = false; doorT = 0; drainT = 0; sim.door = 0; sim.reset(); drops.n = 0; phys.reset(); player.reset(); gpu.clear(); paint(); };
+  const reset = () => {                           // everything as in a room just opened
+    drop(); S.pipe = true; setAll(true); S.door = S.drain = S.slow = false;
+    doorT = drainT = tossI = cool = 0; valveT = 1;
+    sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset(); gpu.clear(); paint();
+  };
   let hudT = 0, doorT = 0, drainT = 0, valveT = 1, tossI = 0, cool = 0, hover = null;
 
   // --- hands
@@ -89,10 +93,13 @@ async function boot() {
     for (const B of phys.bodies) { const dx = B.pos.x - x, dz = B.pos.z - z, d = Math.hypot(dx, dz); if (d < 1.1 && Math.abs(B.pos.y - y) < 0.6) { const k = (1.1 - d) * power * Math.min(B.mass, 9) * 0.8 / (d + 0.1); B.rb.applyImpulse({ x: dx * k, y: Math.min(B.mass, 9) * power * 0.5 * (1.1 - d), z: dz * k }, true); } }
   };
   const splashOnce = (reach) => { const p = surfacePoint(reach); if (p) splashAt(p.x, p.y, p.z, p.h, 2); };
-  const nearRock = (x, z) => [-0.25, 0.25].some((a) => inRock(x + a, z) || inRock(x, z + a));
+  // No room for a thrown thing: rock, or a post or cupboard that nearly reaches the ceiling.
+  const full = (x, z) => inRock(x, z) || sim.b[sim.cell(x, z)] > ceilingAt(x, z) - 0.7;
+  const blocked = (x, z) => [-0.25, 0.25].some((a) => full(x + a, z) || full(x, z + a));
   const tossOnce = () => {
     const k = TOSS[tossI++ % TOSS.length], o = camera.position, up = WELL && o.y > ROOM.h - 0.3;
-    let x, z, reach = 0.8; do { x = clamp(o.x + dir.x * reach, up ? WELL.x0 + 0.5 : ROOM.x0 + 0.5, ROOM.x1 - 0.5); z = clamp(o.z + dir.z * reach, up ? WELL.z0 + 0.5 : ROOM.z0 + 0.5, ROOM.z1 - 0.5); } while (nearRock(x, z) && (reach -= 0.2) > 0.1);
+    let x, z, reach = 0.8; do { x = clamp(o.x + dir.x * reach, up ? WELL.x0 + 0.5 : ROOM.x0 + 0.5, ROOM.x1 - 0.5); z = clamp(o.z + dir.z * reach, up ? WELL.z0 + 0.5 : ROOM.z0 + 0.5, ROOM.z1 - 0.5); } while (blocked(x, z) && (reach -= 0.2) > 0.1);
+    if (full(x, z)) { x = o.x; z = o.z; }           // right up against it: let go of it here
     const p = [x, clamp(o.y + dir.y * 0.8, Math.max(0, sim.b[sim.cell(x, z)]) + 0.3, ceilingAt(x, z) - 0.4), z];
     spawn(k, p, Math.random() * 6, { spawned: true, vel: { x: dir.x * 5, y: dir.y * 5 + 1.6, z: dir.z * 5 } }); const extra = phys.bodies.filter((b) => b.spawned); if (extra.length > (LITE ? 14 : 24)) phys.remove(extra[0]);
   };

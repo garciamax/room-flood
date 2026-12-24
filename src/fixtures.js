@@ -7,7 +7,9 @@ import { ringPoint } from './basins.js';
 const P = new THREE.Vector3(), D = new THREE.Vector3(), rnd = (s) => (Math.random() - 0.5) * 2 * s;
 
 export class Fixtures {
-  constructor(sim, drops) { this.sim = sim; this.drops = drops; this.open = FIXTURES.map(() => 1); this.owed = 0; this.loud = 0; }
+  constructor(sim, drops) { this.sim = sim; this.drops = drops; this.reset(); }
+
+  reset() { this.open = FIXTURES.map(() => 1); this.owed = 0; this.loud = 0; }
 
   step(dt, S, turn) {
     const { sim, drops } = this, full = sim.level > FLOOD.pipe; this.loud = 0;

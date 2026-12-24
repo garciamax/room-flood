@@ -8,7 +8,9 @@ const F = 10; // x y z vx vy vz size life volume kind
 const rnd = (s) => (Math.random() - 0.5) * 2 * s;
 
 export class Particles {
-  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; }
+  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.reset(); }
+
+  reset() { this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; }
 
   add(x, y, z, vx, vy, vz, size, vol = 0, mist = 0, life = 4) {
     if (this.n >= MAX) { if (vol) this.sim.addWater(x, z, vol, vx, vz); return; }

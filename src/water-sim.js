@@ -32,8 +32,6 @@ export class WaterSim {
     this.under = new Int32Array(N);               // for those, the open floor nearest to it
     this.cups = BASINS.map((B) => ({ B, cells: [], edge: [], sunk: false, spill: 0, wet: 0 }));
     this.fronts = [];                             // places that should throw spray
-    this.door = 0; this.drain = 0; this.drainSpin = 0;
-    this.level = 0; this.meanDepth = 0; this.volume = 0; this.activity = 0;
     this.iDoor = Math.round((DOOR.x - DOMAIN.x) / DX);
     this.jd0 = Math.round((DOOR.z0 - DOMAIN.z) / DX);
     this.jd1 = Math.round((DOOR.z1 - DOMAIN.z) / DX);
@@ -67,6 +65,8 @@ export class WaterSim {
   reset() {
     this.h.fill(0); this.u.fill(0); this.w.fill(0); this.foam.fill(0);
     this.wet.fill(-1); this.disp.fill(0); this.dispNew.fill(0);
+    this.fronts.length = 0; this.door = 0; this.drain = 0;
+    this.level = 0; this.meanDepth = 0; this.volume = 0; this.activity = 0;
     this.fillCorridor(1e9);
     if (FLOOD.start) for (let c = 0; c < N; c++) if (c % NX < this.iDoor) this.h[c] = Math.max(0, FLOOD.start - this.b[c]);
     for (const u of this.cups) { u.sunk = false; u.spill = u.wet = 0; for (const c of u.cells) this.h[c] = Math.max(0, u.B.fill - this.b[c]); }

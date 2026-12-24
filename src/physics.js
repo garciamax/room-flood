@@ -11,6 +11,7 @@ export class Physics {
 
   constructor(sim) {
     this.R = RAPIER; this.sim = sim; this.bodies = []; this.splats = []; this.splashes = []; this.knocks = [];
+    this.escaped = 0;                             // how many things fell out of the world, for the checks
     const w = (this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }));
     const box = (x0, x1, y0, y1, z0, z1) => w.createCollider(
       RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.6));
@@ -126,11 +127,12 @@ export class Physics {
     for (const B of this.bodies) {
       this.sync(B);
       if (B.rail) { const [a, b] = B.rail, v = B.rb.linvel().x; if ((B.pos.x < a && v < 0) || (B.pos.x > b && v > 0)) { if (Math.abs(v) > 0.3) this.knocks.push(Math.abs(v)); B.rb.setTranslation({ x: clamp(B.pos.x, a, b), y: B.pos.y, z: B.pos.z }, true); B.rb.setLinvel({ x: v * -0.15, y: 0, z: 0 }, true); } }
-      if (B.pos.y < -1 || Math.abs(B.pos.x) > 7 || Math.abs(B.pos.z) > 4) { B.rb.setTranslation({ x: 0, y: 1.5, z: 0 }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+      if (B.pos.y < -1 || Math.abs(B.pos.x) > 7 || Math.abs(B.pos.z) > 4) { this.escaped++; B.rb.setTranslation({ x: 0, y: 1.5, z: 0 }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
   }
 
   reset() {
+    this.splats.length = this.splashes.length = this.knocks.length = 0; this.escaped = 0;
     for (const B of [...this.bodies]) {
       if (B.spawned) { this.remove(B); continue; }
       turn(B.home.rot);
