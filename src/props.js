@@ -22,6 +22,7 @@ import boardgame from './props/boardgame.js';
 import book from './props/book.js';
 import bottle from './props/bottle.js';
 import box from './props/box.js';
+import boxbot from './props/boxbot.js';
 import brickblue from './props/brickblue.js';
 import brickbox from './props/brickbox.js';
 import brickgreen from './props/brickgreen.js';
@@ -131,8 +132,8 @@ import yacht from './props/yacht.js';
 
 export const PROPS = {
   apple, ball, barrel, barstool, basket, beachball, beans, bell, bigteddy, biplane, bleach, board,
-  boardgame, book, bottle, box, brickblue, brickbox, brickgreen, brickred, brickyellow, bucket, caboose,
-  cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered, cubewood,
+  boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen, brickred, brickyellow, bucket,
+  caboose, cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered, cubewood,
   cubeyellow, cup, dino, dollhouse, drum, duck, dumpstertruck, dumptruck, extinguisher, firetruck, fridge,
   gas, gondola, hamper, handtruck, jackbox, jerrycan, jug, kidchair, kidtable, ladder, lantern, lemon,
   lifebuoy, liner, loco, log, mat, maus, milk, milkcrate, mug, oildrum, pallet, pan, penguin, pick, pillow,

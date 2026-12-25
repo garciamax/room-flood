@@ -63,6 +63,8 @@ export default {
     ['starball', [-0.45, 0.111, -0.4], 0.8], ['rings', [-1.05, 0.1172, 1.0], 0],
     // the Maus lies in wait for the train; `hangar` has the real one
     ['maus', [1.3, 0.078, -0.4], Math.PI + 0.5],
+    // the cardboard robot watches the train
+    ['boxbot', [0.3, 0.2205, -0.8], 0.55],
     // on the loft
     ['pillow', [-3.6, mattress + 0.05, -2.56], Math.PI / 2 + 0.1], ['duck', [-3.02, top + 0.144, -1.78], 1.9], ['book', [-2.85, mattress + 0.0095, -2.45], 0.5],
     // the tea party
@@ -79,6 +81,6 @@ export default {
     ['kidchair', [-3.75, 0.2655, 0.5], Math.PI / 2 - 0.2], ['hamper', [-3.6, 0.1095, 1.6], 1.5],
     ['pillow', [0.1, 0.05, 2.7], 0.05], ['pillow', [-0.62, 0.05, 2.62], 0.5], ['book', [0.62, 0.0095, 2.45], 0.9], ['duck', [1.2, 0.144, 2.72], 2.6],
   ],
-  TOSS: ['starball', 'cubered', 'teddy', 'dumptruck', 'cubeblue', 'duck', 'schoolbus', 'cubeyellow', 'dumpstertruck', 'pizzatruck', 'pillow',
+  TOSS: ['starball', 'cubered', 'teddy', 'boxbot', 'dumptruck', 'cubeblue', 'duck', 'schoolbus', 'cubeyellow', 'dumpstertruck', 'pizzatruck', 'pillow',
     'rings', 'cubegreen', 'maus'],
 };

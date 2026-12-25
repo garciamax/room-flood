@@ -71,10 +71,10 @@
   "pipe l/s": 201
  },
  "kids": {
-  "triangles": 1874416,
-  "draw calls": 489,
-  "download MB": 17.3,
-  "phone MB": 13.5,
+  "triangles": 1879960,
+  "draw calls": 494,
+  "download MB": 17.4,
+  "phone MB": 13.7,
   "walkable m2": 39.2,
   "flooded s": 36,
   "drained s": 44,
