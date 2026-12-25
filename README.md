@@ -83,3 +83,5 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 | `npm run live` | after a push: wait for the deploy and open every room on the site |
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.
+
+The one exception is the toy Pizza Planet truck in the kids room: "Pizza Planet Car" by [cedricvdk](https://sketchfab.com/cedricvdk) on [Sketchfab](https://sketchfab.com/3d-models/pizza-planet-car-2932fa68ca9740c4bcdef91dfaf9812b), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its licence is kept beside it, in `public/assets/models/pizza_planet_car/LICENSE.txt`.

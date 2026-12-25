@@ -64,6 +64,7 @@ import pallet from './props/pallet.js';
 import pan from './props/pan.js';
 import pick from './props/pick.js';
 import pillow from './props/pillow.js';
+import pizzatruck from './props/pizzatruck.js';
 import plant from './props/plant.js';
 import plate from './props/plate.js';
 import plunger from './props/plunger.js';
@@ -100,8 +101,8 @@ export const PROPS = {
   cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered,
   cubewood, cubeyellow, cup, drum, duck, dumpstertruck, dumptruck, extinguisher, fridge, gas,
   gondola, hamper, handtruck, jerrycan, jug, kidchair, kidtable, ladder, lantern, lemon, lifebuoy,
-  liner, loco, log, mat, milk, milkcrate, mug, oildrum, pallet, pan, pick, pillow, plant, plate,
-  plunger, pot, rings, roll, schoolbus, soap, spade, sponge, spoon, spray, sprig, starball, stool,
+  liner, loco, log, mat, milk, milkcrate, mug, oildrum, pallet, pan, pick, pillow, pizzatruck, plant,
+  plate, plunger, pot, rings, roll, schoolbus, soap, spade, sponge, spoon, spray, sprig, starball, stool,
   storage, table, tap, teapot, teddy, tomatoes, toolbox, tote, towelroll, towels, trashbag, tyre,
   ukulele, wetsign, yacht,
 };
