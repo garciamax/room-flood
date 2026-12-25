@@ -34,7 +34,7 @@ export async function openPage(url, { width = 800, height = 500, mobile = false,
   const close = async () => {
     if (closed) return; closed = true; clearTimeout(timer); for (const w of waiting.values()) w({ error: { message: 'the browser was closed' } }); ws?.close();
     const gone = new Promise((r) => chrome.once('exit', r)); chrome.kill('SIGKILL'); await Promise.race([gone, sleep(2000)]);
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); running.delete(chrome);
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the system clears it */ } running.delete(chrome);
   };
   const timer = setTimeout(() => { errors.push(`gave up after ${limit / 1000} s`); close(); }, limit);
   try {

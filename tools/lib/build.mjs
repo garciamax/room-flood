@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT, CACHE, LAYOUTS, PROPS, pool, run } from './util.mjs';
+import { ROOT, CACHE, PROPS, run } from './util.mjs';
 import { openRoom } from './game.mjs';
 
 export const SIZES = path.join(ROOT, 'tools/prop-sizes.json');
@@ -44,9 +44,11 @@ export async function buildMixed(base, files) {
 }
 
 export const readSizes = () => { try { return JSON.parse(fs.readFileSync(SIZES, 'utf8')); } catch { return {}; } };
-export async function measure(dist, rooms) {
-  const found = readSizes();
-  await pool(rooms.map((r) => async () => { const page = await openRoom(dist, r); try { Object.assign(found, await page.evaluate('tool.sizes()')); for (const [n, half] of await page.evaluate(`tool.toss(${JSON.stringify(LAYOUTS[r].TOSS)})`)) if (half) found[n] = half; } finally { await page.close(); } }), 4);
-  const names = Object.keys(PROPS).filter((k) => found[k]); fs.writeFileSync(SIZES, `{\n${names.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(found[k])}`).join(',\n')}\n}\n`);
-  return `tools/prop-sizes.json: ${names.length} of ${Object.keys(PROPS).length} props measured`;
+// All props at once, in the lab, so one can be measured before any room uses it.
+export async function measure(dist) {
+  const names = Object.keys(PROPS), page = await openRoom(dist, 'lab', { props: names }); let found;
+  try { found = await page.evaluate(`tool.toss(${JSON.stringify(names)})`); } finally { await page.close(); }
+  const bad = found.filter(([, half]) => !half); if (bad.length) return `FAIL  could not be built: ${bad.map(([n, , why]) => `${n} (${why})`).join(', ')}`;
+  fs.writeFileSync(SIZES, `{\n${found.map(([k, half]) => `  ${JSON.stringify(k)}: ${JSON.stringify(half)}`).join(',\n')}\n}\n`);
+  return `tools/prop-sizes.json: ${names.length} props measured`;
 }

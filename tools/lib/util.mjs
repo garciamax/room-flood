@@ -11,7 +11,7 @@ export const OUT = path.join(ROOT, '.check');                      // pictures a
 // Builds and earlier versions. Not under node_modules: Vite leaves import(`./rooms/${id}/build.js`) alone there.
 const mark = createHash('sha1').update(ROOT).digest('hex').slice(0, 8);
 export const CACHE = path.join(fs.realpathSync(os.tmpdir()), 'room-flood', mark);
-export const { LAYOUTS } = await import(path.join(ROOT, 'src/layouts.js'));
+export const { LAYOUTS, layoutOf } = await import(path.join(ROOT, 'src/layouts.js'));
 export const ROOMS = Object.keys(LAYOUTS);
 export const { PROPS } = await import(path.join(ROOT, 'src/props.js')).catch((e) => {
   console.log(`FAIL  props\n      - src/props.js or a file in src/props cannot be read: ${e.message}`);

@@ -2,7 +2,7 @@
 // props, models and textures only it uses. It may look different when those change. Everything else is shared, and may not.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, LAYOUTS, ROOMS } from './util.mjs';
+import { ROOT, LAYOUTS, ROOMS, PROPS } from './util.mjs';
 
 export const files = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileTypes: true }).filter((e) => !e.name.startsWith('.'))
   .flatMap((e) => (e.isDirectory() ? files(dir, path.join(at, e.name)) : [path.join(at, e.name)]));
@@ -39,4 +39,11 @@ export function changes(base) {
     const name = `'${f.split('/')[1]}'`, who = [...new Set(code.filter(([text]) => text.includes(name)).flatMap(([, r]) => r))]; add(who.length === 1 ? who[0] : '', `public/assets/${f}`);
   }
   return { own, shared };
+}
+
+// The props whose own file, model, or a prop they are made from has changed.
+export function changedProps({ own, shared }) {
+  const list = [...Object.values(own).flat(), ...shared], hit = (k) => list.includes(`src/props/${k}.js`) || list.some((f) => f.startsWith(`public/assets/models/${PROPS[k].model}/`));
+  const first = Object.keys(PROPS).filter(hit);
+  return Object.keys(PROPS).filter((k) => first.includes(k) || first.some((n) => read(`props/${k}.js`).includes(`/${n}.js'`)));
 }

@@ -9,6 +9,7 @@
     "check": "node tools/check.mjs",
     "approve": "node tools/approve.mjs",
     "play": "node tools/play.mjs",
+    "asset": "node tools/asset.mjs",
     "shots": "node tools/shots.mjs",
     "menu-picture": "node tools/menu-picture.mjs",
     "prop-sizes": "node tools/prop-sizes.mjs",

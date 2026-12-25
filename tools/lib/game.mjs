@@ -1,14 +1,14 @@
-// Opens one room of a built copy, ready to be driven by the helpers in inpage.js.
+// Opens one room of a built copy, ready to be driven by the helpers in inpage.js. props: for the lab, what to put in it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, LAYOUTS } from './util.mjs';
+import { ROOT, layoutOf } from './util.mjs';
 import { serve, openPage } from './chrome.mjs';
 
 const INJECT = fs.readFileSync(path.join(ROOT, 'tools/lib/inpage.js'), 'utf8');
 
-export async function openRoom(dist, room, { lite = 0, layouts = LAYOUTS, ...size } = {}) {
-  const L = layouts[room], server = await serve(dist);
-  let page; try { page = await openPage(`${server.url}?room=${room}&lite=${lite}`, { inject: INJECT, ...size }); } catch (e) { server.close(); throw e; }
+export async function openRoom(dist, room, { lite = 0, layouts, props = [], ...size } = {}) {
+  const L = layouts ? layouts[room] : layoutOf(room), extra = props.length ? `&prop=${props.join()}` : '', server = await serve(dist);
+  let page; try { page = await openPage(`${server.url}?room=${room}&lite=${lite}${extra}`, { inject: INJECT, ...size }); } catch (e) { server.close(); throw e; }
   const close = async () => { await page.close(); server.close(); };
   const opened = () => page.until(`!!window.flood && !document.querySelector('#play').hidden`).catch(() => false);
   if (!await opened()) { const text = await page.evaluate(`document.querySelector('#status')?.textContent`).catch(() => ''); await close(); throw new Error(`the room did not load${text ? ` (it says "${text}")` : ''}${page.errors.length ? `: ${page.errors.join(' | ')}` : ''}${server.stats.missing.length ? `, missing files: ${server.stats.missing.join(', ')}` : ''}`); }

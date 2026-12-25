@@ -1,6 +1,7 @@
 // The rooms, in the order of the menu. Each lives in its own folder, src/rooms/<id>: layout.js
 // describes it as data, in metres, y up, and build.js makes how it looks.
 // A room fits in the simulated 9.6 x 6 m; whatever is past x = 4 is the flooded passage behind the door.
+import lab from './lab/layout.js';
 import living from './rooms/living/layout.js';
 import kitchen from './rooms/kitchen/layout.js';
 import bathroom from './rooms/bathroom/layout.js';
@@ -16,3 +17,5 @@ export const LAYOUTS = {
   sewer,
   mine,
 };
+// Any of them by its id, and the lab, which is no room to play in and so not in the list.
+export const layoutOf = (id) => (id === 'lab' ? lab : Object.hasOwn(LAYOUTS, id ?? '') ? LAYOUTS[id] : null);

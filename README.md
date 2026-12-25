@@ -45,6 +45,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/start.js`: the room menu
 - `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels)
 - `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`
+- `src/lab`: the lab, a plain room to try props in, not in the menu: `?room=lab&prop=duck,crate`. V shows what they collide as
 - `src/layouts.js`: the list of rooms; `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
@@ -53,6 +54,8 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 
 To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/attic`, lists it in `src/layouts.js`, makes a menu picture, and already passes the check. Whatever only that room uses goes in its folder.
 
+To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm run prop-sizes`, then `npm run asset <id>`. That tries it on its own in the lab, before any room uses it: holes in its surface, cost, whether it stands on the floor without hovering, floats or sinks as its density says, can be picked up and survives being thrown, on desktop and phone. The pictures are in `.check/assets.png`.
+
 ### Checks
 
 `npm run check` tries everything and needs Google Chrome; name rooms to check only those. It prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
@@ -60,6 +63,7 @@ To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/a
 - `tools/lib/data.mjs`: are the layouts and props complete, and are all files there?
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to
 - `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
+- `tools/lib/asset.mjs`: props that were added or changed, on their own in the lab
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict) and against the approved ones in `tools/approved` (drift)
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
@@ -67,6 +71,7 @@ To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/a
 | | |
 |---|---|
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
+| `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
 | `npm run prop-sizes` | measure the props again after adding one or changing its model |

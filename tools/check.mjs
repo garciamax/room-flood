@@ -17,7 +17,8 @@ import { CHROME } from './lib/chrome.mjs';
 import { VIEWS, pictures, playRoom, phoneRoom, menu } from './lib/play.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
-import { changes } from './lib/owned.mjs';
+import { changes, changedProps } from './lib/owned.mjs';
+import { tryAsset, assetSheet } from './lib/asset.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const allow = (take('--allow') ?? '').split(','), baseRef = take('--base'), browser = !flag('--no-browser'), rooms = pickRooms(args), began = Date.now();
@@ -30,7 +31,7 @@ const guard = (job, fn) => async () => { try { return await fn(); } catch (e) { 
 for (const r of rooms) show(checkRoomData(r)); show(checkFiles());
 const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
-let dist = null, base = null, what = null;
+let dist = null, base = null, what = null, props = [];
 const allowed = (r) => allow.includes(r) || allow.includes('all');
 const ref = baseRef ?? ['origin/main', 'main'].find((r) => { try { execFileSync('git', ['rev-parse', '--verify', '-q', r], { cwd: ROOT, stdio: 'ignore' }); return true; } catch { return false; } }) ?? 'HEAD';
 if (browser) {
@@ -47,8 +48,12 @@ const before = (r) => guard(`before ${r}`, async () => {
   if (!fs.existsSync(done)) { const page = await openRoom(base.dist, r, { layouts: base.layouts }); try { await pictures(page, base.layouts[r], (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url)); } finally { await page.close(); } fs.writeFileSync(done, ''); }
   for (const v of VIEWS) { fs.mkdirSync(path.join(OUT, 'before'), { recursive: true }); fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`)); }
 });
+// Props that were added or changed, on their own in the lab. The duck is there to see that the lab itself works.
+const changed = what ? changedProps(what) : [];
+if (browser) props = changed.length ? changed : ['duck'];
+const lab = (n) => guard(`asset ${n}`, async () => { const f = show(await tryAsset(dist, n)); if (n !== 'duck' || changed.length) f.looks.forEach(look); return f; });
 const jobs = [...good.map(sim)];
-if (browser) { const web = [...good.map((r) => guard(`play ${r}`, async () => show(await playRoom(dist, r)))), guard('menu', async () => show(await menu(dist))), ...good.map((r) => guard(`phone ${r}`, async () => show(await phoneRoom(dist, r)))), ...(base ? good.filter((r) => base.layouts[r]).map(before) : [])]; jobs.splice(0, jobs.length, ...web.flatMap((w, i) => (jobs[i] ? [w, jobs[i]] : [w]))); }
+if (browser) { const web = [...good.map((r) => guard(`play ${r}`, async () => show(await playRoom(dist, r)))), guard('menu', async () => show(await menu(dist))), ...good.map((r) => guard(`phone ${r}`, async () => show(await phoneRoom(dist, r)))), ...(base ? good.filter((r) => base.layouts[r]).map(before) : []), ...props.map(lab)]; jobs.splice(0, jobs.length, ...web.flatMap((w, i) => (jobs[i] ? [w, jobs[i]] : [w]))); }
 await pool(jobs, Math.max(2, Math.min(8, os.availableParallelism() - 2)));
 if (browser) await compare();
 numbers(); finish();
@@ -81,6 +86,9 @@ async function compare() {
       if (gone[r].length && okGone) look(`${r} no longer matches its approved pictures (${gone[r].join(', ')}). Once the user is happy: npm run approve ${r}`);
       if (!d.has(`approved/${r}-start.webp`)) look(`${r} is new. Look at .check/sheet.png and show it to the user. Once they are happy: npm run approve ${r}`);
     }
+    await assetSheet(d, props);
+    const fresh = props.filter((n) => base && !fs.existsSync(path.join(base.dir, `src/props/${n}.js`)));
+    if (fresh.length) look(`new props: ${fresh.join(', ')}. Show the user .check/assets.png`);
     if (rows.length) await d.sheet('sheet.png', rows, 320, 200); if (diffs.length) await d.sheet('changes.png', diffs, 640, 400);
     fs.writeFileSync(path.join(OUT, 'compare.json'), JSON.stringify(report, null, 1));
   } finally { await d.close(); }

@@ -27,7 +27,7 @@ async function boot() {
 
   const sim = new WaterSim(); sim.pack();
   const gpu = new WaterGPU(renderer, sim), sound = new Sound();
-  const [phys, room] = await Promise.all([Physics.create(sim), import(`./rooms/${ROOM_ID}/build.js`).then((m) => m.build(scene, renderer))]);
+  const [phys, room] = await Promise.all([Physics.create(sim), (ROOM_ID === 'lab' ? import('./lab/build.js') : import(`./rooms/${ROOM_ID}/build.js`)).then((m) => m.build(scene, renderer))]);
   gpu.update(0.016, []);
 
   const cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
