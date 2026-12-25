@@ -38,7 +38,7 @@ const side = (s, from, to) => surface(N, 10, (t, v) => {
 function yacht() {
   const white = [], navy = [], wood = [], sail = [], brass = [], line = [], V = (...a) => new THREE.Vector3(...a), X = (t) => -L / 2 + t * L;
   const rod = (list, r, a, b, r2 = r, seg = 10) => { const A = V(...a), E = V(...b), d = E.clone().sub(A); list.push(new THREE.CylinderGeometry(r2, r, d.length(), seg).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(...A.add(E).multiplyScalar(0.5).toArray())); };
-  const flip = (g, s) => { if (s < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1]] = [a[i + 1], a[i]]; g.computeVertexNormals(); } return g; };
+  const flip = (g, s) => { if (s > 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1]] = [a[i + 1], a[i]]; g.computeVertexNormals(); } return g; };
   for (const s of [1, -1]) {
     white.push(flip(side(s, (t, low) => Math.max(low, WATER), (t) => sheer(t)), s)); navy.push(flip(side(s, (t, low) => low, (t, low) => Math.max(low, WATER)), s));
     const rail = []; for (let i = 0; i <= 40; i++) { const t = i / 40; rail.push(V(X(t), sheer(t) + 0.001, s * beam(t))); } wood.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 80, 0.0017, 8));
