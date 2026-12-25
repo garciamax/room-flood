@@ -59,5 +59,15 @@
   "flooded s": 27,
   "drained s": 41,
   "pipe l/s": 162
+ },
+ "warehouse": {
+  "triangles": 1500689,
+  "draw calls": 815,
+  "download MB": 18.8,
+  "phone MB": 13.5,
+  "walkable m2": 32.2,
+  "flooded s": 28,
+  "drained s": 50,
+  "pipe l/s": 201
  }
 }

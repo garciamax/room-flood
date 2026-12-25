@@ -17,6 +17,7 @@ import bottle from './props/bottle.js';
 import box from './props/box.js';
 import bucket from './props/bucket.js';
 import cart from './props/cart.js';
+import cement from './props/cement.js';
 import chair from './props/chair.js';
 import cleaner from './props/cleaner.js';
 import coal from './props/coal.js';
@@ -26,8 +27,11 @@ import crate from './props/crate.js';
 import cup from './props/cup.js';
 import drum from './props/drum.js';
 import duck from './props/duck.js';
+import extinguisher from './props/extinguisher.js';
 import fridge from './props/fridge.js';
+import gas from './props/gas.js';
 import hamper from './props/hamper.js';
+import handtruck from './props/handtruck.js';
 import jerrycan from './props/jerrycan.js';
 import jug from './props/jug.js';
 import ladder from './props/ladder.js';
@@ -41,6 +45,7 @@ import milk from './props/milk.js';
 import milkcrate from './props/milkcrate.js';
 import mug from './props/mug.js';
 import oildrum from './props/oildrum.js';
+import pallet from './props/pallet.js';
 import pan from './props/pan.js';
 import pick from './props/pick.js';
 import plant from './props/plant.js';
@@ -55,11 +60,13 @@ import spoon from './props/spoon.js';
 import spray from './props/spray.js';
 import sprig from './props/sprig.js';
 import stool from './props/stool.js';
+import storage from './props/storage.js';
 import table from './props/table.js';
 import tap from './props/tap.js';
 import teapot from './props/teapot.js';
 import tomatoes from './props/tomatoes.js';
 import toolbox from './props/toolbox.js';
+import tote from './props/tote.js';
 import towelroll from './props/towelroll.js';
 import towels from './props/towels.js';
 import trashbag from './props/trashbag.js';
@@ -68,9 +75,10 @@ import wetsign from './props/wetsign.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  apple, ball, barrel, barstool, basket, beans, bleach, board, bottle, box, bucket, cart, chair,
-  cleaner, coal, coffee, commode, crate, cup, drum, duck, fridge, hamper, jerrycan, jug, ladder,
-  lantern, lemon, lifebuoy, liner, log, mat, milk, milkcrate, mug, oildrum, pan, pick, plant, plate,
-  plunger, pot, roll, soap, spade, sponge, spoon, spray, sprig, stool, table, tap, teapot, tomatoes,
-  toolbox, towelroll, towels, trashbag, tyre, wetsign, yacht,
+  apple, ball, barrel, barstool, basket, beans, bleach, board, bottle, box, bucket, cart, cement,
+  chair, cleaner, coal, coffee, commode, crate, cup, drum, duck, extinguisher, fridge, gas, hamper,
+  handtruck, jerrycan, jug, ladder, lantern, lemon, lifebuoy, liner, log, mat, milk, milkcrate,
+  mug, oildrum, pallet, pan, pick, plant, plate, plunger, pot, roll, soap, spade, sponge, spoon,
+  spray, sprig, stool, storage, table, tap, teapot, tomatoes, toolbox, tote, towelroll, towels,
+  trashbag, tyre, wetsign, yacht,
 };

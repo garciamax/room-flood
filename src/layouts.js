@@ -8,6 +8,7 @@ import bathroom from './rooms/bathroom/layout.js';
 import basement from './rooms/basement/layout.js';
 import sewer from './rooms/sewer/layout.js';
 import mine from './rooms/mine/layout.js';
+import warehouse from './rooms/warehouse/layout.js';
 
 export const LAYOUTS = {
   living,
@@ -16,6 +17,7 @@ export const LAYOUTS = {
   basement,
   sewer,
   mine,
+  warehouse,
 };
 // Any of them by its id, and the lab, which is no room to play in and so not in the list.
 export const layoutOf = (id) => (id === 'lab' ? lab : Object.hasOwn(LAYOUTS, id ?? '') ? LAYOUTS[id] : null);

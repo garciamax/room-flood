@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are six rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, and a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer` or `?room=mine` to the address to go straight to one.
+There are seven rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, and a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine` or `?room=warehouse` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
