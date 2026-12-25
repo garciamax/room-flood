@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are eight rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, and a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse` or `?room=kids` to the address to go straight to one.
+There are nine rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off, and a tank hangar where a Panzer VIII Maus stands at its real size, ten metres long, and the water runs under it between the tracks until only the turret looks out. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse`, `?room=kids` or `?room=hangar` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -43,6 +43,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/shapes.js`, `src/timber.js`, `src/rock.js`: helpers for building things in code: collision shapes and geometry, sawn wood, hewn rock with a coal seam
 - `src/toys.js`, `src/wagon.js`: helpers for toys: wheels, rounded blocks, letter cubes, printed labels, what the train's wagons share
 - `src/train.js`, `src/rails.js`: a toy train on a loop of track: a room asks for it with TRAIN in its layout
+- `src/tank.js`: the Panzer VIII Maus, as the die-cast toy in the kids room and at its real size in the hangar
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
 - `src/start.js`: the room menu

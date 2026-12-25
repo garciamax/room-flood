@@ -71,14 +71,24 @@
   "pipe l/s": 201
  },
  "kids": {
-  "triangles": 1854084,
-  "draw calls": 487,
-  "download MB": 17.2,
+  "triangles": 1874416,
+  "draw calls": 489,
+  "download MB": 17.3,
   "phone MB": 13.5,
   "walkable m2": 39.2,
   "flooded s": 36,
   "drained s": 44,
-  "pipe l/s": 171,
+  "pipe l/s": 172,
   "train lap s": 18
+ },
+ "hangar": {
+  "phone MB": 14.3,
+  "triangles": 1809786,
+  "draw calls": 878,
+  "download MB": 20.8,
+  "walkable m2": 77.2,
+  "flooded s": 28,
+  "drained s": 69,
+  "pipe l/s": 305
  }
 }

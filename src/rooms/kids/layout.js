@@ -61,6 +61,8 @@ export default {
       ['red', -2.62, top, -1.72, 0.3], ['blue', -2.5, top, -1.9, 1], ['wood', -2.8, top, -1.95, 0.6], ['yellow', -2.42, top, -1.72, 0.1],
     ),
     ['starball', [-0.45, 0.111, -0.4], 0.8], ['rings', [-1.05, 0.1172, 1.0], 0],
+    // the Maus lies in wait for the train; `hangar` has the real one
+    ['maus', [1.3, 0.078, -0.4], Math.PI + 0.5],
     // on the loft
     ['pillow', [-3.6, mattress + 0.05, -2.56], Math.PI / 2 + 0.1], ['duck', [-3.02, top + 0.144, -1.78], 1.9], ['book', [-2.85, mattress + 0.0095, -2.45], 0.5],
     // the tea party
@@ -78,5 +80,5 @@ export default {
     ['pillow', [0.1, 0.05, 2.7], 0.05], ['pillow', [-0.62, 0.05, 2.62], 0.5], ['book', [0.62, 0.0095, 2.45], 0.9], ['duck', [1.2, 0.144, 2.72], 2.6],
   ],
   TOSS: ['starball', 'cubered', 'teddy', 'dumptruck', 'cubeblue', 'duck', 'schoolbus', 'cubeyellow', 'dumpstertruck', 'pizzatruck', 'pillow',
-    'rings', 'cubegreen'],
+    'rings', 'cubegreen', 'maus'],
 };
