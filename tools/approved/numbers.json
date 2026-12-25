@@ -90,5 +90,16 @@
   "flooded s": 28,
   "drained s": 69,
   "pipe l/s": 305
+ },
+ "tower": {
+  "triangles": 721200,
+  "draw calls": 284,
+  "download MB": 15.6,
+  "phone MB": 11.3,
+  "walkable m2": 17.4,
+  "flooded s": 36,
+  "drained s": 52,
+  "pipe l/s": 203,
+  "strikes a pull": 7
  }
 }

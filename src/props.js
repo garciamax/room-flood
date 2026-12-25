@@ -12,6 +12,7 @@ import barrel from './props/barrel.js';
 import barstool from './props/barstool.js';
 import basket from './props/basket.js';
 import beans from './props/beans.js';
+import bell from './props/bell.js';
 import bleach from './props/bleach.js';
 import board from './props/board.js';
 import book from './props/book.js';
@@ -98,7 +99,7 @@ import wetsign from './props/wetsign.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  apple, ball, barrel, barstool, basket, beans, bleach, board, book, bottle, box, bucket, caboose,
+  apple, ball, barrel, barstool, basket, beans, bell, bleach, board, book, bottle, box, bucket, caboose,
   cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered,
   cubewood, cubeyellow, cup, drum, duck, dumpstertruck, dumptruck, extinguisher, fridge, gas,
   gondola, hamper, handtruck, jerrycan, jug, kidchair, kidtable, ladder, lantern, lemon, lifebuoy,

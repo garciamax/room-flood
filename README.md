@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are nine rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off, and a tank hangar where a Panzer VIII Maus stands at its real size, ten metres long, and the water runs under it between the tracks until only the turret looks out. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse`, `?room=kids` or `?room=hangar` to the address to go straight to one.
+There are ten rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off, a tank hangar where a Panzer VIII Maus stands at its real size, ten metres long, and the water runs under it between the tracks until only the turret looks out, and a bell tower where the water climbs nearly six metres past the stairs, up to the mouth of a bronze bell under the roof, which swings and strikes when you pull its rope. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse`, `?room=kids`, `?room=hangar` or `?room=tower` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -18,6 +18,7 @@ There are nine rooms: a sunny living room, a kitchen where the tap has blown off
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room: start or stop the train | E while looking at the engine | tap it |
+| In the bell tower: ring the bell | E while looking at the rope or the bell | tap it |
 | In the bathroom: bath, sink or toilet on or off | E while looking at one, or P for all | tap it |
 | Back to the rooms | M | top bar |
 
