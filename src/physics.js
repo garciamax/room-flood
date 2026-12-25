@@ -66,7 +66,7 @@ export class Physics {
     });
     if (low) w.createCollider(R.ColliderDesc.ball(0.01).setTranslation(list[0][0], -half.y * 0.75, list[0][2]).setMass(mass * low).setCollisionGroups(0), rb);
     const B = {
-      name, rail, mesh, rb, half, mass, vol: mass / (1000 * rel), samples, spawned, rad: half.length() + 0.03, wet: 0,
+      name, rail, mesh, rb, half, mass, rel, vol: mass / (1000 * rel), samples, spawned, rad: half.length() + 0.03, wet: 0,
       pos: new THREE.Vector3(...pos), quat: new THREE.Quaternion(), inv: new THREE.Quaternion(), home: { pos, rot },
       contains(dx, dy, dz) {
         v.set(dx, dy, dz).applyQuaternion(B.inv);

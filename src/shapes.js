@@ -22,6 +22,17 @@ export const merge = (list, mat, parent) => {      // many shapes of one materia
 export const assemble = (...rows) => {
   const g = new THREE.Group(); for (const [mat, ...list] of rows) merge(list, mat, g); return g;
 };
+// Many colours in one mesh, so the graphics card draws it in one go. rows: [colour, geometry, ...]
+export const painted = (K, rows, look = {}, wet = { porous: 0 }) => {
+  const list = [], c = new THREE.Color();
+  for (const [color, ...shapes] of rows) for (const s of shapes.flat()) {
+    const g = plain(s), n = g.attributes.position.count, a = new Float32Array(n * 3); c.set(color);
+    for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); list.push(g);
+  }
+  const g = new THREE.Group(); merge(list, K.std({ vertexColors: true, roughness: 0.35, ...look }, wet), g);
+  return g;
+};
 export const stretch = (g, u, v = u) => {          // scale the texture coordinates
   const q = g.attributes.uv; for (let i = 0; i < q.count; i++) q.setXY(i, q.getX(i) * u, q.getY(i) * v);
   return g;

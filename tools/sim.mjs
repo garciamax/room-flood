@@ -37,7 +37,7 @@ const half = new Map(Object.entries(SIZES).map(([k, s]) => [k, new THREE.Vector3
 const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), quiet = { start() {}, splash() {}, knock() {} }; camera.add(nozzle);
 const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (name) => ({ mesh: new THREE.Group(), half: half.get(name) }) };
 const game = createGame({ sim, phys, room: room3d, camera, sound: quiet, nozzle }), { S, now, player, drops } = game;
-const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; now.valve = 0; };
+const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; if (game.train) S.train = false; now.valve = 0; };
 const step = () => { game.tick(DT); drops.splats.length = phys.splats.length = 0; };
 const run = (seconds, until = () => false) => { let t = 0; for (; t < seconds && !until(); t += DT) step(); return t; };
 // How a room just opened begins, to compare a reset with later.
@@ -101,6 +101,14 @@ F.note('drained s', round(drained, 0));
   game.reset(); run(1); const on = gain(4); F.check(on > 0.02, `with the pipe open only ${on.toFixed(3)} m3 came in 4 s`); F.note('pipe l/s', round(on * 250, 0));
   game.toggle('pipe'); run(2); const shut = gain(3); F.check(shut < on * 0.05, `with the pipe shut ${shut.toFixed(3)} m3 still came in 3 s`);
   if (FLOOD.pipe < FLOOD.max) { game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(1); const more = gain(3); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); } }
+
+// The toy train: it drives round, stops when switched off, floats off its rails, and a reset puts it back.
+if (game.train) { const { train } = game, on = () => train.cars.filter((c) => c.on).length, all = train.cars.length, gone = () => Math.max(...train.cars.map(({ b, back }) => { const p = train.path.on(train.s - back); return Math.hypot(p.x - b.pos.x, p.z - b.pos.z); }));
+  game.reset(); off(); S.train = true; const lap = train.path.length / train.speed; run(lap * 1.1); F.check(train.s - train.lead > train.path.length, `the train does not get round its loop: ${(train.s - train.lead).toFixed(2)} m of ${train.path.length.toFixed(2)} m in ${lap.toFixed(0)} s`);
+  F.check(on() === all && gone() < 0.03, `on dry rails ${all - on()} of ${all} cars came off, the worst is ${gone().toFixed(2)} m from its place`);
+  S.train = false; run(2); const s = train.s; run(1); F.check(train.s === s, 'the train rolls on after it was switched off');
+  S.train = true; for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 0.4) sim.h[c] = 0.4 - sim.b[c]; run(4); F.check(!on(), `in 40 cm of water ${on()} of ${all} cars are still on the rails`);
+  game.reset(); F.check(on() === all && gone() < 1e-3, 'a reset does not put the train back on its rails'); F.note('train lap s', round(lap, 0)); }
 
 // Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.
 { const spots = [], bad = [], throwOne = (x, y, z, yaw) => {

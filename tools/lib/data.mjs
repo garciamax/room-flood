@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, LAYOUTS, PROPS, Findings } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
+import { rails } from '../../src/rails.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -42,6 +43,13 @@ export function checkRoomData(id) {
   for (const [i, [k, p, r]] of L.LAYOUT.entries()) F.check(PROPS[k] && nums(p, 3) && inside(p[0], p[2]) && (Number.isFinite(r) || nums(r, 3)), `${where}: LAYOUT[${i}] ${JSON.stringify([k, p, r])} needs a prop from src/props.js, a place inside the room and a turn`);
   F.check(L.TOSS.length, `${where}: TOSS needs at least one thing to throw`);
   for (const k of L.TOSS) F.check(PROPS[k], `${where}: TOSS names "${k}", which is not in src/props.js`);
+  const T = L.TRAIN, cars = L.LAYOUT.filter(([k]) => PROPS[k]?.rides);
+  F.check(!cars.length === !T, `${where}: TRAIN and props that ride on it go together`);
+  if (T && F.check(nums(T.at, 2) && nums(T.half, 2) && T.r > 0 && T.r <= Math.min(...T.half) && T.speed > 0, `${where}: TRAIN needs at [x,z], half [x,z], a radius r that fits, and a speed`)) {
+    const path = rails(T), off = cars.filter(([, [x, , z]]) => { const p = path.on(path.near(x, z)); return Math.hypot(p.x - x, p.z - z) > 0.01; });
+    F.check(!off.length, `${where}: not on the rails: ${off.map(([k]) => k).join(', ')}`);
+    F.check([-1, 1].every((s) => inside(T.at[0] + s * T.half[0], T.at[1] + s * T.half[1], 0.1)), `${where}: TRAIN runs into a wall`);
+  }
   for (const f of L.FIXTURES ?? []) { F.check(f.id && f.spots?.every((s) => nums(s, 4)) && f.say?.length === 2, `${where}: fixture "${f.id}" needs spots [x,y,z,reach] and two texts in say`); if (f.well) F.check((L.BASINS ?? []).some((b) => b.id === f.id), `${where}: fixture "${f.id}" wells up in a basin that does not exist`); }
   for (const b of L.BASINS ?? []) F.check(b.floor < b.fill && b.fill < b.rim, `${where}: basin "${b.id}" needs floor < fill < rim`);
 
@@ -82,7 +90,7 @@ export function checkFiles() {
   return F;
 }
 
-const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved'];
+const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides'];
 function checkProp(F, k, p) {
   const at = `src/props/${k}.js`;
   F.check(p.mass > 0 && p.rel > 0 && (p.low ?? 0) >= 0 && (p.low ?? 0) < 1, `${at}: needs a mass, a rel above 0 and low from 0 to below 1`);

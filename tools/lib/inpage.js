@@ -97,5 +97,5 @@
     const off = f.phys.bodies.find((b) => b.spawned || Math.hypot(...b.home.pos.map((v, k) => v - b.pos.getComponent(k))) > 1e-3); if (off) return { wrong: `reset does not put ${off.name} back` };
     return null;
   };
-  T.switches = () => { const { S } = window.flood; return Object.fromEntries(['pipe', 'door', 'drain', 'slow', ...T.rules.taps].map((k) => [k, S[k]])); };
+  T.switches = () => { const { S } = window.flood; return Object.fromEntries(['pipe', 'door', 'drain', 'slow', ...('train' in S ? ['train'] : []), ...T.rules.taps].map((k) => [k, S[k]])); };
 })();

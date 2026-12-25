@@ -5,6 +5,7 @@
 //   model         a folder in public/assets/models. pieces: only these parts of it. finish(model): last touches
 //   make(K)       or it is built in code, from the kit
 //   rail, moved   it rolls along x between two ends. moved(body): called after every step
+//   rides         a car of the toy train, see train.js. It looks along +x and stands on wheels
 import apple from './props/apple.js';
 import ball from './props/ball.js';
 import barrel from './props/barrel.js';
