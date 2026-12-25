@@ -69,5 +69,16 @@
   "flooded s": 28,
   "drained s": 50,
   "pipe l/s": 201
+ },
+ "kids": {
+  "triangles": 1831104,
+  "draw calls": 483,
+  "download MB": 16.8,
+  "phone MB": 13.2,
+  "walkable m2": 39.2,
+  "flooded s": 36,
+  "drained s": 44,
+  "pipe l/s": 171,
+  "train lap s": 18
  }
 }
