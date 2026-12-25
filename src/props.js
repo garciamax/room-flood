@@ -11,13 +11,22 @@ import ball from './props/ball.js';
 import barrel from './props/barrel.js';
 import barstool from './props/barstool.js';
 import basket from './props/basket.js';
+import beachball from './props/beachball.js';
 import beans from './props/beans.js';
 import bell from './props/bell.js';
+import bigteddy from './props/bigteddy.js';
+import biplane from './props/biplane.js';
 import bleach from './props/bleach.js';
 import board from './props/board.js';
+import boardgame from './props/boardgame.js';
 import book from './props/book.js';
 import bottle from './props/bottle.js';
 import box from './props/box.js';
+import brickblue from './props/brickblue.js';
+import brickbox from './props/brickbox.js';
+import brickgreen from './props/brickgreen.js';
+import brickred from './props/brickred.js';
+import brickyellow from './props/brickyellow.js';
 import bucket from './props/bucket.js';
 import caboose from './props/caboose.js';
 import cart from './props/cart.js';
@@ -35,16 +44,20 @@ import cubered from './props/cubered.js';
 import cubewood from './props/cubewood.js';
 import cubeyellow from './props/cubeyellow.js';
 import cup from './props/cup.js';
+import dino from './props/dino.js';
+import dollhouse from './props/dollhouse.js';
 import drum from './props/drum.js';
 import duck from './props/duck.js';
 import dumpstertruck from './props/dumpstertruck.js';
 import dumptruck from './props/dumptruck.js';
 import extinguisher from './props/extinguisher.js';
+import firetruck from './props/firetruck.js';
 import fridge from './props/fridge.js';
 import gas from './props/gas.js';
 import gondola from './props/gondola.js';
 import hamper from './props/hamper.js';
 import handtruck from './props/handtruck.js';
+import jackbox from './props/jackbox.js';
 import jerrycan from './props/jerrycan.js';
 import jug from './props/jug.js';
 import kidchair from './props/kidchair.js';
@@ -64,18 +77,28 @@ import mug from './props/mug.js';
 import oildrum from './props/oildrum.js';
 import pallet from './props/pallet.js';
 import pan from './props/pan.js';
+import penguin from './props/penguin.js';
 import pick from './props/pick.js';
 import pillow from './props/pillow.js';
 import pizzatruck from './props/pizzatruck.js';
 import plant from './props/plant.js';
 import plate from './props/plate.js';
 import plunger from './props/plunger.js';
+import plushbear from './props/plushbear.js';
 import pot from './props/pot.js';
+import puzzle from './props/puzzle.js';
+import racecar from './props/racecar.js';
 import rings from './props/rings.js';
+import robotbox from './props/robotbox.js';
+import rocket from './props/rocket.js';
+import rockinghorse from './props/rockinghorse.js';
 import roll from './props/roll.js';
 import schoolbus from './props/schoolbus.js';
+import shopbasket from './props/shopbasket.js';
+import skittle from './props/skittle.js';
 import soap from './props/soap.js';
 import spade from './props/spade.js';
+import spintop from './props/spintop.js';
 import sponge from './props/sponge.js';
 import spoon from './props/spoon.js';
 import spray from './props/spray.js';
@@ -83,28 +106,38 @@ import sprig from './props/sprig.js';
 import starball from './props/starball.js';
 import stool from './props/stool.js';
 import storage from './props/storage.js';
+import swimring from './props/swimring.js';
 import table from './props/table.js';
 import tap from './props/tap.js';
 import teapot from './props/teapot.js';
 import teddy from './props/teddy.js';
+import till from './props/till.js';
+import tinrobot from './props/tinrobot.js';
 import tomatoes from './props/tomatoes.js';
 import toolbox from './props/toolbox.js';
 import tote from './props/tote.js';
 import towelroll from './props/towelroll.js';
 import towels from './props/towels.js';
+import toydrum from './props/toydrum.js';
+import trainbox from './props/trainbox.js';
 import trashbag from './props/trashbag.js';
+import tugboat from './props/tugboat.js';
+import trike from './props/trike.js';
 import tyre from './props/tyre.js';
 import ukulele from './props/ukulele.js';
 import wetsign from './props/wetsign.js';
+import xylophone from './props/xylophone.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  apple, ball, barrel, barstool, basket, beans, bell, bleach, board, book, bottle, box, bucket, caboose,
-  cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered,
-  cubewood, cubeyellow, cup, drum, duck, dumpstertruck, dumptruck, extinguisher, fridge, gas,
-  gondola, hamper, handtruck, jerrycan, jug, kidchair, kidtable, ladder, lantern, lemon, lifebuoy,
-  liner, loco, log, mat, maus, milk, milkcrate, mug, oildrum, pallet, pan, pick, pillow, pizzatruck,
-  plant, plate, plunger, pot, rings, roll, schoolbus, soap, spade, sponge, spoon, spray, sprig, starball, stool,
-  storage, table, tap, teapot, teddy, tomatoes, toolbox, tote, towelroll, towels, trashbag, tyre,
-  ukulele, wetsign, yacht,
+  apple, ball, barrel, barstool, basket, beachball, beans, bell, bigteddy, biplane, bleach, board,
+  boardgame, book, bottle, box, brickblue, brickbox, brickgreen, brickred, brickyellow, bucket, caboose,
+  cart, cement, chair, cleaner, coach, coal, coffee, commode, crate, cubeblue, cubegreen, cubered, cubewood,
+  cubeyellow, cup, dino, dollhouse, drum, duck, dumpstertruck, dumptruck, extinguisher, firetruck, fridge,
+  gas, gondola, hamper, handtruck, jackbox, jerrycan, jug, kidchair, kidtable, ladder, lantern, lemon,
+  lifebuoy, liner, loco, log, mat, maus, milk, milkcrate, mug, oildrum, pallet, pan, penguin, pick, pillow,
+  pizzatruck, plant, plate, plunger, plushbear, pot, puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll,
+  schoolbus, shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, starball, stool,
+  storage, swimring, table, tap, teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll, towels,
+  toydrum, trainbox, trashbag, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
 };

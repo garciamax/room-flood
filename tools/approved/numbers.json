@@ -101,5 +101,17 @@
   "drained s": 52,
   "pipe l/s": 203,
   "strikes a pull": 7
+ },
+ "toystore": {
+  "triangles": 2180680,
+  "draw calls": 735,
+  "download MB": 13.2,
+  "phone MB": 10.6,
+  "walkable m2": 53.4,
+  "taps run over s": 4,
+  "flooded s": 26,
+  "drained s": 55,
+  "pipe l/s": 188,
+  "train lap s": 18
  }
 }

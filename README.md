@@ -2,7 +2,7 @@
 
 A water sandbox in the browser, for desktop and phones. Pick a room, flood it, drain it, swim in it, throw things in it.
 
-There are ten rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off, a tank hangar where a Panzer VIII Maus stands at its real size, ten metres long, and the water runs under it between the tracks until only the turret looks out, and a bell tower where the water climbs nearly six metres past the stairs, up to the mouth of a bronze bell under the roof, which swings and strikes when you pull its rope. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse`, `?room=kids`, `?room=hangar` or `?room=tower` to the address to go straight to one.
+There are eleven rooms: a sunny living room, a kitchen where the tap has blown off, the sink overflows down the cupboards and the fridge floats away, a bathroom where the bath, the sink and the toilet all run over, a basement where the water comes down a full flight of stairs, a brick sewer with a sluice gate, a storm pipe and daylight falling through a street grate, a coal mine where a timber dam holds back the flooded old workings and the wave sends a loaded tub rolling down the track, a warehouse where sprinklers rain from the roof, a roller shutter holds back a flooded shipping container, and the rising water lifts the goods off the racks shelf by shelf, a kids room where a pipe bursts over the loft bed, the water comes down the slide, and a toy train drives round its track until the flood floats it off, a tank hangar where a Panzer VIII Maus stands at its real size, ten metres long, and the water runs under it between the tracks until only the turret looks out, a bell tower where the water climbs nearly six metres past the stairs, up to the mouth of a bronze bell under the roof, which swings and strikes when you pull its rope, and a toy store where a lighthouse spouts into the boat pond until it runs over, a pipe bursts above the shelves, and the flood empties the shelves from the bottom up. Add `?room=living`, `?room=kitchen`, `?room=bathroom`, `?room=basement`, `?room=sewer`, `?room=mine`, `?room=warehouse`, `?room=kids`, `?room=hangar`, `?room=tower` or `?room=toystore` to the address to go straight to one.
 
 **Play: https://garciamax.github.io/room-flood/**
 
@@ -17,9 +17,10 @@ There are ten rooms: a sunny living room, a kitchen where the tap has blown off,
 | Tools: hands, hose, splash, toss | 1–4 | top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
-| In the kids room: start or stop the train | E while looking at the engine | tap it |
+| In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
 | In the bell tower: ring the bell | E while looking at the rope or the bell | tap it |
 | In the bathroom: bath, sink or toilet on or off | E while looking at one, or P for all | tap it |
+| In the toy store: fountain or burst pipe on or off | E while looking at the lighthouse or the valve, or P for both | tap it |
 | Back to the rooms | M | top bar |
 
 Phones get half-size textures and lighter effects, and so do computers with slow graphics. Add `?lite=1` or `?lite=0` to the address to force either version.
@@ -42,8 +43,10 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/props/<id>.js`: one thing that floats, sinks or can be thrown: its weight, density and shape, and its model or the code that builds it. Any room can use any of them
 - `src/props.js`: the list of props, and what each field means
 - `src/shapes.js`, `src/timber.js`, `src/rock.js`: helpers for building things in code: collision shapes and geometry, sawn wood, hewn rock with a coal seam
-- `src/toys.js`, `src/wagon.js`: helpers for toys: wheels, rounded blocks, letter cubes, printed labels, what the train's wagons share
-- `src/train.js`, `src/rails.js`: a toy train on a loop of track: a room asks for it with TRAIN in its layout
+- `src/toys.js`, `src/wagon.js`: helpers for toys: wheels, rounded blocks, letter cubes, building bricks, printed labels, what the train's wagons share
+- `src/lean.js`: the same round and blunt parts with fewer faces, for toys that stand in a room by the dozen; short-pile plush
+- `src/carton.js`: printed cardboard boxes, for toys that come in one
+- `src/train.js`, `src/rails.js`, `src/track.js`: a toy train on a loop of track, and how the track looks: a room asks for it with TRAIN in its layout
 - `src/bell.js`: a bell that swings from a beam, with its clapper and rope: a room asks for it with BELL in its layout
 - `src/tank.js`: the Panzer VIII Maus, as the die-cast toy in the kids room and at its real size in the hangar
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
@@ -77,6 +80,7 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 | | |
 |---|---|
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
+| `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --cost` | the same, and which things in the room have the most triangles |
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
