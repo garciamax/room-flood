@@ -132,9 +132,10 @@ export class WaterSim {
     }
   }
 
-  // Shove water outwards from a point.
-  impulse(x, z, radius, speed) {
+  // Shove water outwards from a point. energy: the most it may give the water, in joules.
+  impulse(x, z, radius, speed, energy = Infinity) {
     const r = Math.ceil(radius / DX), c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
+    if (energy < Infinity) speed *= Math.min(1, Math.sqrt(energy / this.effort(ci, cj, r, speed)));
     for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
       const i = ci + di, j = cj + dj; if (i < 1 || j < 1 || i >= NX || j >= NZ) continue;
       const d = Math.hypot(di, dj) / r; if (d > 1) continue;
@@ -143,6 +144,16 @@ export class WaterSim {
       this.u[i + j * (NX + 1)] += s * di * inv; this.w[n] += s * dj * inv;
       this.foam[n] = Math.min(1.5, this.foam[n] + (1 - d) * 0.6);
     }
+  }
+
+  // The energy such a push takes: half the mass of each column of water times its speed squared.
+  effort(ci, cj, r, speed) {
+    let sum = 1e-9;
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      const i = ci + di, j = cj + dj; if (i < 1 || j < 1 || i >= NX || j >= NZ) continue;
+      const d = Math.hypot(di, dj) / r; if (d <= 1) sum += this.h[i + j * NX] * Math.sin(d * Math.PI) ** 2;
+    }
+    return 500 * AREA * speed * speed * sum;
   }
 
   // A body occupying `vol` below the surface; the change since last step moves the water.

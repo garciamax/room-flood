@@ -121,12 +121,13 @@
     calm(); T.look(0, 1.6, -2.5, Math.PI, 0); const b = put(body().half.y + 0.005), up = V(0, 1, 0); const t = settle(5, 0.03);
     return { still: t, gap: round(lowest(b)), tilt: Math.round(up.applyQuaternion(b.quat).angleTo(V(0, 1, 0)) * 57.3), moved: round(Math.hypot(b.pos.x - AT[0], b.pos.z - AT[1]), 2) };
   };
-  // Dropped from 25 cm into deep, calm water. Then a second of watching: how much of it is under
-  // water, how much it bobs, and how far its middle stays below the surface at best. What runs on rails only gets wet.
+  // Dropped from 25 cm into deep, calm water, tilted, so that a tall thing does not balance on its end first. How often it splashes down again after 2 s, and then a second of
+  // watching: how much of it is under water, how much it bobs, and how far its middle stays below the surface at best. What runs on rails only gets wet.
   A.float = () => {
-    const { rail } = body(), deep = rail ? b0() : 1.3; calm(); T.look(0, 2.2, -2.5, Math.PI, -0.5); T.fill(deep, 1); T.go(1); const b = put(rail ? b0() : deep + 0.25 + b0());
-    T.go(6); let low = 9, high = -9, wet = 0; const n = 45; for (let i = 0; i < n; i++) { T.go(1 / 45); low = Math.min(low, b.pos.y); high = Math.max(high, b.pos.y); wet += b.wet / n; }
-    return { wet: round(wet, 2), bob: round(high - low), gap: round(lowest(b)), under: round(f.sim.level - high), url: soaked(b) };
+    const { rail } = body(), deep = rail ? b0() : 1.3; calm(); T.look(0, 2.2, -2.5, Math.PI, -0.5); T.fill(deep, 1); T.go(1); const b = rail ? put(b0()) : put(deep + 0.25 + b0(), [0.5, 0, 0.2]);
+    T.go(2); let again = 0; const list = f.phys.splashes; list.push = (s) => { again++; return Array.prototype.push.call(list, s); }; T.go(4); delete list.push;
+    let low = 9, high = -9, wet = 0; const n = 45; for (let i = 0; i < n; i++) { T.go(1 / 45); low = Math.min(low, b.pos.y); high = Math.max(high, b.pos.y); wet += b.wet / n; }
+    return { wet: round(wet, 2), again, bob: round(high - low), gap: round(lowest(b)), under: round(f.sim.level - high), url: soaked(b) };
   };
   // The picture of it in the water, from where it has drifted to.
   const soaked = (b) => {

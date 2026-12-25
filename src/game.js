@@ -97,8 +97,10 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   };
 
   // --- splashing and throwing
-  const splashAt = (x, y, z, h, power) => {
-    const w = clamp(h * 4, 0.25, 1); sim.impulse(x, z, 0.3 + power * 0.16, power * 1.1 * w);
+  // energy: the most the wave may get, when a thing fell in. With more than it had itself, the wave throws it out
+  // again, and it leaps for ever.
+  const splashAt = (x, y, z, h, power, energy = Infinity) => {
+    const w = clamp(h * 4, 0.25, 1); sim.impulse(x, z, 0.3 + power * 0.16, power * 1.1 * w, energy);
     drops.crown(x, y, z, power * (0.5 + w * 0.5), (power * 60 * w) | 0);
     for (let i = 0; i < 10; i++) phys.splats.push(x + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.4, 0.05, -0.003 * power);
     sound.splash(power);
@@ -178,7 +180,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) useTool(dt);
     carry(); player.step(dt, S.playing ? key : {}); phys.step(dt);
-    for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)));
+    for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)), s.energy);
     for (const v of phys.knocks) sound.knock(v);
     phys.splashes.length = phys.knocks.length = 0;
     for (const b of phys.bodies) PROPS[b.name].moved?.(b);

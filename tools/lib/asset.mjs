@@ -40,11 +40,12 @@ export async function tryAsset(dist, name) {
 
     const w = await run('float'); save('water', w.url);
     if (!p.rail) {
-      const share = Math.round(w.wet * 100);
+      const share = Math.round(w.wet * 100), calm = Math.max(0.05, big * 0.15);   // big things ride the swell longer
       if (p.rel < 0.95) {
         F.check(w.under < r + 0.05, `rel ${p.rel} should float, but it lies ${cm(w.under)} cm under the surface`); F.note('floats', `${share}% under`);
-        if (w.bob < 0.05) F.check(Math.abs(w.wet - p.rel) < 0.15, `floating, ${share}% of it is under water. With rel ${p.rel} that should be about ${Math.round(p.rel * 100)}%`);
-        else F.looks.push(`${name}: keeps bobbing ${cm(w.bob)} cm up and down in calm water`);
+        F.check(!w.again, `in calm water it leaps out and splashes down again, ${w.again} times after the first 2 s: something keeps pushing it`);
+        F.check(w.bob < calm, `6 s after it fell into calm water it still bobs ${cm(w.bob)} cm up and down: something keeps pushing it`);
+        if (w.bob < calm) F.check(Math.abs(w.wet - p.rel) < 0.15, `floating, ${share}% of it is under water. With rel ${p.rel} that should be about ${Math.round(p.rel * 100)}%`);
       } else if (p.rel > 1.05) { F.check(w.gap < 0.1, `rel ${p.rel} should sink, but after 6 s it is still ${cm(w.gap)} cm above the floor`); F.note('floats', 'no, sinks'); }
     }
     const c = await run('carry');
