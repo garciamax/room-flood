@@ -77,7 +77,7 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
-| `npm run get model hand_truck` | a model or texture from Poly Haven, stored as WebP with phone twins |
+| `npm run get model hand_truck` | a model or texture from Poly Haven, stored as WebP with phone twins. `npm run get gltf <name> <folder>` stores a glTF you already have, unzipped |
 | `npm run prop-sizes` | measure the props again after adding one or changing its model |
 | `npm run approve kitchen` | accept how a room looks now |
 | `npm run live` | after a push: wait for the deploy and open every room on the site |
