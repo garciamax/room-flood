@@ -16,7 +16,7 @@
   T.look = (x, y, z, yaw, pitch) => { const f = window.flood; f.player.step = () => { f.camera.position.set(x, y, z); f.camera.rotation.set(pitch, yaw, 0, 'YXZ'); }; f.player.step(); };
   // Raises the water evenly, much faster than the door would.
   T.fill = (level, seconds) => {
-    const { sim } = window.flood, n = Math.round(seconds / DT), NX = 192;
+    const { sim } = window.flood, n = Math.round(seconds / DT), NX = sim.h.length / (sim.u.length - sim.h.length);
     for (let k = 1; k <= n; k++) { for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], (level * k) / n - sim.b[c]); window.flood.tick(DT); }
   };
   T.picture = () => {

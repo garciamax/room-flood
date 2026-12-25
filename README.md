@@ -33,7 +33,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 
 - `src/main.js`: starts a room: graphics, buttons, keys, mouse, touch and the frame loop
 - `src/game.js`: the game without its picture: switches, hands, throwing, pipes, and one step of everything
-- `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid), the source of truth for depth and flow
+- `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid; a big room can ask for a larger area with coarser cells, GRID in its layout), the source of truth for depth and flow
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
 - `src/shared.js`: wetness and caustics added to every material

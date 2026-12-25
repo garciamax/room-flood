@@ -1,12 +1,12 @@
 // Is every room described completely, and is every file it needs there? Takes well under a second.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, LAYOUTS, PROPS, Findings } from './util.mjs';
+import { ROOT, LAYOUTS, PROPS, Findings, round } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -25,7 +25,10 @@ export function checkRoomData(id) {
   for (const k of Object.keys(L)) F.check(NEED.includes(k) || MAY.includes(k), `${where}: ${k} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
   if (F.fails.length) return F;
   const { ROOM: R, DOOR: D, DRAIN, FLOOD, START } = L, inside = (x, z, m = 0) => x >= R.x0 + m && x <= R.x1 - m && z >= R.z0 + m && z <= R.z1 - m;
-  F.check(R.x0 >= -4 && R.x1 === 4 && R.z0 >= -3 && R.z1 <= 3 && R.x0 < R.x1 && R.z0 < R.z1, `${where}: ROOM must fit x -4..4 and z -3..3, with the door wall at x = 4`);
+  const G0 = { x: -4, z: -3, dx: 0.05, nx: 192, nz: 120, ...L.GRID }, far = round(G0.x + G0.nx * G0.dx, 3), deep = round(G0.z + G0.nz * G0.dx, 3), wall = round(far - 1.6, 3);
+  F.check(Object.keys(G0).length === 5 && Object.values(G0).every(Number.isFinite) && G0.dx >= 0.05 && G0.dx <= 0.08 && G0.nx * G0.nz <= 26000, `${where}: GRID takes x, z, dx from 0.05 to 0.08, nx and nz, and at most 26000 cells, or phones cannot keep up`);
+  F.check(R.x0 >= G0.x && R.x1 === wall && R.z0 >= G0.z && R.z1 <= deep && R.x0 < R.x1 && R.z0 < R.z1, `${where}: ROOM must fit x ${G0.x}..${wall} and z ${G0.z}..${deep}, with the door wall at x = ${wall}`);
+  F.check(D.end < far, `${where}: DOOR.end must be below ${far}, where the simulated area stops`);
   F.check(D.x === R.x1 && D.z0 < D.z1 && D.z0 >= R.z0 && D.z1 <= R.z1 && D.y0 < D.y1 && D.end > D.x && (D.swing || D.lift), `${where}: DOOR must be in the wall at x = ${R.x1} and have a swing or a lift`);
   F.check(D.y1 <= (L.WELL?.h ?? R.h), `${where}: DOOR is taller than the room`);
   for (const [k, [n, ...pairs]] of Object.entries(ROWS)) (L[k] ?? []).forEach((r, i) => F.check(nums(r, n) && pairs.every(([a, b]) => r[a] < r[b]), `${where}: ${k}[${i}] must be ${n} numbers, each range from low to high, got ${JSON.stringify(r)}`));

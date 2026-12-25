@@ -1,6 +1,7 @@
 // The rooms, in the order of the menu. Each lives in its own folder, src/rooms/<id>: layout.js
 // describes it as data, in metres, y up, and build.js makes how it looks.
 // A room fits in the simulated 9.6 x 6 m; whatever is past x = 4 is the flooded passage behind the door.
+// A bigger one says so with GRID, see config.js, and then its door is where the last 1.6 m begin.
 import lab from './lab/layout.js';
 import living from './rooms/living/layout.js';
 import kitchen from './rooms/kitchen/layout.js';

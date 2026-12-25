@@ -5,10 +5,11 @@ import { layoutOf } from './layouts.js';
 const asked = new URLSearchParams(location.search).get('room');
 export const ROOM_ID = layoutOf(asked) ? asked : 'living';
 // SUN points towards the sun. NAMES: what the switches call the door and the pipe, in full and for phones.
-export const { name: ROOM_NAME, ROOM, DOOR, WINDOW, PIPE = null, DRAIN, STEPS, RAMPS = [], BANKS = [], HUNG = [], CUPBOARDS = [], ROCKS = [], HEAPS = [], BASINS = [], FIXTURES = [], DRIPS = [], ROUGH = 0, PROBE = [0, 1.4, 0.2], WELL = null, VAULT = null, TRAIN = null, SOLIDS, FLOOD, LIGHT, START, LAYOUT, TOSS, SUN = [0.22, 0.6, -1], NAMES = { door: ['Flood door', 'Door'], pipe: ['Burst pipe', 'Pipe'] } } = layoutOf(ROOM_ID);
-export const DX = 0.05;
-export const NX = 192, NZ = 120;                 // 9.6 m x 6 m
-export const DOMAIN = { x: -4, z: -3, w: NX * DX, d: NZ * DX };
+export const { name: ROOM_NAME, ROOM, DOOR, WINDOW, PIPE = null, DRAIN, STEPS, RAMPS = [], BANKS = [], HUNG = [], CUPBOARDS = [], ROCKS = [], HEAPS = [], BASINS = [], FIXTURES = [], DRIPS = [], ROUGH = 0, PROBE = [0, 1.4, 0.2], GRID = {}, WELL = null, VAULT = null, TRAIN = null, SOLIDS, FLOOD, LIGHT, START, LAYOUT, TOSS, SUN = [0.22, 0.6, -1], NAMES = { door: ['Flood door', 'Door'], pipe: ['Burst pipe', 'Pipe'] } } = layoutOf(ROOM_ID);
+// The simulated area: cells of dx metres, counted from the corner x, z. A bigger room takes bigger cells, not more.
+export const { dx: DX = 0.05, nx: NX = 192, nz: NZ = 120 } = GRID;   // 9.6 m x 6 m
+export const DOMAIN = { x: GRID.x ?? -4, z: GRID.z ?? -3, w: NX * DX, d: NZ * DX };
+export const SPREAD = DOMAIN.w / (192 * 0.05);             // how much longer than usual it is
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // The bare floor. A millimetre or two of unevenness gives puddles natural outlines; a mine has real hollows, but none under the drain.
 export const floorAt = (x, z) => 0.0015 * (Math.sin(x * 3.1 + z * 1.7) + Math.sin(z * 4.3 - x * 2.2) * 0.7)

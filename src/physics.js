@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { ROOM, WELL, VAULT, WINDOW, DOOR, STEPS, RAMPS, BANKS, HUNG, CUPBOARDS, ROCKS, HEAPS, SOLIDS, BASINS, clamp, vaultAt } from './config.js';
+import { ROOM, WELL, VAULT, WINDOW, DOOR, DOMAIN, START, STEPS, RAMPS, BANKS, HUNG, CUPBOARDS, ROCKS, HEAPS, SOLIDS, BASINS, clamp, vaultAt } from './config.js';
 import { ringPoint } from './basins.js';
 
 const q = new THREE.Quaternion(), v = new THREE.Vector3(), e = new THREE.Euler(), W = {};
@@ -15,13 +15,13 @@ export class Physics {
     const w = (this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 }));
     const box = (x0, x1, y0, y1, z0, z1) => w.createCollider(
       RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).setFriction(0.6));
-    const { x0, x1, z0, z1 } = ROOM, T = 1, h = WELL ? WELL.h : WINDOW.bars ? WINDOW.top : ROOM.h;
+    const { x0, x1, z0, z1 } = ROOM, T = 1, far = DOOR.end + 1.45, h = WELL ? WELL.h : WINDOW.bars ? WINDOW.top : ROOM.h;
     const hull = (p) => w.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(p)).setFriction(0.6));
-    box(x0 - T, 7, -T, 0, z0 - T, z1 + T); box(x0 - T, 7, h, h + T, z0 - T, z1 + T);
+    box(x0 - T, far, -T, 0, z0 - T, z1 + T); box(x0 - T, far, h, h + T, z0 - T, z1 + T);
     if (WELL) { box(x0, WELL.x0, ROOM.h, h, z0, z1); box(WELL.x0, x1, ROOM.h, h, z0, WELL.z0); }
-    box(x0 - T, x0, 0, h, z0, z1); box(x0 - T, 7, 0, h, z0 - T, z0); box(x0 - T, 7, 0, h, z1, z1 + T);
-    box(x1, 7, 0, h, z0, DOOR.z0); box(x1, 7, 0, h, DOOR.z1, z1); box(x1, 7, DOOR.y1, h, DOOR.z0, DOOR.z1);
-    box(x1, 7, 0, DOOR.y0, DOOR.z0, DOOR.z1); box(DOOR.end, 7, 0, h, DOOR.z0, DOOR.z1);
+    box(x0 - T, x0, 0, h, z0, z1); box(x0 - T, far, 0, h, z0 - T, z0); box(x0 - T, far, 0, h, z1, z1 + T);
+    box(x1, far, 0, h, z0, DOOR.z0); box(x1, far, 0, h, DOOR.z1, z1); box(x1, far, DOOR.y1, h, DOOR.z0, DOOR.z1);
+    box(x1, far, 0, DOOR.y0, DOOR.z0, DOOR.z1); box(DOOR.end, far, 0, h, DOOR.z0, DOOR.z1);
     for (const [a, b, c, d, t] of STEPS) box(a, b, 0, t, c, d);
     for (const [a, b, c, d, t0, t1] of RAMPS) hull([a, 0, c, a, 0, d, b, 0, c, b, 0, d, a, t0, c, a, t0, d, b, t1, c, b, t1, d]);
     for (const [a, b, c, d, t0, t1] of BANKS) hull([a, -0.1, c, a, -0.1, d, b, -0.1, c, b, -0.1, d, a, t0, c, b, t0, c, a, t1, d, b, t1, d]);
@@ -132,8 +132,13 @@ export class Physics {
     for (const B of this.bodies) {
       this.sync(B);
       if (B.rail) { const [a, b] = B.rail, v = B.rb.linvel().x; if ((B.pos.x < a && v < 0) || (B.pos.x > b && v > 0)) { if (Math.abs(v) > 0.3) this.knocks.push(Math.abs(v)); B.rb.setTranslation({ x: clamp(B.pos.x, a, b), y: B.pos.y, z: B.pos.z }, true); B.rb.setLinvel({ x: v * -0.15, y: 0, z: 0 }, true); } }
-      if (B.pos.y < -1 || Math.abs(B.pos.x) > 7 || Math.abs(B.pos.z) > 4) { this.escaped++; B.rb.setTranslation({ x: 0, y: 1.5, z: 0 }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+      if (B.pos.y < -1 || this.outside(B.pos)) { this.escaped++; B.rb.setTranslation({ x: START.pos[0], y: 1.5, z: START.pos[2] }, true); B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     }
+  }
+
+  // Well past the walls.
+  outside({ x, z }) {
+    const D = DOMAIN; return x < D.x - 3 || x > DOOR.end + 1.45 || z < D.z - 1 || z > D.z + D.d + 1;
   }
 
   reset() {

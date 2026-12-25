@@ -2,11 +2,13 @@
 // and the caustic map. All of it lives in floor-plan space.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { NX, NZ, DOMAIN, BASINS } from './config.js';
+import { NX, NZ, DOMAIN, SPREAD, BASINS } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
 
-export const RES = LITE ? [768, 480] : [1152, 720];
+export const RES = [NX, NZ].map((n) => n * (LITE ? 4 : 6));       // 1152 x 720, on phones 768 x 480
+const long = (n) => Math.round((n * NX) / 192), deep = (n) => Math.round((n * NZ) / 120);
+const GRAIN = `vec2(${(170 * SPREAD).toFixed(1)}, ${((106 * DOMAIN.d) / 6).toFixed(1)})`;
 const quadV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const MAXS = 2300;
 
@@ -21,7 +23,7 @@ export class WaterGPU {
     const tex = (a) => { const t = new THREE.DataTexture(a, NX, NZ, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = smooth ? THREE.LinearFilter : THREE.NearestFilter; t.needsUpdate = true; return t; };
     this.texA = tex(sim.texA); this.texB = tex(sim.texB);
     this.ping = rt(...RES, THREE.HalfFloatType, THREE.RGFormat); this.pong = this.ping.clone();
-    this.combined = rt(...RES); this.caustic = rt(...(LITE ? [800, 500] : [1200, 750]), THREE.HalfFloatType, THREE.RedFormat); this.caustic.texture.generateMipmaps = true; this.caustic.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    this.combined = rt(...RES); this.caustic = rt(...(LITE ? [long(800), deep(500)] : [long(1200), deep(750)]), THREE.HalfFloatType, THREE.RedFormat); this.caustic.texture.generateMipmaps = true; this.caustic.texture.minFilter = THREE.LinearMipmapLinearFilter;
     U.uWater.value = this.combined.texture; U.uAux.value = this.texA; U.uFlow.value = this.texB; this.exact = { value: this.texA };
     this.maps = [this.texA, this.texB]; if (BASINS.length) { this.texC = tex(sim.texC); this.combined2 = this.combined.clone(); U.uWater2.value = this.combined2.texture; U.uAux2.value = this.texC; this.maps.push(this.texC); }
     if (!smooth) {
@@ -48,7 +50,7 @@ export class WaterGPU {
           float dx = ${(DOMAIN.w / RES[0]).toFixed(6)}, c2 = min(.30, a.y * 9.81);
           s.g += uDt * c2 * lap / (dx * dx);
           float turb = clamp(length(f.xy) * .5 + a.z * .7, 0., 2.);
-          float n = vnoise(vUv * vec2(170., 106.) + uTime * vec2(2.1, -1.7)) - vnoise(vUv * vec2(170., 106.) + 40. - uTime * vec2(1.6, 2.3));
+          float n = vnoise(vUv * ${GRAIN} + uTime * vec2(2.1, -1.7)) - vnoise(vUv * ${GRAIN} + 40. - uTime * vec2(1.6, 2.3));
           s.g += n * uDt * (.006 + turb * .5);
           s.g *= exp(-uDt * 1.1); s.r = (s.r + s.g * uDt) * exp(-uDt * .55);
           gl_FragColor = vec4(clamp(s, -.05, .05), 0., 1.);
@@ -85,14 +87,14 @@ export class WaterGPU {
     sg.setAttribute('s', this.sp); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
     this.splatPts = new THREE.Points(sg, new THREE.ShaderMaterial({
       depthTest: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
-      vertexShader: `attribute vec4 s; varying float a; void main(){ a = s.w; vec2 u = (s.xy - vec2(${DOMAIN.x}., ${DOMAIN.z}.)) / vec2(${DOMAIN.w.toFixed(3)}, ${DOMAIN.d.toFixed(3)});
+      vertexShader: `attribute vec4 s; varying float a; void main(){ a = s.w; vec2 u = (s.xy - vec2(${DOMAIN.x.toFixed(3)}, ${DOMAIN.z.toFixed(3)})) / vec2(${DOMAIN.w.toFixed(3)}, ${DOMAIN.d.toFixed(3)});
         gl_Position = vec4(u * 2. - 1., 0., 1.); gl_PointSize = max(4., s.z * ${(RES[0] / DOMAIN.w * 4).toFixed(2)}); }`,
       fragmentShader: `varying float a; void main(){ vec2 p = (gl_PointCoord - .5) * 4.; float r = dot(p, p); if (r > 4.) discard; gl_FragColor = vec4(a * (1. - r) * exp(-r), 0., 0., 0.); }`,
     }));
     this.splatPts.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.splatPts); this.cam = new THREE.Camera();
 
     // caustics: refract a grid of light onto a plane, brightness = area compression
-    const cg = new THREE.PlaneGeometry(1, 1, ...(LITE ? [340, 212] : [560, 350]));
+    const cg = new THREE.PlaneGeometry(1, 1, ...(LITE ? [long(340), deep(212)] : [long(560), deep(350)]));
     this.causticM = new THREE.ShaderMaterial({
       uniforms: { ...U, uD: { value: 0.5 } }, depthTest: false, side: THREE.DoubleSide, transparent: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,

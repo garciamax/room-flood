@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { ROOM, DOOR, WINDOW, PIPE, DRAIN, SUN, LAYOUT, TOSS } from './config.js';
+import { ROOM, DOOR, WINDOW, PIPE, DRAIN, SUN, DOMAIN, SPREAD, LAYOUT, TOSS } from './config.js';
 import { PROPS } from './props.js';
 import { floodify, U } from './shared.js';
 import { LITE } from './device.js';
@@ -102,8 +102,9 @@ export async function makeKit(scene, renderer) {
   const addDaylight = () => {
     RectAreaLightUniformsLib.init();
     const sun = new THREE.DirectionalLight(); sun.color.copy(U.uSunColor.value); sun.intensity = 1;
-    const L = new THREE.Vector3(...SUN).normalize(); sun.position.copy(L).multiplyScalar(9).add(new THREE.Vector3(0, 1, 0)); sun.target.position.set(0, 1, 0); scene.add(sun, sun.target);
-    sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1536 : 3072); Object.assign(sun.shadow.camera, { left: -6.8, right: 6.8, top: 5.4, bottom: -5.4, near: 0.5, far: 20 }); sun.shadow.bias = LITE ? -0.0008 : -0.0004; sun.shadow.radius = 2.2;
+    const L = new THREE.Vector3(...SUN).normalize(); const mid = new THREE.Vector3(DOMAIN.x + 4 * SPREAD, 1, DOMAIN.z + DOMAIN.d / 2), S = SPREAD;   // the middle of the room
+    sun.position.copy(L).multiplyScalar(9 * S).add(mid); sun.target.position.copy(mid); scene.add(sun, sun.target);
+    sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1536 : 3072); Object.assign(sun.shadow.camera, { left: -6.8 * S, right: 6.8 * S, top: 5.4 * S, bottom: -5.4 * S, near: 0.5, far: 20 * S }); sun.shadow.bias = LITE ? -0.0008 : -0.0004; sun.shadow.radius = 2.2;
     U.uSunShadow.value = sun.shadow.matrix;
     if (w.bars) {                                  // straight down through a grate
       sun.shadow.camera.up.set(0, 0, -1);
