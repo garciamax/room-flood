@@ -29,6 +29,7 @@ const plan = ({ axis, at }, a, b) => (axis === 'x' ? [a, b, ...at] : [...at, a, 
 // Half the height of everything that stands on something here.
 const HALF = {
   ball: 0.111, beachball: 0.2, bigteddy: 0.5561, biplane: 0.0775, boardgame: 0.135, book: 0.0093,
+  boxbot: 0.2195,
   brickblue: 0.0335, brickbox: 0.11, brickgreen: 0.0335, brickred: 0.0335, brickyellow: 0.0335, cubeblue: 0.023,
   cubegreen: 0.023, cubered: 0.023, cubewood: 0.023, cubeyellow: 0.023, cup: 0.0338, dino: 0.1505,
   dollhouse: 0.351, duck: 0.143, firetruck: 0.0874, jackbox: 0.1716, kidchair: 0.265, kidtable: 0.235,
@@ -120,7 +121,9 @@ export default {
     // the far wall: boats, robots, bears, games, cars
     ...far(PLINTH, BACK, ['duck', -4.08], ['duck', -3.55, 0.2]), ...far(B1, 0, ['tugboat', -4.02], ['tugboat', -3.58, 0.1]), ...far(B2, 0, ['tugboat', -4.0, 0.15], ['tugboat', -3.56, BACK]), ...far(B3, BACK, ['beachball', -3.95], ['duck', -3.44, 0.1]),
     ...far(PLINTH, BACK, ['robotbox', -2.88], ['robotbox', -2.62], ['robotbox', -2.36]), ...far(B1, OUT, ['tinrobot', -2.85], ['tinrobot', -2.58, 0.2], ['tinrobot', -2.31]),
-    ...far(B2, BACK, ['robotbox', -2.88], ['robotbox', -2.6], ['robotbox', -2.32]), ...far(B3, 0, ['rocket', -2.8], ['rocket', -2.45, 0.5], ['rocket', -2.12, 0.2]),
+    ...far(B2, BACK, ['robotbox', -2.88], ['robotbox', -2.6], ['robotbox', -2.32]),
+    // the cardboard robot only fits on top; the rockets stand with their fins crosswise to make room
+    ...far(B3, BACK, ['boxbot', -2.86]), ...far(B3, BACK / 4, ['rocket', -2.49], ['rocket', -2.285], ['rocket', -2.08]),
     ...far(PLINTH, BACK, ['plushbear', -1.66], ['plushbear', -1.36], ['plushbear', -1.06]), ...far(B1, BACK, ['penguin', -1.66], ['penguin', -1.35], ['penguin', -1.04]), ...far(B2, BACK, ['plushbear', -1.62, 0.1], ['plushbear', -1.2, -0.1]), ...far(B3, BACK, ['penguin', -1.65], ['plushbear', -1.32], ['penguin', -1.0]),
     ...far(PLINTH, BACK, ['trainbox', -0.42], ['puzzle', 0.08]), ...far(B1, BACK, ['boardgame', -0.44], ['boardgame', 0.0], ['boardgame', 0.0, 0, FAR + 0.1]), ...far(B2, BACK, ['puzzle', -0.48], ['puzzle', -0.08], ['robotbox', 0.24]), ...far(B3, BACK, ['trainbox', -0.42], ['boardgame', 0.1]),
     ...far(PLINTH, 0, ['racecar', 0.75], ['brickbox', 1.27, Math.PI]), ...far(B1, 0, ['trainbox', 0.76, Math.PI], ['racecar', 1.26, 3]), ...far(B2, 0, ['firetruck', 0.76], ['robotbox', 1.12, Math.PI], ['robotbox', 1.4, Math.PI]), ...far(B3, 0, ['racecar', 0.7, 0.1], ['brickbox', 1.26, Math.PI]),
