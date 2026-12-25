@@ -3,9 +3,9 @@ import { ROOM, DOOR, WINDOW, TRAIN } from '../../config.js';
 import { makeKit } from '../../kit.js';
 import { painted, random } from '../../shapes.js';
 import { bead, birch, block, cut, rod } from '../../toys.js';
+import { addTrack } from '../../track.js';
 import { DRESSER, LOFT, MAT, RAIL, SHELF, STAIRS } from './layout.js';
 import { addLoft } from './loft.js';
-import { addTrack } from './railway.js';
 import { chart, drawings, town, wallpaper } from './prints.js';
 
 const flat = (k) => new THREE.Vector2(k, k);

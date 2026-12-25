@@ -1,11 +1,12 @@
-// The toy track: sleepers and two rails along the loop in TRAIN.
+// The toy track: sleepers and two rails along the loop in TRAIN. top: how high the rails are above what the
+// track lies on, base: how high that is.
 import * as THREE from 'three';
-import { painted } from '../../shapes.js';
-import { rails } from '../../rails.js';
+import { painted } from './shapes.js';
+import { rails } from './rails.js';
 
 const GAUGE = 0.0275, SLEEPER = 0.046;
 
-export function addTrack(scene, K, T, top) {
+export function addTrack(scene, K, T, top, base = 0) {
   const path = rails(T), wood = [], steel = [];
   const along = (s, long, y0, y1, across, off, list, tilt = 0) => {
     const p = path.on(s), g = new THREE.BoxGeometry(long, y1 - y0, across).translate(0, (y0 + y1) / 2, off);
@@ -21,5 +22,5 @@ export function addTrack(scene, K, T, top) {
     }
   }
   const g = painted(K, [['#7a4a26', wood], ['#8d959a', steel]], { roughness: 0.45 }, { porous: 0.1 });
-  g.children[0].castShadow = false; scene.add(g);
+  g.position.y = base; g.children[0].castShadow = false; scene.add(g);
 }

@@ -1,8 +1,8 @@
-// Parts that toys are made of: rounded blocks, wheels, cut-out sides, printed labels and letter cubes.
+// Parts that toys are made of: rounded blocks, wheels, cut-out sides, printed labels, letter cubes and bricks.
 // Models look along +x, y up from the floor, in metres.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { lathe, plain } from './shapes.js';
+import { lathe, painted, plain } from './shapes.js';
 
 export const block = (x0, x1, y0, y1, z0, z1, r = 0.004) =>
   new RoundedBoxGeometry(x1 - x0, y1 - y0, z1 - z0, 2, r)
@@ -36,6 +36,27 @@ export const cut = (points, z0, z1, bevel = 0.003) => {
     bevelThickness: bevel, bevelSegments: 2,
   });
   return g.translate(0, 0, z0 + bevel);
+};
+
+// A round body along a line, thick and thin: points [x, y, z, radius] from one end to the other. End on a
+// tiny radius to close it. flat: how wide it is across, against its height.
+export const swept = (points, seg = 48, n = 20, flat = 1) => {
+  const line = (list) => new THREE.CatmullRomCurve3(list, false, 'centripetal');
+  const path = line(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const thick = new THREE.CatmullRomCurve3(points.map((p, i) => new THREE.Vector3(i, p[3], 0)), false, 'catmullrom', 0.3);
+  const g = new THREE.TubeGeometry(path, seg, 1, n), p = g.attributes.position, m = n + 1;
+  for (let i = 0; i <= seg; i++) {
+    const o = path.getPointAt(i / seg), r = Math.max(0.0005, thick.getPoint(path.getUtoTmapping(i / seg)).y);
+    for (let k = i * m; k < (i + 1) * m; k++) {
+      p.setXYZ(k, o.x + (p.getX(k) - o.x) * r, o.y + (p.getY(k) - o.y) * r, o.z + (p.getZ(k) - o.z) * r * flat);
+    }
+  }
+  g.computeVertexNormals(); const q = g.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {                 // no seam where the ring closes
+    a.fromBufferAttribute(q, i * m).add(b.fromBufferAttribute(q, i * m + n)).normalize();
+    q.setXYZ(i * m, a.x, a.y, a.z); q.setXYZ(i * m + n, a.x, a.y, a.z);
+  }
+  return g;
 };
 
 // A tyre with treads, and the hub in it. s: which side is out, 1 or -1.
@@ -103,3 +124,17 @@ export function letterCube(K, { paper, ink, frame }, letters) {
   m.castShadow = m.receiveShadow = true; return new THREE.Group().add(m);
 }
 export const cube = (look, letters) => ({ mass: 0.056, rel: 0.6, make: (K) => letterCube(K, look, letters) });
+
+// A large plastic building brick with two rows of four studs, 13 cm long.
+export const BRICK = { x: 0.064, z: 0.032, h: 0.058, stud: 0.009 };
+export const brick = (color) => ({
+  mass: 0.07, rel: 0.45, make: (K) => {
+    const { x, z, h, stud } = BRICK, list = [block(-x, x, 0, h, -z, z, 0.002)];
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) {
+      list.push(upright(0.0095, stud + 0.002, (i - 1.5) * 0.032, h + stud / 2 - 0.001, s * 0.016, 20));
+    }
+    return painted(K, [[color, list]], { roughness: 0.22 });
+  },
+  // without the studs, which sink into the brick on top
+  parts: parts([0, (BRICK.h + BRICK.stud) / 2, 0], [-BRICK.x, BRICK.x, 0, BRICK.h, -BRICK.z, BRICK.z]),
+});
