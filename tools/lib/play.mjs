@@ -36,6 +36,13 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}
     const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await page.evaluate('tool.sizes()')).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
     for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS)})`)) F.check(half, `throwing "${n}" would fail: ${why}`);
+    if (L.BELL) {                                  // someone at the rope presses E: it swings, strikes, and makes its sound without errors
+      const [rx, rz] = L.BELL.rope, [at, swing, rung] = await page.evaluate(`(() => {
+        tool.fresh(); tool.look(${rx}, 1.6, ${rz - 1.5}, Math.PI, 0); tool.go(0.1); const at = flood.game.looked(), { bell } = flood.game; let swing = 0, rung = 0;
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+        for (let i = 0; i < 180; i++) { tool.go(1 / 45); swing = Math.max(swing, Math.abs(bell.angle)); rung += bell.strikes.length; } return [at, swing, rung]; })()`);
+      F.check(at === 'bell', `looking at the bell rope, the game sees ${at}`); F.check(swing > 0.4 && rung > 1, `E at the rope swings the bell to ${swing.toFixed(2)} rad and strikes ${rung} times`);
+    }
     { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     trouble(F, page);

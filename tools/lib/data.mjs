@@ -6,7 +6,7 @@ import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'GRID'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -52,6 +52,11 @@ export function checkRoomData(id) {
     const path = rails(T), off = cars.filter(([, [x, , z]]) => { const p = path.on(path.near(x, z)); return Math.hypot(p.x - x, p.z - z) > 0.01; });
     F.check(!off.length, `${where}: not on the rails: ${off.map(([k]) => k).join(', ')}`);
     F.check([-1, 1].every((s) => inside(T.at[0] + s * T.half[0], T.at[1] + s * T.half[1], 0.1)), `${where}: TRAIN runs into a wall`);
+  }
+  if (L.BELL) {
+    const { prop, arm, rope } = L.BELL, hung = L.LAYOUT.filter(([k]) => k === prop);
+    F.check(hung.length === 1 && hung[0][2] === 0 && !L.TOSS.includes(prop), `${where}: BELL.prop must be in LAYOUT once, with 0 as its turn, and not in TOSS`);
+    F.check(arm > 0 && nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3], `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1]`);
   }
   for (const f of L.FIXTURES ?? []) { F.check(f.id && f.spots?.every((s) => nums(s, 4)) && f.say?.length === 2, `${where}: fixture "${f.id}" needs spots [x,y,z,reach] and two texts in say`); if (f.well) F.check((L.BASINS ?? []).some((b) => b.id === f.id), `${where}: fixture "${f.id}" wells up in a basin that does not exist`); }
   for (const b of L.BASINS ?? []) F.check(b.floor < b.fill && b.fill < b.rim, `${where}: basin "${b.id}" needs floor < fill < rim`);

@@ -102,7 +102,10 @@ export async function makeKit(scene, renderer) {
   const addDaylight = () => {
     RectAreaLightUniformsLib.init();
     const sun = new THREE.DirectionalLight(); sun.color.copy(U.uSunColor.value); sun.intensity = 1;
-    const L = new THREE.Vector3(...SUN).normalize(); const mid = new THREE.Vector3(DOMAIN.x + 4 * SPREAD, 1, DOMAIN.z + DOMAIN.d / 2), S = SPREAD;   // the middle of the room
+    // The middle of the room, and how much larger than usual its shadows reach. A tower is higher than it is wide.
+    const tall = h > 6, S = tall ? Math.max(SPREAD, h / 6) : SPREAD;
+    const L = new THREE.Vector3(...SUN).normalize();
+    const mid = new THREE.Vector3(DOMAIN.x + 4 * SPREAD, tall ? h / 2 : 1, DOMAIN.z + DOMAIN.d / 2);
     sun.position.copy(L).multiplyScalar(9 * S).add(mid); sun.target.position.copy(mid); scene.add(sun, sun.target);
     sun.castShadow = true; sun.shadow.mapSize.setScalar(LITE ? 1536 : 3072); Object.assign(sun.shadow.camera, { left: -6.8 * S, right: 6.8 * S, top: 5.4 * S, bottom: -5.4 * S, near: 0.5, far: 20 * S }); sun.shadow.bias = LITE ? -0.0008 : -0.0004; sun.shadow.radius = 2.2;
     U.uSunShadow.value = sun.shadow.matrix;

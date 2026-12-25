@@ -6,6 +6,7 @@ import { inset, bowl } from './basins.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
 const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does not count towards the level
+const HEAD = FLOOD.behind > DOOR.y1;            // it stands higher behind the door than the door is
 const over = ({ box: b, round: r }, x, z) => (r ? Math.hypot(x - r[0], z - r[1]) < r[2] : x > b[0] && x < b[1] && z > b[2] && z < b[3]);
 
 export class WaterSim {
@@ -347,7 +348,8 @@ export class WaterSim {
       // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.
       const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && (inside ? this.cup[c] > 0 : !this.apart(c)) && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
       flag[c] = on ? 1 : 0;
-      texA[q] = on ? b[c] + h[c] : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
+      let top = b[c] + h[c]; if (HEAD && i >= this.iDoor) top = Math.min(top, Math.max(DOOR.y1, this.level));   // the passage has a roof
+      texA[q] = on ? top : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
     }
     for (let it = 1; it <= 3; it++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       const c = i + j * NX; if (flag[c] || (!inside && this.apart(c))) continue;

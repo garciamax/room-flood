@@ -43,6 +43,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/shapes.js`, `src/timber.js`, `src/rock.js`: helpers for building things in code: collision shapes and geometry, sawn wood, hewn rock with a coal seam
 - `src/toys.js`, `src/wagon.js`: helpers for toys: wheels, rounded blocks, letter cubes, printed labels, what the train's wagons share
 - `src/train.js`, `src/rails.js`: a toy train on a loop of track: a room asks for it with TRAIN in its layout
+- `src/bell.js`: a bell that swings from a beam, with its clapper and rope: a room asks for it with BELL in its layout
 - `src/tank.js`: the Panzer VIII Maus, as the die-cast toy in the kids room and at its real size in the hangar
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long

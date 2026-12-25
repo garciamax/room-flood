@@ -1,4 +1,9 @@
-// Everything you hear is filtered noise.
+// Everything you hear is filtered noise, except the bell.
+// The tones of a bell of half a ton: pitch, loudness, and seconds until it has died away.
+const TONES = [
+  [208, 0.5, 9], [415, 0.55, 5.5], [496, 0.5, 4.5], [622, 0.22, 3], [830, 0.6, 2.6],
+  [1245, 0.28, 1.5], [1690, 0.16, 0.9], [2230, 0.1, 0.5],
+];
 export class Sound {
   start() {
     if (this.c) { this.c.resume(); return; }
@@ -16,6 +21,20 @@ export class Sound {
     for (const [type, freq, q, vol, len] of [['lowpass', 150, 3, 1.6, 0.3], ['bandpass', 1150, 22, 1.1, 0.5]]) {
       const s = c.createBufferSource(); s.buffer = this.buf; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = c.createGain(); g.gain.setValueAtTime(Math.min(1, p * 0.4) * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(this.lp); s.start(t, Math.random() * 3, len);
+    }
+  }
+  // power: 0 to 1. wet: how much of it is in the water, which makes it lower, softer and short.
+  bell(power, wet = 0) {
+    if (!this.c) return; const c = this.c, t = c.currentTime, dull = Math.min(1, wet * 3);
+    for (const [f, loud, last] of TONES) {
+      const long = last * (1 - 0.85 * dull), bright = (f > 1000 ? power : 1) * (1 - 0.5 * dull);
+      const g = c.createGain(); g.connect(this.lp);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3 * power * loud * bright, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      for (const beat of [0, f * 0.0016]) {        // never quite round, so every tone beats
+        const o = c.createOscillator(); o.frequency.value = (f + beat) * (1 - 0.2 * dull);
+        o.connect(g); o.start(t); o.stop(t + long);
+      }
     }
   }
   splash(p) {

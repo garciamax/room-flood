@@ -125,7 +125,7 @@ export class Physics {
       B.wet = wet;
       // The wave gets a fifth of the energy it falls with. The rest goes into spray, or stays with it.
       if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad, energy: 0.1 * B.mass * (lv.x ** 2 + lv.y ** 2 + lv.z ** 2) });
-      B.rb.setAngularDamping(0.3 + wet * 1.6);
+      B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6);
     }
     for (const B of this.bodies) if (B.rail) { B.rb.setLinvel({ x: B.rb.linvel().x, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); }   // hands set a velocity outright, which a locked axis does not stop
     this.world.timestep = dt; this.world.step();

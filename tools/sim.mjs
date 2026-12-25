@@ -34,7 +34,7 @@ F.check(!apart.length, `water and collisions disagree about the floor in ${apart
 const missing = [...new Set([...LAYOUT.map(([k]) => k), ...TOSS])].filter((k) => !SIZES[k]);
 if (!F.check(!missing.length, `the size of ${missing.join(', ')} is not known: npm run prop-sizes`)) { console.log(JSON.stringify(F)); process.exit(0); }
 const half = new Map(Object.entries(SIZES).map(([k, s]) => [k, new THREE.Vector3(...s)]));
-const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), quiet = { start() {}, splash() {}, knock() {} }; camera.add(nozzle);
+const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), quiet = { start() {}, splash() {}, knock() {}, bell() {} }; camera.add(nozzle);
 const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (name) => ({ mesh: new THREE.Group(), half: half.get(name) }) };
 const game = createGame({ sim, phys, room: room3d, camera, sound: quiet, nozzle }), { S, now, player, drops } = game;
 const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; if (game.train) S.train = false; now.valve = 0; };
@@ -97,10 +97,14 @@ F.note('drained s', round(drained, 0));
   F.check(!far.length, `0.3 s after a reset ${far.map((k) => `${k} is ${b[k].toFixed(3)}, in a room just opened ${opened[k].toFixed(3)}`).join(', ')}`); }
 
 // The pipe and the taps: do they pour, stop when turned off, and stop at their level? Water in the air counts too.
-{ const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t) => { const v = all(); run(t); return all() - v; };
+{ const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t, count = all) => { const v = count(); run(t); return count() - v; };
+  // At the end only what is poured counts: things still rising through deep water push it aside, which looks like more water.
+  let landed = 0; const add = sim.addWater, poured = () => { let v = landed; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
+  sim.addWater = (x, z, v, ...more) => { landed += v; add.call(sim, x, z, v, ...more); };
   game.reset(); run(1); const on = gain(4); F.check(on > 0.02, `with the pipe open only ${on.toFixed(3)} m3 came in 4 s`); F.note('pipe l/s', round(on * 250, 0));
   game.toggle('pipe'); run(2); const shut = gain(3); F.check(shut < on * 0.05, `with the pipe shut ${shut.toFixed(3)} m3 still came in 3 s`);
-  if (FLOOD.pipe < FLOOD.max) { game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(1); const more = gain(3); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); } }
+  if (FLOOD.pipe < FLOOD.max) { game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(1); const more = gain(3, poured); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); }
+  sim.addWater = add; }
 
 // The toy train: it drives round, stops when switched off, floats off its rails, and a reset puts it back.
 if (game.train) { const { train } = game, on = () => train.cars.filter((c) => c.on).length, all = train.cars.length, gone = () => Math.max(...train.cars.map(({ b, back }) => { const p = train.path.on(train.s - back); return Math.hypot(p.x - b.pos.x, p.z - b.pos.z); }));
@@ -109,6 +113,24 @@ if (game.train) { const { train } = game, on = () => train.cars.filter((c) => c.
   S.train = false; run(2); const s = train.s; run(1); F.check(train.s === s, 'the train rolls on after it was switched off');
   S.train = true; for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 0.4) sim.h[c] = 0.4 - sim.b[c]; run(4); F.check(!on(), `in 40 cm of water ${on()} of ${all} cars are still on the rails`);
   game.reset(); F.check(on() === all && gone() < 1e-3, 'a reset does not put the train back on its rails'); F.note('train lap s', round(lap, 0)); }
+
+// The bell: hangs still, one pull makes it strike, more pulls never turn it over, a thrown crate sounds it, and it stays on its axle.
+if (game.bell) {
+  const { bell } = game, { body, arm } = bell, [hx, hy, hz] = body.home.pos; let most = 0, slip = 0, rung = 0;
+  const swing = (t) => run(t, () => {
+    rung += bell.strikes.length; most = Math.max(most, Math.abs(bell.angle));
+    const a = bell.angle; slip = Math.max(slip, Math.hypot(body.pos.x - hx - arm * Math.sin(a), body.pos.y - hy - arm * (1 - Math.cos(a)), body.pos.z - hz)); return false;
+  });
+  game.reset(); off(); swing(3); F.check(!rung && most < 0.02, `left alone, the bell swings ${most.toFixed(2)} rad and strikes ${rung} times`);
+  game.toggle('bell'); swing(6); F.check(rung >= 3, `after one pull the bell strikes only ${rung} times in 6 s`); F.note('strikes a pull', rung);
+  for (let i = 0; i < 12; i++) { game.toggle('bell'); swing(0.7); } F.check(most > 0.7 && most < 1.25, `pulled 12 times, the bell swings to ${most.toFixed(2)} rad, it should be about 1`);
+  F.check(slip < 0.03, `the bell comes ${(slip * 100).toFixed(1)} cm off its axle`);
+  game.reset(); off(); run(1); F.check(Math.abs(bell.angle) < 0.02, 'the bell still swings after a reset');
+  rung = 0; phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [hx - 1.15, hy, hz], name: 'crate', spawned: true, vel: { x: 6, y: 0.5, z: 0 } }); swing(1); F.check(rung > 0, 'a crate thrown at the bell makes no sound');
+  // Hand it about by its lip: it may swing, but it stays up there.
+  game.reset(); off(); player.held = body; body.rb.setGravityScale(0, true); slip = 0; const own = player.step; player.step = () => { camera.position.set(hx + 1.3, hy, hz + 0.9); camera.rotation.set(0, 0.6, 0, 'YXZ'); }; swing(3); game.drop(); player.step = own; swing(3);
+  F.check(slip < 0.12, `pulled by hand, the bell comes ${(slip * 100).toFixed(0)} cm off its axle`); game.reset();
+}
 
 // Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.
 { const spots = [], bad = [], throwOne = (x, y, z, yaw) => {
