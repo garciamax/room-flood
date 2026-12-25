@@ -33,7 +33,8 @@ export function checkRoomData(id) {
   const W = L.WINDOW, P = L.PIPE, J = P?.jet, some = (...v) => v.every(Number.isFinite), G = L.LIGHT;
   F.check(some(W.x0, W.x1) && W.x0 < W.x1 && (W.bars ? some(W.z0, W.z1, W.y, W.top) && W.z0 < W.z1 && W.top > W.y : some(W.y0, W.y1, W.z) && W.y0 < W.y1), `${where}: WINDOW must be x0,x1,y0,y1,z, or for a grate bars,x0,x1,z0,z1,y,top`);
   F.check(some(G.exposure, G.under, G.ambient) && G.exposure > 0 && G.under > 0, `${where}: LIGHT needs exposure, under and ambient`);
-  F.check(!P || (some(P.x, P.z) && (nums(P.wheel, 3) || some(P.valve)) && (nums(J?.from, 3) || some(P.burst))), `${where}: PIPE needs x, z, a wheel or valve to turn, and burst or jet.from where the water comes out`);
+  F.check(!P || (some(P.x, P.z) && (nums(P.wheel, 3) || some(P.valve)) && (nums(J?.from, 3) || some(P.burst) || P.heads)), `${where}: PIPE needs x, z, a wheel or valve to turn, and burst, jet.from or heads where the water comes out`);
+  F.check(!P?.heads || (P.heads.length && P.heads.every((p) => nums(p, 3) && inside(p[0], p[2]) && p[1] > FLOOD.pipe && p[1] < R.h)), `${where}: every one of PIPE.heads must be [x,y,z] under the ceiling and above the level FLOOD.pipe`);
   F.check(P || L.FIXTURES?.length, `${where}: no water comes in: it needs a PIPE or FIXTURES`);
   F.check(!L.PROBE || (nums(L.PROBE, 3) && inside(L.PROBE[0], L.PROBE[2], 0.2)), `${where}: PROBE must be a point inside the room`);
   F.check(inside(DRAIN.x, DRAIN.z, DRAIN.r), `${where}: DRAIN is outside the room`);

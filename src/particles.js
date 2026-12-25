@@ -35,6 +35,17 @@ export class Particles {
     }
   }
 
+  // A sprinkler head: drops thrown out sideways from a plate, so they fall as an umbrella.
+  umbrella([x, y, z], { out, down, flow, rate, size }, dt, id) {
+    if (LITE) { rate *= 0.6; size *= 1.15; }
+    const want = rate * dt + (this.carry[id] || 0), n = want | 0; this.carry[id] = want - n;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, s = out * Math.sqrt(Math.random()), v = down * (0.8 + Math.random() * 0.4);
+      const vx = Math.cos(a) * s, vz = Math.sin(a) * s, t = Math.random() * dt;
+      this.add(x + vx * t, y - v * t, z + vz * t, vx, -v, vz, size * (0.6 + Math.random() * 0.8), (flow * dt) / n);
+    }
+  }
+
   crown(x, y, z, power, n) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, r = 0.06 + Math.random() * 0.12 * power, s = (0.4 + Math.random()) * power;

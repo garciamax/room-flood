@@ -161,8 +161,15 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   const J = { rise: 0.22, side: 0.12, speed: 6.2, spread: 0.2, flow: 0.16, rate: 3200, size: 0.0095, mouth: 0, mist: 0.3, ...PIPE?.jet };
   const [jx, jy, jz] = J.dir ?? [1, J.rise, J.side], jetFrom = J.from ?? (PIPE ? [PIPE.x + 0.05, PIPE.burst, PIPE.z] : []);
   const jetD = new THREE.Vector3(), jetP = new THREE.Vector3(), jetW = {};
+  // Sprinklers: the pipe ends in many heads under the ceiling, and they share its flow. Those under water stop.
+  const R = { out: 2.6, down: 1.2, flow: 0.2, rate: 6000, size: 0.0072, ...PIPE?.rain };
+  const rain = (dt) => {
+    const dry = PIPE.heads.filter(([, y]) => y > sim.level + 0.05), share = now.valve / PIPE.heads.length;
+    dry.forEach((p, i) => drops.umbrella(p, { ...R, flow: R.flow * share, rate: R.rate * share }, dt, `head${i}`));
+  };
   const pour = (dt) => {
     if (!PIPE) return; room.valve.rotation.z = now.valve * 5; if (now.valve <= 0.05 || sim.level >= FLOOD.pipe) return;
+    if (PIPE.heads) { rain(dt); return; }
     const t = U.uTime.value; jetD.set(jx, jy + Math.sin(t * 7) * 0.02, jz + Math.sin(t * 5.3) * 0.03).normalize();
     let force = J.speed * now.valve; jetP.set(...jetFrom);
     if (jy > jx) {                                  // straight up, it still breaks through the water above it
