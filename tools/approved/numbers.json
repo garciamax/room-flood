@@ -135,5 +135,16 @@
   "flooded s": 28,
   "drained s": 46,
   "pipe l/s": 191
+ },
+ "beerbar": {
+  "triangles": 1202868,
+  "draw calls": 631,
+  "download MB": 14.4,
+  "walkable m2": 34.8,
+  "taps run over s": 4,
+  "flooded s": 28,
+  "drained s": 43,
+  "pipe l/s": 250,
+  "phone MB": 11.7
  }
 }
