@@ -10,7 +10,7 @@ import { openRoom, savePicture } from './lib/game.mjs';
 import { desk } from './lib/compare.mjs';
 import { OUT, PROPS, ROOT, layoutOf, pickRooms } from './lib/util.mjs';
 
-const args = process.argv.slice(2), num = (k) => { const i = args.indexOf(k); return i < 0 ? 0 : Number(args.splice(i, 2)[1]); }, door = num('--door'), fill = num('--fill'), wait = num('--wait'), cut = num('--plan'), li = args.indexOf('--lite'); if (li >= 0) args.splice(li, 1);
+const args = process.argv.slice(2), num = (k) => { const i = args.indexOf(k); return i < 0 ? 0 : Number(args.splice(i, 2)[1]); }, door = num('--door'), fill = num('--fill'), wait = num('--wait'), cut = num('--plan'), toolId = num('--tool'), hold = num('--use'), li = args.indexOf('--lite'); if (li >= 0) args.splice(li, 1);
 const ci = args.indexOf('--cost'), list = ci >= 0; if (list) args.splice(ci, 1);
 const pi = args.indexOf('--prop'), props = pi < 0 ? [] : (args.splice(pi, 2)[1] ?? '').split(',');
 if (pi >= 0 && props.some((n) => !PROPS[n])) { console.error('--prop takes names from src/props.js'); process.exit(2); }
@@ -37,7 +37,7 @@ if (cut) {
   savePicture(path.join(OUT, 'plan.png'), p.url); console.log(`.check/plan.png: ${room} from above`);
   if (!views.length) { const bad = page.errors; await page.close(); if (bad.length) console.log(`FAIL  ${bad.join(' | ')}`); process.exit(bad.length ? 1 : 0); }
 }
-for (const [i, v] of views.entries()) { const p = await page.evaluate(`(() => { tool.look(${v}); tool.go(0.03); return tool.picture(); })()`); cost.push(p.cost); savePicture(path.join(OUT, `shot-${i}.png`), p.url); if (i % 2) rows.at(-1).push([v, `shot-${i}.png`]); else rows.push([[v, `shot-${i}.png`]]); }
+for (const [i, v] of views.entries()) { const p = await page.evaluate(`(() => { tool.look(${v}); ${toolId ? `flood.pick(${toolId});` : ''} ${hold ? `flood.S.lmb = true; tool.go(${hold});` : 'tool.go(0.03);'} const r = tool.picture(); flood.S.lmb = false; return r; })()`); cost.push(p.cost); savePicture(path.join(OUT, `shot-${i}.png`), p.url); if (i % 2) rows.at(-1).push([v, `shot-${i}.png`]); else rows.push([[v, `shot-${i}.png`]]); }
 if (list) {
   const heavy = await page.evaluate(`(() => {
     const all = [], at = (o) => { const e = o.matrixWorld.elements; return [e[12], e[13], e[14]].map((v) => v.toFixed(1)).join(' '); };

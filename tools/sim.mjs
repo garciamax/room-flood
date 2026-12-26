@@ -200,6 +200,18 @@ if (game.cell) {
   const own = player.step, every = Math.ceil(spots.length / 40); for (const p of spots.filter((_, i) => i % every === 0)) throwOne(...p); throwOne(START.pos[0], START.pos[1] + 0.72, START.pos[2], START.yaw); player.step = own;
   F.check(!bad.length, `throwing: ${bad.slice(0, 3).join('; ')}`); }
 
+// The bucket: pours endlessly while held, adds water, stops when released, and resets upright.
+{ let landed = 0; const add = sim.addWater;
+  const poured = () => { let v = landed; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
+  sim.addWater = (x, z, v, ...more) => { landed += v; add.call(sim, x, z, v, ...more); };
+  game.reset(); off(); game.pick(4); S.playing = S.lmb = true;
+  const a = poured(); run(2); const b = poured(); run(2); const c = poured();
+  F.check(b - a > 0.15, `pouring from the bucket added only ${(b - a).toFixed(3)} m3 in 2 s`);
+  F.check(c - b > 0.15, `the bucket ran dry: only ${(c - b).toFixed(3)} m3 in the next 2 s`);
+  S.lmb = false; run(1.5); const d = poured(); run(1.5); const e = poured();
+  F.check(e - d < 0.005, `after releasing the bucket ${(e - d).toFixed(3)} m3 still poured`);
+  sim.addWater = add; S.playing = false; game.reset(); F.check(now.bucket === 0, `reset left bucket tilt at ${now.bucket}`); }
+
 // A swimmer whom the water leaves on, under or beside open steps and shelves.
 game.reset(); off(); run(0.2);
 { const tight = () => {

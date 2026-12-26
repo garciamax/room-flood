@@ -67,18 +67,18 @@ html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .touch :is(#tools,#switches){display:flex;flex:1 1 100%;gap:2px;padding:3px;background:var(--glass);border-radius:10px}
 .touch #level{order:3}
 .touch #level b{font-size:30px}
-.touch #hud :is(#tools,#switches) button{flex:1;min-width:0;min-height:42px;padding:0 9px;background:none;touch-action:manipulation}
+.touch #hud :is(#tools,#switches) button{flex:1;min-width:0;min-height:42px;padding:0 6px;background:none;touch-action:manipulation}
 .touch #hud #switches button{padding:0 5px}
 @media (max-width:380px){.touch #hud #switches{gap:0;font-size:13px}}
 .touch #hud :is(#tools,#switches) button[aria-pressed=true]{background:var(--accent);color:#14181a}
 .touch #hud :is(#tools,#switches) button:not([aria-pressed=true]){color:var(--ink)}
 .touch #hud #prompt{top:auto;bottom:calc(var(--b) + 172px);pointer-events:auto;min-height:44px;padding:0 18px;border-radius:22px;background:var(--glass);text-shadow:none}
 @media (orientation:landscape) and (min-width:640px){
-  .touch #hud{flex-wrap:nowrap;align-items:flex-start}
+  .touch #hud{flex-wrap:nowrap;align-items:flex-start;gap:6px 8px}
   .touch #hud #prompt{bottom:calc(var(--b) + 10px)}
   .touch #level{order:0;margin-right:auto}
   .touch :is(#tools,#switches){flex:0 1 auto}
-  .touch #hud #switches button{flex:1 0 auto;padding:0 9px}
+  .touch #hud :is(#tools,#switches) button{flex:1 0 auto;padding:0 7px}
 }
 @media (orientation:landscape) and (max-height:500px){
   .touch #cover{padding:16px max(24px,env(safe-area-inset-left));background:#0b1113b8}

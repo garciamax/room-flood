@@ -40,23 +40,61 @@ async function boot() {
   for (const [r1, r2, l, z, m] of [[0.012, 0.021, 0.13, -0.09, nm], [0.026, 0.026, 0.03, -0.015, nm], [0.021, 0.021, 0.5, 0.25, hm]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 24), m); c.rotation.x = -Math.PI / 2; c.position.z = z; nozzle.add(c); }
   nozzle.position.set(0.2, -0.17, -0.38); camera.add(nozzle);
 
-  const game = createGame({ sim, phys, room, camera, sound, nozzle, changed: () => paint() }), { S, key, now, player, drops, taps, toggle, pick, drop } = game;
+  // endless water bucket in the player's hand
+  const bucket = new THREE.Group(), bucketBody = new THREE.Group();
+  const bm = floodify(new THREE.MeshStandardMaterial({ color: 0x9aa4ac, metalness: 0.78, roughness: 0.34 }), { porous: 0 });
+  const bw = floodify(new THREE.MeshStandardMaterial({ color: 0x163842, roughness: 0.04, metalness: 0.28 }), { porous: 0 });
+  const bg = floodify(new THREE.MeshStandardMaterial({ color: 0x9c6b3e, roughness: 0.72 }), { porous: 0 });
+  const prof = [
+    [0, -0.1], [0.072, -0.1], [0.074, -0.094], [0.073, -0.088],
+    [0.081, -0.025], [0.083, -0.02], [0.082, -0.015],
+    [0.091, 0.045], [0.093, 0.05], [0.092, 0.055],
+    [0.098, 0.094], [0.103, 0.098], [0.102, 0.103], [0.096, 0.103], [0.093, 0.098],
+    [0.091, 0.085], [0.068, -0.092], [0, -0.092],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  bucketBody.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 32), bm));
+  const surface = new THREE.Mesh(new THREE.CircleGeometry(0.089, 24), bw);
+  surface.rotation.x = -Math.PI / 2; surface.position.y = 0.074; bucketBody.add(surface);
+  for (const s of [-1, 1]) {
+    const lug = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.022, 0.016), bm);
+    lug.position.set(s * 0.099, 0.088, 0); bucketBody.add(lug);
+  }
+  const bail = new THREE.Group(); bail.position.set(0, 0.09, 0); bail.rotation.x = 1.95;
+  bail.add(new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.0036, 8, 24, Math.PI), bm));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.062, 12), bg);
+  grip.rotation.z = Math.PI / 2; grip.position.y = 0.104; bail.add(grip);
+  bucketBody.add(bail);
+  const bucketLip = new THREE.Object3D(); bucketLip.position.set(-0.045, 0.098, -0.087); bucketBody.add(bucketLip);
+  bucket.add(bucketBody); bucket.position.set(0.25, -0.22, -0.46); camera.add(bucket);
+  const bucketCtl = {
+    lip: bucketLip,
+    pose(k) {
+      const e = k * k * (3 - 2 * k);
+      bucketBody.position.set(-0.04 * e, 0.05 * e, -0.04 * e);
+      bucketBody.rotation.set(0.16 - 1.02 * e, 0, 0.06 + 0.52 * e);
+      surface.position.y = 0.074 + 0.014 * e;
+      surface.scale.setScalar(1 + 0.025 * e);
+    },
+  };
+  bucketCtl.pose(0);
+
+  const game = createGame({ sim, phys, room, camera, sound, nozzle, bucket: bucketCtl, changed: () => paint() }), { S, key, now, player, drops, taps, toggle, pick, drop } = game;
   const pipe = new Pipeline(renderer, scene, camera, sim, drops); pipe.setEnv(cube.texture); if (room.glass) pipe.setGlass(room.glass);
   const tick = (dt) => { game.tick(dt); gpu.update(dt, [drops.splats, phys.splats]); };
   const reset = () => { game.reset(); gpu.clear(); };
 
   // --- interface
-  const TOOLS = ['Hands', 'Hose', 'Splash', 'Toss'], VERBS = ['Grab', 'Spray', 'Splash', 'Toss'], SW = [['F', NAMES.door[0], 'door', NAMES.door[1]], ['P', NAMES.pipe[0], 'pipe', NAMES.pipe[1]], ['G', 'Floor drain', 'drain', 'Drain'], ['T', 'Slow motion', 'slow', 'Slow'], ['R', 'Reset', () => reset(), 'Reset'], ['M', 'Other rooms', () => { location.href = menuURL(); }, 'Rooms']];
+  const TOOLS = ['Hands', 'Hose', 'Splash', 'Toss', 'Bucket'], VERBS = ['Grab', 'Spray', 'Splash', 'Toss', 'Pour'], SW = [['F', NAMES.door[0], 'door', NAMES.door[1]], ['P', NAMES.pipe[0], 'pipe', NAMES.pipe[1]], ['G', 'Floor drain', 'drain', 'Drain'], ['T', 'Slow motion', 'slow', 'Slow'], ['R', 'Reset', () => reset(), 'Reset'], ['M', 'Other rooms', () => { location.href = menuURL(); }, 'Rooms']];
   const btn = (box, k, label, fn, short = label) => { const b = document.createElement('button'); b.innerHTML = `<kbd>${k}</kbd><span class="long">${label}</span><span class="short">${short}</span>`; b.onclick = () => { fn(); b.blur(); }; box.append(b); return b; };
   const tb = TOOLS.map((t, i) => btn($('#tools'), i + 1, t, () => pick(i))), sb = SW.map(([k, l, p, s]) => btn($('#switches'), k, l, () => (typeof p === 'string' ? toggle(p) : p()), s));
-  const paint = () => { tb.forEach((b, i) => b.setAttribute('aria-pressed', i === S.tool)); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; hudT = 0; };
+  const paint = () => { tb.forEach((b, i) => b.setAttribute('aria-pressed', i === S.tool)); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0; };
   const gate = NAMES.door[1].toLowerCase();
   let hudT = 0, hover = null;
 
   // --- input
   addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey) return; key[e.code] = true; if (!S.playing) { if (e.code === 'Enter' && !$('#play').hidden) play(); return; }
-    if (/^Digit[1-4]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
+    if (/^Digit[1-5]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
     if (e.code === 'KeyE') { const it = game.looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
   });
   addEventListener('keyup', (e) => { key[e.code] = false; }); addEventListener('blur', () => { for (const k in key) key[k] = false; S.lmb = false; });
@@ -68,7 +106,7 @@ async function boot() {
   canvas.addEventListener('mousedown', (e) => { if (!S.playing || S.touch) return; if (!document.pointerLockElement && !S.noLock) { lock(); return; } if (e.button === 0) { S.lmb = true; game.press(); } else if (e.button === 2) { if (player.held) drop(8); else S.look = true; } });
   addEventListener('mouseup', (e) => { if (S.touch) return; if (e.button === 0) { S.lmb = false; drop(); } else S.look = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousemove', (e) => { if (!S.playing || !(document.pointerLockElement || S.look)) return; player.yaw -= e.movementX * 0.0021; player.pitch = clamp(player.pitch - e.movementY * 0.0021, -1.54, 1.54); player.look(); });
-  addEventListener('wheel', (e) => { if (S.playing) pick((S.tool + (e.deltaY > 0 ? 1 : 3)) % 4); }, { passive: true });
+  addEventListener('wheel', (e) => { if (S.playing) pick((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: true });
 
 
   // --- touch (follows whatever was used last, so a laptop with a touchscreen gets both)
@@ -85,7 +123,9 @@ async function boot() {
   const pace = new Pace(Math.min(devicePixelRatio, GPU.weak ? 1 : 1.5), LITE ? 0.55 : 0.7);
   const resize = () => { const quality = pace.quality, w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(1); renderer.setSize(Math.round(w * quality), Math.round(h * quality), false); camera.aspect = w / h;
     const d = Math.PI / 180, half = Math.max(Math.tan(36 * d), Math.min(Math.tan(46 * d), Math.tan(26 * d) / camera.aspect)); camera.fov = (2 * Math.atan(half)) / d;   // upright phones see taller, not narrower
-    nozzle.position.x = Math.min(0.2, 0.38 * half * camera.aspect * 0.72); camera.updateProjectionMatrix(); pipe.resize(w * quality, h * quality); };
+    nozzle.position.x = Math.min(0.2, 0.38 * half * camera.aspect * 0.72);
+    bucket.position.x = Math.min(0.25, 0.46 * half * camera.aspect * 0.68);
+    camera.updateProjectionMatrix(); pipe.resize(w * quality, h * quality); };
   addEventListener('resize', resize); resize(); paint();
 
   // Too slow even with fewer pixels: before play just restart with the lighter picture, later ask first.
@@ -99,8 +139,8 @@ async function boot() {
     S.ms += (Math.min(ms, 3000) - S.ms) * 0.05;
     if (!document.hasFocus()) pace.clear(); else if (pace.frame(ms, time)) resize();
     if (pace.stuck && CAN_LIGHTEN) offer();
-    sound.under(pipe.under); sound.set('jet', (PIPE ? now.valve : taps.loud * 0.7) * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('rush', clamp(now.door * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', now.drain * (sim.volume > 0.05 ? 0.5 : 0));
-    if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = S.tool === 1 && S.lmb && !S.touch ? null : game.looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? game.aim()?.body : null;
+    sound.under(pipe.under); sound.set('jet', (PIPE ? now.valve : taps.loud * 0.7) * 0.22); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('pour', S.lmb && S.tool === 4 && now.bucket > 0.15 ? 0.28 * now.bucket : 0); sound.set('rush', clamp(now.door * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', now.drain * (sim.volume > 0.05 ? 0.5 : 0));
+    if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = (S.tool === 1 || S.tool === 4) && S.lmb && !S.touch ? null : game.looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? game.aim()?.body : null;
       $('#prompt').textContent = hover ? (S.touch ? '' : 'E: ') + { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain', train: `${S.train ? 'Stop' : 'Start'} the train`, bell: 'Ring the bell', cell: CELL?.say[+S.cell], door: `${S.door ? 'Close' : 'Open'} the ${gate}`, ...Object.fromEntries(FIXTURES.map((f) => [f.id, f.say[+S[f.id]]])) }[hover] : player.held ? (S.touch ? 'Put down' : 'Right-click to throw') : h && !S.touch ? 'Hold to carry' : '';
       $('#use').textContent = player.held ? 'Throw' : VERBS[S.tool]; $('#use').classList.toggle('idle', S.tool === 0 && !player.held && !h); $('#dive').hidden = !player.swim; $('#up').textContent = player.swim ? 'Up' : 'Jump'; }
   };

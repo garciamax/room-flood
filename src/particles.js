@@ -35,6 +35,30 @@ export class Particles {
     }
   }
 
+  // A wide sheet pouring over the curved lip of a bucket.
+  pour(p, dir, right, width, speed, spread, flow, dt, rate = 2600, size = 0.015, mist = 0.14, id = 'bucket') {
+    if (LITE) { rate *= 0.6; size *= 1.15; }
+    const want = rate * dt + (this.carry[id] || 0), n = want | 0; this.carry[id] = want - n;
+    if (!n) return;
+    const vol = (flow * dt) / n;
+    for (let i = 0; i < n; i++) {
+      const u = (Math.random() + Math.random() - 1) * width * 0.5;
+      const back = (u * u) / (width * 0.5 + 0.05);
+      const s = speed * (0.85 + Math.random() * 0.3), t = Math.random() * dt;
+      const vx = dir.x * s + right.x * (u * 1.4) + rnd(spread);
+      const vy = dir.y * s - 0.35 + rnd(spread);
+      const vz = dir.z * s + right.z * (u * 1.4) + rnd(spread);
+      const px = p.x + right.x * u - dir.x * back + rnd(0.01);
+      const py = p.y + rnd(0.012);
+      const pz = p.z + right.z * u - dir.z * back + rnd(0.01);
+      this.add(px - vx * t, py - vy * t, pz - vz * t, vx, vy, vz, size * (0.65 + Math.random() * 0.7), vol);
+      if (Math.random() < mist) {
+        this.add(px, py, pz, vx + rnd(spread * 2.2), vy + rnd(spread * 2.2), vz + rnd(spread * 2.2),
+          0.012 + Math.random() * 0.02, 0, 1, 0.7);
+      }
+    }
+  }
+
   // A sprinkler head: drops thrown out sideways from a plate, so they fall as an umbrella.
   umbrella([x, y, z], { out, down, flow, rate, size }, dt, id) {
     if (LITE) { rate *= 0.6; size *= 1.15; }

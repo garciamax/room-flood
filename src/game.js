@@ -12,11 +12,11 @@ import { Train } from './train.js';
 import { Bell } from './bell.js';
 import { Cell } from './cell.js';
 
-const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
 
-// room: what a room's build() returns. nozzle: where the hose sprays from, somewhere under the camera.
+// room: what a room's build() returns. nozzle/bucket: handheld tools under the camera.
 // changed: called when a switch or the tool changes.
-export function createGame({ sim, phys, room, camera, sound, nozzle, changed = () => {} }) {
+export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, changed = () => {} }) {
   const S = {
     pipe: false, door: false, drain: false, slow: false, tool: 1,
     playing: false, lmb: false, look: false, noLock: false, touch: false,
@@ -25,7 +25,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     ...(CELL && { cell: false }),
   };
   const key = {}, drops = new Particles(sim), taps = new Fixtures(sim, drops);
-  const now = { door: 0, drain: 0, valve: 0 };      // how far each is open, 0 to 1; they follow the switches
+  const now = { door: 0, drain: 0, valve: 0, bucket: 0 };      // how far each is open or tilted, 0 to 1
   let tossed = 0, cool = 0;
 
   const spawn = (kind, pos, rot = 0, extra = {}) => {
@@ -40,7 +40,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
 
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
-  const pick = (i) => { drop(); S.tool = i; changed(); };
+  const pick = (i) => { drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
   const toggle = (k) => {
     if (k === 'bell') { sound.start(); bell.pull(); return; }   // no switch: every time is one pull
     S[k] = !S[k];
@@ -51,7 +51,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   };
   const reset = () => {                           // everything as in a room just opened
     drop(); S.pipe = false; setAll(false); S.door = S.drain = S.slow = false;
-    now.door = now.drain = now.valve = tossed = cool = 0;
+    now.door = now.drain = now.valve = now.bucket = tossed = cool = 0; bucket?.pose(0);
     sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
     bell?.reset();
@@ -151,7 +151,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   const press = () => {
     sound.start(); const it = looked();
     if (S.tool === 0 && grab()) return;
-    if (S.tool !== 1 && it) { toggle(it); S.lmb = false; return; }
+    if (S.tool !== 1 && S.tool !== 4 && it) { toggle(it); S.lmb = false; return; }
     cool = 0;
   };
   const use = (on) => {
@@ -170,6 +170,16 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     }
     if (S.tool === 2 && cool <= 0) { splashOnce(4); cool = 0.28; }
     if (S.tool === 3 && cool <= 0) { cool = 0.35; tossOnce(); }
+    if (S.tool === 4 && now.bucket > 0.15) {
+      const k = clamp((now.bucket - 0.15) / 0.85, 0, 1);
+      if (bucket) bucket.lip.getWorldPosition(tmp);
+      else tmp.copy(camera.position).addScaledVector(dir, 0.5).addScaledVector(camera.up, -0.15);
+      tmp2.copy(camera.position).addScaledVector(dir, 2.6).sub(tmp);
+      tmp2.y += 0.18; tmp2.normalize();
+      const m = camera.matrixWorld.elements;
+      tmp3.set(m[0], m[1], m[2]).normalize();
+      drops.pour(tmp, tmp2, tmp3, 0.11, 2.8 * (0.7 + 0.3 * k), 0.22, 0.16 * k, dt, 2600 * k, 0.015, 0.14, 'bucket');
+    }
   };
 
   // --- door and pipe
@@ -206,6 +216,10 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     U.uTime.value += dt; cool -= dt; swing(dt);
     now.drain += ((S.drain ? 1 : 0) - now.drain) * Math.min(1, dt * 4); sim.drain = now.drain > 0.01 ? now.drain : 0;
     now.valve += ((S.pipe ? 1 : 0) - now.valve) * Math.min(1, dt * 3); taps.step(dt, S, room.turn); pour(dt);
+    const pouring = S.playing && S.lmb && S.tool === 4;
+    now.bucket += ((pouring ? 1 : 0) - now.bucket) * Math.min(1, dt * 10);
+    if (now.bucket < 0.001 && !pouring) now.bucket = 0;
+    bucket?.pose(now.bucket);
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) useTool(dt);
     carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held);
