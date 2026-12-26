@@ -1,7 +1,7 @@
 {
  "bathroom": {
-  "triangles": 2035247,
-  "draw calls": 509,
+  "triangles": 1866240,
+  "draw calls": 436,
   "download MB": 15.8,
   "walkable m2": 16.2,
   "taps run over s": 3,
@@ -11,19 +11,19 @@
   "phone MB": 12.3
  },
  "living": {
-  "triangles": 779803,
-  "draw calls": 277,
-  "download MB": 20.6,
+  "triangles": 652019,
+  "draw calls": 274,
+  "download MB": 20.7,
   "walkable m2": 41.3,
   "flooded s": 42,
   "drained s": 48,
-  "pipe l/s": 164,
-  "phone MB": 15.1
+  "pipe l/s": 162,
+  "phone MB": 15.2
  },
  "basement": {
-  "triangles": 1135971,
-  "draw calls": 864,
-  "download MB": 22.8,
+  "triangles": 1049217,
+  "draw calls": 852,
+  "download MB": 22.9,
   "walkable m2": 38.7,
   "flooded s": 54,
   "drained s": 46,
@@ -31,8 +31,8 @@
   "phone MB": 16
  },
  "kitchen": {
-  "triangles": 1720535,
-  "draw calls": 676,
+  "triangles": 1246863,
+  "draw calls": 468,
   "download MB": 21.5,
   "walkable m2": 36,
   "flooded s": 36,
@@ -41,8 +41,8 @@
   "phone MB": 17
  },
  "sewer": {
-  "triangles": 633480,
-  "draw calls": 424,
+  "triangles": 619222,
+  "draw calls": 420,
   "download MB": 16.8,
   "walkable m2": 40.9,
   "flooded s": 26,
@@ -51,7 +51,7 @@
   "phone MB": 12.1
  },
  "mine": {
-  "triangles": 1274675,
+  "triangles": 1259471,
   "draw calls": 214,
   "download MB": 18.5,
   "walkable m2": 30.7,
@@ -61,68 +61,68 @@
   "phone MB": 13.1
  },
  "warehouse": {
-  "phone MB": 13.9,
-  "triangles": 1550877,
-  "draw calls": 831,
+  "triangles": 1375619,
+  "draw calls": 696,
   "download MB": 19.1,
   "walkable m2": 32.2,
   "flooded s": 28,
   "drained s": 50,
-  "pipe l/s": 201
+  "pipe l/s": 202,
+  "phone MB": 13.9
  },
  "kids": {
-  "triangles": 1879960,
-  "draw calls": 491,
+  "triangles": 1730830,
+  "draw calls": 504,
   "download MB": 17.5,
-  "phone MB": 13.7,
   "walkable m2": 39.2,
   "flooded s": 36,
   "drained s": 44,
-  "pipe l/s": 172,
-  "train lap s": 18
+  "pipe l/s": 171,
+  "train lap s": 18,
+  "phone MB": 13.8
  },
  "hangar": {
-  "triangles": 1826418,
-  "draw calls": 884,
-  "download MB": 20.9,
-  "phone MB": 14.5,
+  "triangles": 1504599,
+  "draw calls": 707,
+  "download MB": 21,
   "walkable m2": 77.2,
   "flooded s": 28,
   "drained s": 69,
-  "pipe l/s": 305
+  "pipe l/s": 306,
+  "phone MB": 14.5
  },
  "tower": {
-  "triangles": 735644,
-  "draw calls": 282,
+  "triangles": 684680,
+  "draw calls": 266,
   "download MB": 15.8,
   "walkable m2": 17.4,
   "flooded s": 36,
   "drained s": 52,
-  "pipe l/s": 203,
+  "pipe l/s": 204,
   "strikes a pull": 7,
   "phone MB": 11.5
  },
  "toystore": {
-  "triangles": 2197312,
-  "draw calls": 741,
+  "triangles": 1664746,
+  "draw calls": 573,
   "download MB": 13.3,
-  "phone MB": 10.7,
   "walkable m2": 53.4,
   "taps run over s": 4,
   "flooded s": 26,
   "drained s": 55,
-  "pipe l/s": 189,
-  "train lap s": 18
+  "pipe l/s": 188,
+  "train lap s": 18,
+  "phone MB": 10.7
  },
  "jail": {
-  "triangles": 939980,
-  "draw calls": 484,
+  "triangles": 940932,
+  "draw calls": 487,
   "download MB": 16.6,
-  "phone MB": 11.9,
   "walkable m2": 23,
   "flooded s": 24,
   "drained s": 36,
   "pipe l/s": 163,
-  "cell opens s": 1.2
+  "cell opens s": 1.2,
+  "phone MB": 11.9
  }
 }

@@ -54,7 +54,8 @@ const footing = () => {
 const step = () => { game.tick(DT); footing(); drops.splats.length = phys.splats.length = 0; };
 const run = (seconds, until = () => false) => { let t = 0; for (; t < seconds && !until(); t += DT) step(); return t; };
 // How a room just opened begins, to compare a reset with later.
-const begin = () => { run(0.3); return { drops: drops.n, volume: sim.volume, valve: now.valve }; }, opened = begin();
+const dropVol = () => { let v = 0; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
+const begin = () => { run(0.3); return { dropVol: dropVol(), volume: sim.volume, valve: now.valve, taps: game.taps.open.reduce((a, b) => a + b, 0) }; }, opened = begin();
 game.reset(); off();
 
 // Does anything start out inside something else? Collision shapes are rough, so a few centimetres do not count.
@@ -120,14 +121,16 @@ S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15)
   const b = begin(), far = Object.keys(opened).filter((k) => Math.abs(opened[k] - b[k]) > Math.abs(opened[k]) * 0.05 + 0.003);
   F.check(!far.length, `0.3 s after a reset ${far.map((k) => `${k} is ${b[k].toFixed(3)}, in a room just opened ${opened[k].toFixed(3)}`).join(', ')}`); }
 
-// The pipe and the taps: do they pour, stop when turned off, and stop at their level? Water in the air counts too.
+// The pipe and the taps: start off, pour when opened, stop when turned off, and stop at their level. Water in the air counts too.
 { const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t, count = all) => { const v = count(); run(t); return count() - v; };
   // At the end only what is poured counts: things still rising through deep water push it aside, which looks like more water.
   let landed = 0; const add = sim.addWater, poured = () => { let v = landed; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
   sim.addWater = (x, z, v, ...more) => { landed += v; add.call(sim, x, z, v, ...more); };
-  game.reset(); run(1); const on = gain(4); F.check(on > 0.02, `with the pipe open only ${on.toFixed(3)} m3 came in 4 s`); F.note('pipe l/s', round(on * 250, 0));
+  game.reset(); F.check(!S.pipe && FIXTURES.every((f) => !S[f.id]), 'the pipe or taps start turned on');
+  const dry = gain(1, poured); F.check(dry < 0.002, `at start ${dry.toFixed(3)} m3 came in 1 s`);
+  game.toggle('pipe'); run(2); const on = gain(4); F.check(on > 0.02, `with the pipe open only ${on.toFixed(3)} m3 came in 4 s`); F.note('pipe l/s', round(on * 250, 0));
   game.toggle('pipe'); run(2); const shut = gain(3); F.check(shut < on * 0.05, `with the pipe shut ${shut.toFixed(3)} m3 still came in 3 s`);
-  if (FLOOD.pipe < FLOOD.max) { game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(1); const more = gain(3, poured); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); }
+  if (FLOOD.pipe < FLOOD.max) { game.reset(); game.toggle('pipe'); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(sim.h[c], FLOOD.pipe + 0.06 - sim.b[c]); run(2); const more = gain(3, poured); F.check(more < 0.02, `the pipe should stop at ${FLOOD.pipe} m, but ${more.toFixed(3)} m3 more came in`); }
   sim.addWater = add; }
 
 // The toy train: it drives round, stops when switched off, floats off its rails, and a reset puts it back.

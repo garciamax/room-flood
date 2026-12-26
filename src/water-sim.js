@@ -344,10 +344,11 @@ export class WaterSim {
 
   layer(texA, i0, i1, j0, j1, inside) {
     const { b, h, foam, wet, flag } = this, hideDoor = this.door < 0.02;
+    let any = false;
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.
       const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && (inside ? this.cup[c] > 0 : !this.apart(c)) && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
-      flag[c] = on ? 1 : 0;
+      flag[c] = on ? 1 : 0; if (on) any = true;
       let top = b[c] + h[c]; if (HEAD && i >= this.iDoor) top = Math.min(top, Math.max(DOOR.y1, this.level));   // the passage has a roof
       texA[q] = on ? top : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
     }
@@ -361,5 +362,6 @@ export class WaterSim {
       if (e < b[c] || (hideDoor && i >= this.iDoor)) { texA[q] = e; texA[q + 1] = d / n; texA[q + 2] = f / n; texA[q + 3] = Math.max(texA[q + 3], wt); }   // a closed door is a wall like any other
       else { texA[q] = Math.min(e, b[c] + 0.003); texA[q + 1] = 0; }
     }
+    if (!inside) this.hasWater = any;
   }
 }

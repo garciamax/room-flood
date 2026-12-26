@@ -18,14 +18,14 @@ const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vec
 // changed: called when a switch or the tool changes.
 export function createGame({ sim, phys, room, camera, sound, nozzle, changed = () => {} }) {
   const S = {
-    pipe: true, door: false, drain: false, slow: false, tool: 1,
+    pipe: false, door: false, drain: false, slow: false, tool: 1,
     playing: false, lmb: false, look: false, noLock: false, touch: false,
-    ...Object.fromEntries(FIXTURES.map((f) => [f.id, true])),
+    ...Object.fromEntries(FIXTURES.map((f) => [f.id, false])),
     ...(TRAIN && { train: true }),
     ...(CELL && { cell: false }),
   };
   const key = {}, drops = new Particles(sim), taps = new Fixtures(sim, drops);
-  const now = { door: 0, drain: 0, valve: 1 };      // how far each is open, 0 to 1; they follow the switches
+  const now = { door: 0, drain: 0, valve: 0 };      // how far each is open, 0 to 1; they follow the switches
   let tossed = 0, cool = 0;
 
   const spawn = (kind, pos, rot = 0, extra = {}) => {
@@ -50,8 +50,8 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     changed();
   };
   const reset = () => {                           // everything as in a room just opened
-    drop(); S.pipe = true; setAll(true); S.door = S.drain = S.slow = false;
-    now.door = now.drain = tossed = cool = 0; now.valve = 1;
+    drop(); S.pipe = false; setAll(false); S.door = S.drain = S.slow = false;
+    now.door = now.drain = now.valve = tossed = cool = 0;
     sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
     bell?.reset();

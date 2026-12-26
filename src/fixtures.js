@@ -9,7 +9,7 @@ const P = new THREE.Vector3(), D = new THREE.Vector3(), rnd = (s) => (Math.rando
 export class Fixtures {
   constructor(sim, drops) { this.sim = sim; this.drops = drops; this.reset(); }
 
-  reset() { this.open = FIXTURES.map(() => 1); this.owed = 0; this.loud = 0; }
+  reset() { this.open = FIXTURES.map(() => 0); this.owed = 0; this.loud = 0; }
 
   step(dt, S, turn) {
     const { sim, drops } = this, full = sim.level > FLOOD.pipe; this.loud = 0;

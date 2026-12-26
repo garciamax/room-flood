@@ -258,7 +258,10 @@ export class Pipeline {
   renderMirror(under) {
     const { camera: c, mirror: m, r } = this, y = this.mirrorY;
     reflect(c, m, P0.set(0, y, 0), UP.set(0, under ? -1 : 1, 0), 0.015); this.mirrorVP.multiplyMatrices(c.projectionMatrix, m.matrixWorldInverse);
+    const hidden = [];
+    this.scene.traverse((o) => { if (o.isMesh && o.visible && o.material?.transmission > 0) { o.visible = false; hidden.push(o); } });
     r.setRenderTarget(this.refl); r.clear(); r.render(this.scene, m);
+    for (const o of hidden) o.visible = true;
   }
 
   render(dt) {
@@ -270,7 +273,8 @@ export class Pipeline {
     const f = this.finalM.uniforms; f.uDrip.value = under ? 0 : Math.max(0, (this.was ? 1 : f.uDrip.value) - dt * 0.45); f.uSub.value = under ? 1 : 0; this.was = under; this.under = under;
     f.uExp.value += ((under ? LIGHT.under : LIGHT.exposure) - f.uExp.value) * Math.min(1, dt * 3);
     r.setClearColor(0, 1);
-    this.renderMirror(under); r.shadowMap.autoUpdate = false; this.glass?.render(r, this.scene, camera);
+    if (sim.hasWater) { this.renderMirror(under); r.shadowMap.autoUpdate = false; }
+    if (this.glass) { this.glass.render(r, this.scene, camera); if (this.glass.on) r.shadowMap.autoUpdate = false; }
     r.setRenderTarget(this.A); r.clear(); r.render(this.scene, camera); r.shadowMap.autoUpdate = true;
     this.pass(this.aoM, this.ao); this.pass(this.litM, this.lit);
     r.setRenderTarget(this.B); r.clear(); this.pass(this.baseM, this.B);
