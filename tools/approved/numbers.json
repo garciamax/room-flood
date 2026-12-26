@@ -92,15 +92,15 @@
   "pipe l/s": 305
  },
  "tower": {
-  "triangles": 736356,
-  "draw calls": 283,
-  "download MB": 15.7,
+  "triangles": 735644,
+  "draw calls": 282,
+  "download MB": 15.8,
   "walkable m2": 17.4,
   "flooded s": 36,
   "drained s": 52,
   "pipe l/s": 203,
   "strikes a pull": 7,
-  "phone MB": 11.4
+  "phone MB": 11.5
  },
  "toystore": {
   "triangles": 2197312,
@@ -113,5 +113,16 @@
   "drained s": 55,
   "pipe l/s": 188,
   "train lap s": 18
+ },
+ "jail": {
+  "triangles": 954107,
+  "draw calls": 465,
+  "download MB": 16.6,
+  "phone MB": 11.9,
+  "walkable m2": 38.6,
+  "flooded s": 36,
+  "drained s": 47,
+  "pipe l/s": 162,
+  "cell opens s": 1.2
  }
 }
