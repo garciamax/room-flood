@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { START, clamp } from './config.js';
 
 const EYE = 0.72, HALF = 0.62, RAD = 0.24;       // capsule: 1.72 m tall, eye near the top
+const MASS = 60;                                   // kilograms
 const W = {}, f = new THREE.Vector3(), r = new THREE.Vector3(), wish = new THREE.Vector3();
 
 export class Player {
@@ -12,7 +13,7 @@ export class Player {
     this.col = phys.world.createCollider(R.ColliderDesc.capsule(HALF, RAD), this.rb);
     this.tall = new R.Capsule(HALF, RAD - 0.015); this.still = R.QueryFilterFlags.EXCLUDE_DYNAMIC;
     const c = (this.ctl = phys.world.createCharacterController(0.015));
-    c.enableAutostep(0.24, 0.12, false); c.enableSnapToGround(0.2); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(60);
+    c.enableAutostep(0.24, 0.12, false); c.enableSnapToGround(0.2); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(MASS);
     this.look();
   }
 
@@ -44,6 +45,30 @@ export class Player {
     return null;
   }
 
+  // The physics engine pushes what the player walks into. Something wedged against them it can hit far too hard,
+  // up to millions of metres a second, and that throws other things through the walls. So: note how everything in
+  // reach moves before the push, and where it came out faster than a person can shove, push it by hand instead.
+  nearby(p) {
+    const list = [];
+    for (const B of this.phys.bodies) {
+      const reach = B.rad + HALF + RAD + 0.2;
+      if (B.pos.distanceToSquared(p) < reach * reach) list.push([B, B.rb.linvel(), B.rb.angvel()]);
+    }
+    return list;
+  }
+
+  temper(list, p) {
+    const own = this.vel;
+    for (const [B, a, spin] of list) {
+      const b = B.rb.linvel(), w = B.rb.angvel(), most = Math.max(own.length(), Math.hypot(a.x, a.y, a.z)) + 0.5;
+      const turn = Math.max((3 * most) / B.rad, Math.hypot(spin.x, spin.y, spin.z));
+      if (Math.hypot(b.x, b.y, b.z) <= most && Math.hypot(w.x, w.y, w.z) <= turn) continue;
+      r.copy(B.pos).sub(p).normalize();
+      const gain = Math.max(0, (own.x - a.x) * r.x + (own.y - a.y) * r.y + (own.z - a.z) * r.z) * (MASS / (MASS + B.mass));
+      B.rb.setLinvel({ x: a.x + r.x * gain, y: a.y + r.y * gain, z: a.z + r.z * gain }, true); B.rb.setAngvel(spin, true);
+    }
+  }
+
   step(dt, key) {
     const p = this.rb.translation();
     this.sim.sample(p.x, p.z, W);
@@ -69,9 +94,9 @@ export class Player {
       v.y -= (9.81 - 6 * Math.min(1, imm / 1.4)) * dt; if (v.y < -8) v.y = -8;
       if (this.ground && key.Space) { v.y = 3.5 * (0.5 + 0.5 * wade); this.ground = false; }
     }
-    const held = this.held?.rb.handle;
+    const held = this.held?.rb.handle, near = this.nearby(p);
     this.ctl.computeColliderMovement(this.col, { x: v.x * dt, y: v.y * dt, z: v.z * dt }, undefined, undefined, (c) => c.parent()?.handle !== held || held === undefined);
-    const m = this.ctl.computedMovement(); const was = v.y;
+    const m = this.ctl.computedMovement(); const was = v.y; this.temper(near, p);
     this.ground = this.ctl.computedGrounded(); if (this.ground && v.y < 0) v.y = this.swim ? 0 : -0.5;
     if (m.y < v.y * dt - 1e-3 && v.y > 0) v.y = 0;
     this.rb.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });

@@ -197,4 +197,21 @@ game.reset(); off(); run(0.2);
   game.reset(); }
 F.check(!wedged.size, `standing up from swimming, the player ends up inside the room, ${[...wedged].slice(0, 3).map(([p, d]) => `${Math.round(-d * 100)} cm deep at ${p}`).join('; ')}, ${wedged.size} times in all`);
 F.check(!frozen, `the physics gave up on the player's body at ${frozen}: they can never move again`);
+
+// Things wedged against the player: walking or swimming into one, nobody shoves it faster than they move themselves.
+game.reset(); off(); player.reset();
+{ let seed = 7, worst = 0, what = ''; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32, zero = { x: 0, y: 0, z: 0 };
+  const still = (b) => { b.rb.setLinvel(zero, true); b.rb.setAngvel(zero, true); };
+  for (const name of [...new Set(TOSS)]) for (let i = 0; i < 60; i++) {
+    player.reset(); if (i % 2) player.setSwim(true, player.rb.translation());
+    const p = player.rb.translation(), a = rnd() * 6.28, d = 0.15 + rnd() * 0.35, rot = [rnd() * 6, rnd() * 6, rnd() * 6];
+    const pos = [p.x + Math.cos(a) * d, p.y + (rnd() - 0.5) * (i % 2 ? 0.4 : 1.4), p.z + Math.sin(a) * d];
+    const b = phys.add(new THREE.Group(), { ...PROPS[name], name, half: half.get(name), pos, rot, spawned: true });
+    phys.world.timestep = 1e-6; phys.world.step(); still(b);   // the engine takes note of where it is
+    player.vel.set((rnd() - 0.5) * 5, (rnd() - 0.5) * 3, (rnd() - 0.5) * 5); const own = player.vel.length(); player.step(DT, {});
+    const v = b.rb.linvel(), over = Math.hypot(v.x, v.y, v.z) - own; if (!(over <= worst)) { worst = over; what = name; }
+    phys.remove(b);
+  }
+  F.check(worst < 1, `the player shoves a ${what} wedged against them to ${worst.toPrecision(2)} m/s more than they move themselves`);
+  game.reset(); }
 console.log(JSON.stringify(F));

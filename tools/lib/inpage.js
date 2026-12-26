@@ -69,7 +69,9 @@
     if (drops.n > 9000) return `too many drops: ${drops.n}`;
     for (const b of phys.bodies) {
       if (![b.pos.x, b.pos.y, b.pos.z].every(Number.isFinite)) return `${b.name} has an invalid position`;
-      const { x, y, z } = T.middle(b), at = `${b.name} at ${[x, y, z].map((v) => v.toFixed(2)).join(', ')}`;
+      T.last = b; const { x, y, z } = T.middle(b), at = `${b.name} at ${[x, y, z].map((v) => v.toFixed(2)).join(', ')}`;
+      const { x: vx, y: vy, z: vz } = b.rb.linvel(), fast = Math.hypot(vx, vy, vz);
+      if (!(fast < 25)) return `${at} flies at ${fast.toPrecision(3)} m/s`;
       if (x < R.x0 - 0.05 || x > end + 0.05 || z < R.z0 - 0.05 || z > R.z1 + 0.05) return `${at} left the room`;
       if (y < -0.1 || y > T.roof(x, z) + 0.05) return `${at} is outside the floor or the ceiling`;
       if (x > R.x1 + 0.1 && (z < T.rules.door[0] - 0.05 || z > T.rules.door[1] + 0.05)) return `${at} is inside the wall beside the door`;
@@ -79,9 +81,19 @@
     if (taps.length && S.pipe !== taps.some((t) => S[t])) return 'the switch for all taps disagrees with the taps';
     return null;
   };
+  // Where every thing was during the last second, to see how one got to a place where it must not be.
+  const PAST = 30, trail = new Map();
+  const follow = (t) => {
+    const f = window.flood, p = f.player.rb.translation(), n = (v) => +v.toFixed(2);
+    for (const b of f.phys.bodies) {
+      const list = trail.get(b) ?? []; trail.set(b, list); if (list.length >= PAST) list.shift();
+      const v = b.rb.linvel(), how = [b.spawned && 'thrown', f.player.held === b && 'held'].filter(Boolean).join(' ');
+      list.push([t.toFixed(2), b.pos.toArray().map(n), [v.x, v.y, v.z].map(n), how, [p.x, p.y, p.z].map(n)]);
+    }
+  };
   // Plays at random through the real keyboard and mouse handlers.
   T.play = (s, seconds) => {
-    const f = window.flood; T.fresh(s); const rest = f.sim.h.slice(), was = JSON.stringify(T.switches()), log = [], R = Math.random, view = document.querySelector('#view');
+    const f = window.flood; T.fresh(s); const rest = f.sim.h.slice(), was = JSON.stringify(T.switches()), log = [], R = (trail.clear(), Math.random), view = document.querySelector('#view');
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code })), { mouse } = T;
     const acts = [['door', () => key('keydown', 'KeyF'), 2], ['pipe', () => key('keydown', 'KeyP'), 2], ['drain', () => key('keydown', 'KeyG'), 2], ['use', () => key('keydown', 'KeyE'), 2], ['slow', () => key('keydown', 'KeyT'), 1], ['reset', () => key('keydown', 'KeyR'), 0.4],
       ['tool', () => key('keydown', `Digit${1 + ((R() * 4) | 0)}`), 4], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
@@ -89,7 +101,8 @@
     const total = acts.reduce((a, b) => a + b[2], 0); f.S.touch = false;
     for (let i = 0, n = Math.round(seconds / DT); i < n; i++) {
       if (i % 12 === 0) { let r = R() * total; const a = acts.find((q) => (r -= q[2]) < 0) ?? acts[0]; log.push(`${(i * DT).toFixed(1)}s ${a[0]}`); a[1](); }
-      f.tick(DT); if (i % 5 === 0) { const w = T.wrong(); if (w) return { wrong: w, at: +(i * DT).toFixed(2), last: log.slice(-6) }; }
+      f.tick(DT); follow(i * DT);
+      if (i % 5 === 0) { const w = T.wrong(); if (w) return { wrong: w, at: +(i * DT).toFixed(2), last: log.slice(-6), trail: trail.get(T.last) }; }
     }
     mouse(window, 'mouseup'); for (const k in f.key) f.key[k] = false; f.S.lmb = false; f.reset();
     if (f.sim.h.some((v, c) => Math.abs(v - rest[c]) > 1e-6)) return { wrong: 'reset does not bring the water back' };
