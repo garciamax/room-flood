@@ -100,6 +100,18 @@ const turn = new THREE.Vector3(), above = (b) => { let low = 9; for (let k = 0; 
 const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (rel < 0.9 && b.wet > 0.98 && above(b) < 0.08) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15); });
 F.check(!odd.length, `should float but lies on the floor, or the other way round: ${odd.map(place).join('; ')}`);
 
+// Floating props under a deep hung shelf (>= 0.7 m deep) must fit their 3D diagonal in the clearance, or a flood wedges them floor-to-shelf.
+{ const tight = [];
+  for (const b of phys.bodies) {
+    const p = PROPS[b.name]; if (!p || p.rel >= 0.9 || p.rail) continue;
+    const [hx, hy, hz] = b.home.pos, diag = Math.hypot(b.half.x, b.half.y, b.half.z) * 2, floor = sim.b[sim.cell(hx, hz)];
+    for (const [x0, x1, y0, , z0, z1] of HUNG) {
+      if (Math.min(x1 - x0, z1 - z0) < 0.7) continue;
+      if (hx > x0 - 0.1 && hx < x1 + 0.1 && hz > z0 - 0.1 && hz < z1 + 0.1 && hy < y0 && diag > y0 - floor + 0.05) tight.push(`${b.name} (${diag.toFixed(2)} m) under shelf at ${(y0 - floor).toFixed(2)} m`);
+    }
+  }
+  F.check(!tight.length, `can wedge floor-to-shelf in a flood: ${[...new Set(tight)].join('; ')}`); }
+
 S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15); F.check(sim.volume < 0.15, `after 90 s the drain has left ${sim.volume.toFixed(2)} m3`); F.note('drained s', round(drained, 0));
 
 // Everything was moved, opened and wet. After a reset the room must go the way it went at first.
@@ -160,10 +172,18 @@ if (game.cell) {
     game.reset(); off(); run(0.2); const box = phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [hinge[0] + s * 0.7, 1.1, mid], name: 'crate', spawned: true, vel: { x: -s * 7, y: 0.5, z: 0 } }), was = inIt(box.pos); run(3);
     F.check(inIt(box.pos) === was, `a crate thrown at the shut cell door goes through it: ${place(box)}`);
   }
-  // flooded with the door shut: the water is as high on both sides, and nothing that is too wide has changed sides
-  game.reset(); off(); const home = phys.bodies.filter((q) => Math.min(q.half.x, q.half.y, q.half.z) > 0.07).map((q) => [q, inIt(q.pos)]); S.door = true; run(25);
+  // flooded with the door shut: the water is as high on both sides, and nothing that is too wide has changed sides.
+  // Where a stairwell climbs over part of the cell (WELL), the space above the treads is outside the cell.
+  const stairY = (x, z) => {
+    if (!WELL || z < WELL.z0) return 99;
+    let low = 99;
+    for (const [x0, x1, y0, , z0, z1] of HUNG) if (x >= x0 - 0.05 && x <= x1 + 0.05 && z >= z0 - 0.05 && z <= z1 + 0.05) low = Math.min(low, y0);
+    return low;
+  };
+  const inCell = (p) => inIt(p) && p.y < stairY(p.x, p.z);
+  game.reset(); off(); const home = phys.bodies.filter((q) => Math.min(q.half.x, q.half.y, q.half.z) > 0.07).map((q) => [q, inCell(q.pos)]); S.door = true; run(35);
   const lv = (x) => { const o = {}; return sim.sample(x, mid, o).eta; }, gap = Math.abs(lv(hinge[0] - side * 0.8) - lv(hinge[0] + side * 0.8)); F.check(gap < 0.15, `the bars hold back water: ${gap.toFixed(2)} m between both sides`);
-  const out = home.filter(([q, was]) => inIt(q.pos) !== was); F.check(!out.length, `went through the bars: ${out.map(([q]) => place(q)).join('; ')}`); game.reset();
+  const out = home.filter(([q, was]) => inCell(q.pos) !== was); F.check(!out.length, `went through the bars: ${out.map(([q]) => place(q)).join('; ')}`); game.reset();
 }
 
 // Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.

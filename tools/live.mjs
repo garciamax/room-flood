@@ -5,8 +5,8 @@ import { openPage } from './lib/chrome.mjs';
 
 const sh = (c, ...a) => execFileSync(c, a, { cwd: ROOT, encoding: 'utf8' }).trim(), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = sh('git', 'rev-parse', 'HEAD'), [, owner, repo] = /[:/]([^/:]+)\/([^/]+?)(?:\.git)?$/.exec(sh('git', 'remote', 'get-url', 'origin')), site = `https://${owner}.github.io/${repo}/`;
-let state; for (let i = 0; i < 60; i++) { [state] = JSON.parse(sh('gh', 'run', 'list', '--workflow', 'deploy.yml', '--commit', sha, '--limit', '1', '--json', 'status,conclusion,url')); if (state?.status === 'completed' || (!state && i > 5)) break; await sleep(5000); }
-if (state?.conclusion !== 'success') { console.log(`FAIL  ${state ? `the deploy of ${sha.slice(0, 7)} ended as ${state.conclusion ?? state.status}: ${state.url}` : `there is no deploy for ${sha.slice(0, 7)}. Was it pushed?`}`); process.exit(1); }
+let state; for (let i = 0; i < 120; i++) { [state] = JSON.parse(sh('gh', 'run', 'list', '--workflow', 'deploy.yml', '--commit', sha, '--limit', '1', '--json', 'status,conclusion,url')); if (state?.status === 'completed' || (!state && i > 5)) break; await sleep(5000); }
+if (state?.conclusion !== 'success') { console.log(`FAIL  ${state ? `the deploy of ${sha.slice(0, 7)} ended as ${state.conclusion || state.status}: ${state.url}` : `there is no deploy for ${sha.slice(0, 7)}. Was it pushed?`}`); process.exit(1); }
 console.log(`PASS  ${sha.slice(0, 7)} is deployed`);
 const checkOne = async (r) => {
   let page;

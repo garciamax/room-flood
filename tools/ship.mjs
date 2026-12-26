@@ -5,7 +5,7 @@ import path from 'node:path';
 import { ROOT } from './lib/util.mjs';
 
 const sh = (c, ...a) => execFileSync(c, a, { cwd: ROOT, encoding: 'utf8' }).trim();
-const passthrough = (c, ...a) => execFileSync(c, a, { cwd: ROOT, stdio: 'inherit' });
+const passthrough = (c, ...a) => { try { execFileSync(c, a, { cwd: ROOT, stdio: 'inherit' }); } catch (e) { process.exit(e.status || 1); } };
 
 const branch = sh('git', 'rev-parse', '--abbrev-ref', 'HEAD');
 if (branch !== 'main') { console.error(`FAIL  on branch "${branch}", switch to or fast-forward main before shipping.`); process.exit(1); }
