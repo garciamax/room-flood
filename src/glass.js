@@ -45,7 +45,7 @@ export class Glass {
             if (ringK(vP.xz, uRing, uCup.x) > .9) discard;
             #endif
             vec4 w = texture2D(uWater, floodUV(vP.xz)); if (w.w < .002) discard; vec3 V = normalize(uCam - vP), N = normalize(vec3(-w.x, 1., -w.y)); float F = .02 + .98 * pow(1. - max(.03, abs(dot(N, V))), 5.), foam = 1. - exp(-texture2D(uAux, floodUV(vP.xz)).z), sun = sunWindow(vP);
-            vec3 c = mix(uScatter * AMB * uAmb * 1.2, textureLod(tEnv, reflect(-V, N), 1.).rgb, F) + foam * (vec3(.6, .64, .64) * uAmb * .3 + uSunColor * sun * .05); gl_FragColor = vec4(c, clamp(F + foam * .6 + (1. - exp(-w.w * 1.2)) * .6, 0., 1.)); }` }));
+            vec3 c = mix(uScatter * AMB * uAmb * 1.2, textureLod(tEnv, reflect(-V, N), 1.).rgb, F) + foam * WHITE * (vec3(.6, .64, .64) * SHADE * uAmb * .3 + uSunColor * sun * .05); gl_FragColor = vec4(c, clamp(F + foam * .6 + (1. - exp(-w.w * 1.2)) * .6, 0., 1.)); }` }));
       w.frustumCulled = false; this.scene.add(w); return [w, on];
     });
   }

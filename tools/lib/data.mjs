@@ -6,7 +6,7 @@ import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'GRID'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'LIQUID', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -57,6 +57,12 @@ export function checkRoomData(id) {
     const { prop, arm, rope } = L.BELL, hung = L.LAYOUT.filter(([k]) => k === prop);
     F.check(hung.length === 1 && hung[0][2] === 0 && !L.TOSS.includes(prop), `${where}: BELL.prop must be in LAYOUT once, with 0 as its turn, and not in TOSS`);
     F.check(arm > 0 && nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3], `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1]`);
+  }
+  if (L.LIQUID) {
+    const { tint, body, white, shade, ...rest } = L.LIQUID, three = (v) => v === undefined || (nums(v, 3) && v.every((c) => c >= 0 && c <= 4));
+    F.check([tint, body, white, shade].every(three), `${where}: LIQUID.tint, body, white and shade are colours of three numbers from 0 to 4`);
+    const odd = Object.entries(rest).filter(([k, v]) => !['cover', 'grain', 'fizz', 'keep'].includes(k) || !(v > 0));
+    F.check(!odd.length && (rest.cover ?? 0) <= 1, `${where}: LIQUID takes cover (up to 1), grain, fizz and keep, all above 0`);
   }
   if (L.CELL) {
     const { hinge, leaf, swing, parts, inside: I, say } = L.CELL;

@@ -2,7 +2,7 @@
 // and the caustic map. All of it lives in floor-plan space.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { NX, NZ, DOMAIN, SPREAD, BASINS } from './config.js';
+import { NX, NZ, DOMAIN, SPREAD, BASINS, LIQUID } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
 
@@ -49,7 +49,7 @@ export class WaterGPU {
           }
           float dx = ${(DOMAIN.w / RES[0]).toFixed(6)}, c2 = min(.30, a.y * 9.81);
           s.g += uDt * c2 * lap / (dx * dx);
-          float turb = clamp(length(f.xy) * .5 + a.z * .7, 0., 2.);
+          float turb = clamp(length(f.xy) * .5 + a.z * ${(0.7 / LIQUID.keep).toFixed(3)}, 0., 2.);
           float n = vnoise(vUv * ${GRAIN} + uTime * vec2(2.1, -1.7)) - vnoise(vUv * ${GRAIN} + 40. - uTime * vec2(1.6, 2.3));
           s.g += n * uDt * (.006 + turb * .5);
           s.g *= exp(-uDt * 1.1); s.r = (s.r + s.g * uDt) * exp(-uDt * .55);

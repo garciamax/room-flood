@@ -1,6 +1,6 @@
 // Uniforms and GLSL shared by every material that has to know about the water.
 import * as THREE from 'three';
-import { DOMAIN, SUN, NX, NZ, ROOM, DOOR, LIGHT } from './config.js';
+import { DOMAIN, SUN, NX, NZ, ROOM, DOOR, LIGHT, LIQUID } from './config.js';
 import { SUN_THROUGH } from './opening.js';
 import { BASIN_GLSL } from './basins.js';
 
@@ -39,6 +39,7 @@ float causticAt(vec2 xz, float depth){
   float c = texture2D(uCaustic, floodUV(xz)).r;
   return mix(1.0, c, smoothstep(0.0, 0.22, depth));
 }
+const vec3 TINT = vec3(${LIQUID.tint.map(g)}), BODY = vec3(${LIQUID.body.map(g)}), WHITE = vec3(${LIQUID.white.map(g)}), SHADE = vec3(${LIQUID.shade.map(g)});   // of drops, and of foam
 vec3 waterT(float len){ return exp(-uSigma * len); }
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);

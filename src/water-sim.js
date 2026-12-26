@@ -1,7 +1,7 @@
 // Shallow-water solver on a staggered grid. Depth h lives in cell centres, u/w on
 // faces. Fluxes are upwinded and limited, so depth never goes negative and no
 // volume is lost, which is what lets water pour down steps and dry out cleanly.
-import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, BASINS, DRAIN, FLOOD, clamp, floorAt, heapAt, inRock } from './config.js';
+import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, BASINS, DRAIN, FLOOD, LIQUID, clamp, floorAt, heapAt, inRock } from './config.js';
 import { inset, bowl } from './basins.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
@@ -126,7 +126,7 @@ export class WaterSim {
       if (this.b[n] > this.b[c] + 0.1) { this.h[c] += (vol * t) / AREA; continue; }
       const add = (vol * t) / AREA, mix = add / (this.h[n] + add + 1e-6);
       this.h[n] += add;
-      this.foam[n] = Math.min(1.5, this.foam[n] + foam * t);
+      this.foam[n] = Math.min(1.5, this.foam[n] + foam * t * LIQUID.fizz);
       const a = ii + jj * (NX + 1);
       this.u[a] += (vx - this.u[a]) * mix; this.u[a + 1] += (vx - this.u[a + 1]) * mix;
       this.w[n] += (vz - this.w[n]) * mix; this.w[n + NX] += (vz - this.w[n + NX]) * mix;
@@ -307,7 +307,7 @@ export class WaterSim {
     const { b, h, u, w, foam, wet } = this, S = NX + 1;
     this.fronts.length = 0;
     let vol = 0, volEta = 0, wetArea = 0, act = 0;
-    const decay = Math.exp(-dt * 1.1), thinDecay = Math.exp(-dt * 2.5);
+    const decay = Math.exp((-dt * 1.1) / LIQUID.keep), thinDecay = Math.exp((-dt * 2.5) / LIQUID.keep);
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const c = i + j * NX, d = h[c];
       wet[c] = Math.max(wet[c] - dt * 0.004, d > 0.0015 ? b[c] + d : -1);
@@ -317,7 +317,7 @@ export class WaterSim {
       const fall = (n) => (h[n] > 0.002 ? b[n] + h[n] : -1), drop = Math.max(fall(c - 1), fall(c + 1), fall(c - NX), fall(c + NX)) - e;   // only from wet ground: a dry table sheds nothing
       const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
       const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
-      foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5);
+      foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5 * LIQUID.fizz);
       if (d > 0.015 && src > 1.6) this.fronts.push(c);
       if (i < this.iDoor && b[c] < LOW && !this.apart(c)) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
     }

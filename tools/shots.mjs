@@ -1,4 +1,4 @@
-// npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door 6] [--fill 1.2] [--wait 2] [--lite]
+// npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door 6] [--pipe 4] [--fill 1.2] [--wait 2] [--lite]
 // npm run shots -- lab <view> --prop maus     close-ups of props in the lab, which stand in a row at z = 0
 // Add --cost for a list of the heaviest things in the room.
 // npm run shots -- <room> --plan 2.4          from straight above, cut open at 2.4 m, with axes and sizes: .check/plan.png
@@ -10,15 +10,15 @@ import { openRoom, savePicture } from './lib/game.mjs';
 import { desk } from './lib/compare.mjs';
 import { OUT, PROPS, ROOT, layoutOf, pickRooms } from './lib/util.mjs';
 
-const args = process.argv.slice(2), num = (k) => { const i = args.indexOf(k); return i < 0 ? 0 : Number(args.splice(i, 2)[1]); }, door = num('--door'), fill = num('--fill'), wait = num('--wait'), cut = num('--plan'), toolId = num('--tool'), hold = num('--use'), li = args.indexOf('--lite'); if (li >= 0) args.splice(li, 1);
+const args = process.argv.slice(2), num = (k) => { const i = args.indexOf(k); return i < 0 ? 0 : Number(args.splice(i, 2)[1]); }, door = num('--door'), pipe = num('--pipe'), fill = num('--fill'), wait = num('--wait'), cut = num('--plan'), toolId = num('--tool'), hold = num('--use'), li = args.indexOf('--lite'); if (li >= 0) args.splice(li, 1);
 const ci = args.indexOf('--cost'), list = ci >= 0; if (list) args.splice(ci, 1);
 const pi = args.indexOf('--prop'), props = pi < 0 ? [] : (args.splice(pi, 2)[1] ?? '').split(',');
 if (pi >= 0 && props.some((n) => !PROPS[n])) { console.error('--prop takes names from src/props.js'); process.exit(2); }
-const [room, ...views] = args; if (!room || (!views.length && !cut) || views.some((v) => v.split(',').length !== 5 || v.split(',').some((n) => !Number.isFinite(Number(n))))) { console.error('npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door s] [--fill m] [--wait s] [--lite] [--prop id]'); process.exit(2); }
+const [room, ...views] = args; if (!room || (!views.length && !cut) || views.some((v) => v.split(',').length !== 5 || v.split(',').some((n) => !Number.isFinite(Number(n))))) { console.error('npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door s] [--pipe s] [--fill m] [--wait s] [--lite] [--prop id]'); process.exit(2); }
 if (room !== 'lab' || !props.length) pickRooms([room]);
 const file = path.join(OUT, 'shots.png'); fs.rmSync(file, { force: true }); const dist = await build(); if (!dist) process.exit(1);
 const page = await openRoom(dist, room, { props, width: 1200, height: 750, lite: li >= 0 ? 1 : 0 }), rows = [], cost = [];
-await page.evaluate(`tool.fresh(); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} tool.go(${wait});`);
+await page.evaluate(`tool.fresh(); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} ${pipe ? `flood.toggle('pipe'); tool.go(${pipe});` : ''} tool.go(${wait});`);
 if (cut) {
   const L = layoutOf(room), R = L.ROOM;
   // Derive axis splits from the room's own features (cell partition, stairwell) rather than hardcoding one room.

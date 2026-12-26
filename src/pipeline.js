@@ -1,7 +1,7 @@
 // Frame: mirror view -> opaque scene -> ambient occlusion -> water -> droplets -> bloom -> grade.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DOMAIN, DOOR, LIGHT, BASINS, ROOM, PROBE } from './config.js';
+import { DOMAIN, DOOR, LIGHT, BASINS, ROOM, PROBE, LIQUID } from './config.js';
 import { AIR_SHAFT } from './opening.js';
 import { U, COMMON } from './shared.js';
 import { patch, cupUniforms, CUP_CLIP, curtain } from './basins.js';
@@ -92,19 +92,26 @@ export class Pipeline {
 
     const geo = new THREE.PlaneGeometry(1, 1, ...(LITE ? [288, 180] : [480, 300]));
     this.waterM = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, uniforms: { ...U, ...cu, ...tex({ tC: this.lit.texture, tD: this.A.depthTexture, tR: this.refl.texture, tEnv: null }), uMirror: { value: this.mirrorVP } },
+      side: THREE.DoubleSide, uniforms: { ...U, ...cu, ...tex({ tC: this.lit.texture, tD: this.A.depthTexture, tR: this.refl.texture, tEnv: null }), uMirror: { value: this.mirrorVP }, uMirrorY: { value: 0 } },
       vertexShader: COMMON + /* glsl */`
         uniform mat4 uVP; varying vec3 vP;
         void main(){ vP = vec3(uv.x * ${DOMAIN.w.toFixed(3)} + ${DOMAIN.x.toFixed(3)}, texture2D(uWater, uv).z, uv.y * ${DOMAIN.d.toFixed(3)} + ${DOMAIN.z.toFixed(3)}); gl_Position = uVP * vec4(vP, 1.); }`,
       fragmentShader: COMMON + CAM + /* glsl */`
-        uniform sampler2D tC, tD, tR; uniform samplerCube tEnv; uniform mat4 uMirror; uniform float uFrame; varying vec3 vP;
+        uniform sampler2D tC, tD, tR; uniform samplerCube tEnv; uniform mat4 uMirror; uniform float uFrame, uMirrorY; varying vec3 vP;
         vec2 proj(mat4 m, vec3 p){ vec4 c = m * vec4(p, 1.); return c.xy / c.w * .5 + .5; }
         // Near the screen edge there is nothing further out to refract, so ease the offset off instead of smearing the last pixel.
         vec2 inside(vec2 a, vec2 b){ vec2 o = b - a, d = mix(a, 1. - a, step(0., o)); return clamp(a + o * min(vec2(1.), d / (2. * abs(o) + 1e-5)), .001, .999); }
         float foamTex(vec2 p){                           // bubbly cells, two scales
-          float a = 0.; for (int o = 0; o < 2; o++) { vec2 q = p * (o == 0 ? 13. : 34.), i = floor(q), f = fract(q); float m = 1.;
+          float a = 0.; for (int o = 0; o < 2; o++) { vec2 q = p * (o == 0 ? ${(13 * LIQUID.grain).toFixed(1)} : ${(34 * LIQUID.grain).toFixed(1)}), i = floor(q), f = fract(q); float m = 1.;
             for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + vec2(hash12(i + g), hash12(i + g + 71.)) - f; m = min(m, dot(r, r)); }
             a += (o == 0 ? .6 : .4) * sqrt(m); } return a; }
+        bool outdoors(vec2 q){ return any(lessThan(q, vec2(${ROOM.x0.toFixed(2)}, ${ROOM.z0.toFixed(2)}))) || any(greaterThan(q, vec2(${ROOM.x1.toFixed(2)}, ${ROOM.z1.toFixed(2)}))); }
+        // What a ray from p meets on the walls of the room.
+        vec3 onWalls(vec3 p, vec3 R){
+          vec3 a = vec3(${[ROOM.x0, 0, ROOM.z0].map((v) => v.toFixed(2))}), b = vec3(${[ROOM.x1, ROOM.h, ROOM.z1].map((v) => v.toFixed(2))});
+          vec3 t = max((a - p) / R, (b - p) / R);
+          return textureLod(tEnv, p + R * min(t.x, min(t.y, t.z)) - vec3(${PROBE.map((v) => v.toFixed(2))}), 1.).rgb;
+        }
         #ifdef CUP
         uniform vec4 uRing; uniform vec3 uCup;
         #endif
@@ -123,7 +130,13 @@ export class Pipeline {
           vec2 ruv = proj(uMirror, vP + R * (below ? 1.4 : 2.4)); vec2 cl = clamp(ruv, .002, .998);
           vec3 refl = mix(min(texture2D(tR, cl).rgb, vec3(30.)), textureLod(tEnv, R, 2.).rgb, smoothstep(0., .12, length(ruv - cl)));
           #ifdef CUP                                    // too high up for the mirror view: look it up on the walls of the room instead
-          { vec3 t = max((vec3(${[ROOM.x0, 0, ROOM.z0].map((v) => v.toFixed(2))}) - vP) / R, (vec3(${[ROOM.x1, ROOM.h, ROOM.z1].map((v) => v.toFixed(2))}) - vP) / R); refl = textureLod(tEnv, vP + R * min(t.x, min(t.y, t.z)) - vec3(${PROBE.map((v) => v.toFixed(2))}), 1.).rgb; }
+          refl = onWalls(vP, R);
+          #else                                         // a film on a worktop can ask for what the mirror view has only sky for: it looks in through the floor, and only inside the walls
+          if (!below && vP.y > uMirrorY + .4) {
+            vec3 P = vP + R * 2.4; float m = 2. * uMirrorY - uCam.y;
+            vec2 q = mix(uCam.xz, P.xz, (uMirrorY - m) / max(P.y - m, .01));
+            if (P.y < uMirrorY || outdoors(q)) refl = onWalls(vP, R);
+          }
           #endif
           float sun = sunWindow(vP);
           if (!below) {
@@ -151,8 +164,8 @@ export class Pipeline {
           vec2 fl = texture2D(uFlow, fuv).xy; float t0 = fract(uTime * .8), t1 = fract(uTime * .8 + .5);
           float ft = mix(foamTex(vP.xz - fl * t0 * .5), foamTex(vP.xz + 3.7 - fl * t1 * .5), abs(t0 * 2. - 1.));
           float cov = 1. - exp(-ax.z * 1.25); ft = clamp(1.12 - ft * 1.3, 0., 1.); float foam = smoothstep(ft * .9 + .04, ft * .9 + .5, cov * 1.05) * smoothstep(.001, .012, w.w);
-          vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); vec3 fc = vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
-          col = mix(col, below ? fc * .4 : fc, foam * .78);
+          vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); vec3 fc = WHITE * vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * SHADE * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
+          col = mix(col, below ? fc * .4 : fc, foam * ${LIQUID.cover.toFixed(3)});
           col += uScatter * ax.z * .16 * uAmb;           // entrained bubbles
           ${DOOR.lift || DOOR.dark ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the passage` : ''}
           if (below) col = col * waterT(dist) + inscatter(uCam, vP, j, true); else col += airShaft(uCam, vP);
@@ -185,7 +198,7 @@ export class Pipeline {
       fragmentShader: COMMON + CAM + /* glsl */`uniform sampler2D tD; varying vec2 q; varying float vz, vr, vl; varying vec3 vW;
         void main(){ float d = dot(q, q); if (d > 1.) discard; vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uProjInv * vec4(vec3(uv, texture2D(tD, uv).r) * 2. - 1., 1.);
           float soft = clamp((vz - v.z / v.w) / .05, 0., 1.), a = (1. - d) * (1. - d) * .34 * soft * vl;
-          gl_FragColor = vec4(vec3(.62, .64, .62) * uAmb * .34 + uSunColor * sunWindow(vW) * .16, a); }` });
+          gl_FragColor = vec4((vec3(.62, .64, .62) * SHADE * uAmb * .34 + uSunColor * sunWindow(vW) * .16) * WHITE, a); }` });
     this.drops = new THREE.Mesh(ig, this.dropM); this.drops.frustumCulled = false; this.dScene = new THREE.Scene(); this.dScene.add(this.drops);
 
     this.blurM = fs({ ...tex({ tP: null }), uDir: { value: new THREE.Vector2() }, uProj: { value: camera.projectionMatrix } }, /* glsl */`
@@ -211,7 +224,7 @@ export class Pipeline {
           float nv = clamp(dot(n, V), 0., 1.), F = .05 + .95 * pow(1. - nv, 3.2); vec3 R = reflect(-vw, nw);
           vec3 bg = texture2D(tB, clamp(vUv - n.xy * .06 / max(.5, p.r), .001, .999)).rgb, env = textureLod(tEnv, R, 1.).rgb;
           float sun = sunWindow(W), nh = max(0., dot(nw, normalize(vw + SUN_L)));
-          vec3 d = mix(bg * vec3(.93, .97, .98), env, F) + (vec3(.66, .7, .7) * uAmb * (.035 + .05 * max(0., nw.y)) + uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
+          vec3 d = mix(bg * TINT + BODY * uAmb, env, F) + (vec3(.66, .7, .7) * WHITE * SHADE * uAmb * (.035 + .05 * max(0., nw.y)) + uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
           c = mix(c, d, .94);
         }
         gl_FragColor = vec4(c, 1.);
@@ -269,7 +282,7 @@ export class Pipeline {
     r.autoClear = false; camera.updateMatrixWorld(); this.cu.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.cu.uFrame.value = (this.cu.uFrame.value + 1) % 64;
     const o = {}; sim.sample(camera.position.x, camera.position.z, o); const under = o.h > 0.01 && camera.position.y < o.eta;
-    const target = under ? o.eta : Math.max(0.004, sim.level); this.mirrorY += (target - this.mirrorY) * Math.min(1, dt * 12);
+    const target = under ? o.eta : Math.max(0.004, sim.level); this.mirrorY += (target - this.mirrorY) * Math.min(1, dt * 12); this.waterM.uniforms.uMirrorY.value = this.mirrorY;
     const f = this.finalM.uniforms; f.uDrip.value = under ? 0 : Math.max(0, (this.was ? 1 : f.uDrip.value) - dt * 0.45); f.uSub.value = under ? 1 : 0; this.was = under; this.under = under;
     f.uExp.value += ((under ? LIGHT.under : LIGHT.exposure) - f.uExp.value) * Math.min(1, dt * 3);
     r.setClearColor(0, 1);

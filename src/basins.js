@@ -83,8 +83,8 @@ export function curtain(B, uniforms, head) {
         vec3 V = normalize(uCam - vP), N = normalize(vec3(vN.x, .15, vN.y)), S = vec3(-vN.y, 0., vN.x); N *= dot(N, V) < 0. ? -1. : 1.; float fine = vnoise(vec2(vF.x * 95., q.y * .45)), loose = smoothstep(0., .25, vF.y);
         N = normalize(N + S * ((sheet(q + vec2(.3, 0.)) - b) * 1.5 + (vnoise(vec2(vF.x * 95. + .4, q.y * .45)) - fine) * .9) + vec3(0., 1., 0.) * (sheet(q + vec2(0., .4)) - b)); float nv = max(.02, dot(N, V)), F = .03 + .97 * pow(1. - nv, 4.), sun = sunWindow(vP);
         vec2 suv = gl_FragCoord.xy / uRes; vec3 nv3 = (vec4(N, 0.) * uCamW).xyz;
-        vec3 col = mix(texture2D(tC, clamp(suv - nv3.xy * .012 * loose, .001, .999)).rgb * vec3(.93, .97, .98), textureLod(tEnv, reflect(-V, N), 1.).rgb, F);
-        float white = clamp(smoothstep(.4, .85, b * .6 + fine * .5) * (.12 + .6 * loose) + (1. - smoothstep(.0, .35, cover)) * .25, 0., .8); vec3 lit = vec3(.66, .7, .7) * uAmb * .34 + uSunColor * sun * .1;
+        vec3 col = mix(texture2D(tC, clamp(suv - nv3.xy * .012 * loose, .001, .999)).rgb * TINT + BODY * uAmb, textureLod(tEnv, reflect(-V, N), 1.).rgb, F);
+        float white = clamp(smoothstep(.4, .85, b * .6 + fine * .5) * (.12 + .6 * loose) + (1. - smoothstep(.0, .35, cover)) * .25, 0., .8); vec3 lit = (vec3(.66, .7, .7) * SHADE * uAmb * .34 + uSunColor * sun * .1) * WHITE;
         col = mix(col, lit, white) + uSunColor * sun * pow(max(0., dot(N, normalize(V + SUN_L))), 120.) * .5;
         gl_FragColor = vec4(min(col, vec3(30.)), cover * mix(.35, .85, max(loose * .6 + white * .5, F)));
       }` }));
