@@ -38,7 +38,20 @@ const camera = new THREE.PerspectiveCamera(), nozzle = new THREE.Object3D(), qui
 const room3d = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop: (name) => ({ mesh: new THREE.Group(), half: half.get(name) }) };
 const game = createGame({ sim, phys, room: room3d, camera, sound: quiet, nozzle }), { S, now, player, drops } = game;
 const off = () => { for (const k of ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)]) S[k] = false; if (game.train) S.train = false; now.valve = 0; };
-const step = () => { game.tick(DT); drops.splats.length = phys.splats.length = 0; };
+const wedged = new Map(); let swam = false, frozen = '';
+const spotOf = () => { const p = player.rb.translation(); return `${round(p.x)}, ${round(p.y)}, ${round(p.z)}`; };
+// Someone who stops swimming must have room to stand: open stairs and shelves are not in the water's floor.
+const footing = () => {
+  if (!frozen && !player.rb.isEnabled()) frozen = spotOf();
+  if (swam && !player.swim) {
+    phys.world.forEachCollider((c) => {
+      if (c.parent()) return; const d = player.col.contactCollider(c, 0)?.distance ?? 0;
+      if (d < -0.05) wedged.set(spotOf(), Math.min(d, wedged.get(spotOf()) ?? 0));
+    });
+  }
+  swam = player.swim;
+};
+const step = () => { game.tick(DT); footing(); drops.splats.length = phys.splats.length = 0; };
 const run = (seconds, until = () => false) => { let t = 0; for (; t < seconds && !until(); t += DT) step(); return t; };
 // How a room just opened begins, to compare a reset with later.
 const begin = () => { run(0.3); return { drops: drops.n, volume: sim.volume, valve: now.valve }; }, opened = begin();
@@ -142,4 +155,24 @@ if (game.bell) {
   }
   const own = player.step, every = Math.ceil(spots.length / 40); for (const p of spots.filter((_, i) => i % every === 0)) throwOne(...p); throwOne(START.pos[0], START.pos[1] + 0.72, START.pos[2], START.yaw); player.step = own;
   F.check(!bad.length, `throwing: ${bad.slice(0, 3).join('; ')}`); }
+
+// A swimmer whom the water leaves on, under or beside open steps and shelves.
+game.reset(); off(); run(0.2);
+{ const tight = () => {
+    let d = 0; phys.world.forEachCollider((c) => { if (!c.parent()) d = Math.min(d, player.col.contactCollider(c, 0)?.distance ?? 0); });
+    return d < -0.02;
+  };
+  const open = HUNG.filter(([a, b, , , c, d]) => b - a > 0.15 && d - c > 0.15), every = Math.ceil(open.length / 25);
+  for (const [a, b, y0, y1, c, d] of open.filter((_, i) => i % every === 0)) {
+    for (const y of [y1 + 0.3, y0 - 0.3]) for (const k of [0.25, 0.75]) {
+      const p = { x: a + (b - a) * k, y, z: c + (d - c) * k };
+      if (p.y < 0.3 || p.y > ceilingAt(p.x, p.z) - 0.3) continue;
+      player.reset(); player.setSwim(true, player.rb.translation()); player.rb.setTranslation(p, true);
+      phys.world.step(); if (tight()) continue;
+      swam = true; run(0.4);
+    }
+  }
+  game.reset(); }
+F.check(!wedged.size, `standing up from swimming, the player ends up inside the room, ${[...wedged].slice(0, 3).map(([p, d]) => `${Math.round(-d * 100)} cm deep at ${p}`).join('; ')}, ${wedged.size} times in all`);
+F.check(!frozen, `the physics gave up on the player's body at ${frozen}: they can never move again`);
 console.log(JSON.stringify(F));

@@ -10,6 +10,7 @@ export class Player {
     const R = phys.R;
     this.rb = phys.playerBody = phys.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(...START.pos));
     this.col = phys.world.createCollider(R.ColliderDesc.capsule(HALF, RAD), this.rb);
+    this.tall = new R.Capsule(HALF, RAD - 0.015); this.still = R.QueryFilterFlags.EXCLUDE_DYNAMIC;
     const c = (this.ctl = phys.world.createCharacterController(0.015));
     c.enableAutostep(0.24, 0.12, false); c.enableSnapToGround(0.2); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(60);
     this.look();
@@ -21,12 +22,26 @@ export class Player {
   // water you could also stand in. The eye stays put while the body changes.
   setSwim(on, p) {
     if (on === this.swim) return;
-    const eye = p.y + (this.swim ? 0.1 : EYE); this.swim = on;
+    const eye = p.y + (this.swim ? 0.1 : EYE), feet = on ? 0 : this.footing(p, eye);
+    if (feet === null) return;                     // no room to stand up: stay tucked in
+    this.swim = on;
     this.col.setHalfHeight(on ? 0.02 : HALF);
     if (on) this.ctl.disableSnapToGround(); else this.ctl.enableSnapToGround(0.2);
-    p.y = on ? eye - 0.1 : Math.max(eye - EYE, W.bed + HALF + RAD + 0.02);
+    p.y = on ? eye - 0.1 : feet;
     if (!on) this.eyeOff = eye - (p.y + EYE);
     this.rb.setTranslation(p, true);
+    // Or the step below starts from the old place, inside whatever is there.
+    if (!on) this.phys.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  // Where the body has room to stand: with the eye where it is, or else higher, on what is underfoot.
+  // The water's floor knows nothing of open stairs and shelves. Each place tried still holds the tucked body.
+  footing(p, eye) {
+    const low = Math.max(eye - EYE, W.bed + HALF + RAD + 0.02), top = Math.max(low, eye - 0.1 + HALF);
+    const { world } = this.phys, none = { x: 0, y: 0, z: 0, w: 1 };
+    const full = (y) => world.intersectionWithShape({ x: p.x, y, z: p.z }, none, this.tall, this.still, undefined, undefined, this.rb);
+    for (let y = low; y <= top + 1e-6; y += 0.04) if (!full(y)) return y;
+    return null;
   }
 
   step(dt, key) {
