@@ -30,6 +30,76 @@
     for (let i = 0; i < d.length; i += 4) l.push((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255);
     const mean = l.reduce((a, b) => a + b) / l.length; return { url, cost, mean, spread: Math.sqrt(l.reduce((a, b) => a + (b - mean) ** 2, 0) / l.length) };
   };
+  // One moment of a flood, taken out of the game and put back into another version of it. That version then draws
+  // the same water, however differently it would have moved it: what is left to compare is how the water looks.
+  const LAYERS = ['h', 'u', 'w', 'foam', 'wet', 'disp'], LEVELS = ['door', 'drain', 'level', 'meanDepth', 'volume', 'activity'];
+  const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  const text = (a) => {
+    const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = '';
+    for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
+    return btoa(s);
+  };
+  const floats = (t) => new Float32Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
+  T.eye = () => { const { position: p, rotation: r } = window.flood.camera; return [p.x, p.y, p.z, r.y, r.x]; };
+  // Where everything stands before anything moves. A thawed moment has its things where the other version had them, so
+  // a thing that was put elsewhere does not show there.
+  const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-4);
+  T.plan = () => {
+    const { phys, sim, player } = window.flood, flat = (r) => (Array.isArray(r) ? [...r] : [r ?? 0]);
+    T.fresh(); const p = player.rb.translation(); let floor = 0; sim.b.forEach((v, i) => { floor += v * ((i % 997) + 1); });
+    return { things: phys.bodies.map((b) => [b.name, [...b.home.pos, ...flat(b.home.rot)]]), player: [p.x, p.y, p.z, player.yaw, player.pitch], floor: [floor / 1e6] };
+  };
+  T.replaced = (was) => {
+    const now = T.plan(), out = [];
+    now.things.forEach(([name, at], i) => { const q = was.things[i]; if (!q || q[0] !== name || !near(q[1], at)) out.push(name); });
+    if (now.things.length < was.things.length) out.push('something is gone');
+    if (!near(was.player, now.player)) out.push('the player'); if (!near(was.floor, now.floor)) out.push('the floor under the water');
+    return [...new Set(out)];
+  };
+  T.freeze = () => {
+    const { sim, drops, phys, game, S, gpu } = window.flood, { train, bell, cell, taps, now } = game;
+    return {
+      time: gpu.stepM.uniforms.uTime.value, now: { ...now }, on: T.switches(), open: [...taps.open],
+      eye: T.eye(),
+      layers: Object.fromEntries(LAYERS.map((k) => [k, text(sim[k])])), levels: pick(sim, LEVELS),
+      cups: sim.cups.map((u) => pick(u, ['sunk', 'spill', 'wet'])),
+      drops: text(drops.d.slice(0, drops.n * 10)),
+      bodies: phys.bodies.map((b) => [b.name, b.pos.toArray(), b.quat.toArray(), b.wet]),
+      train: train && { s: train.s, on: train.cars.map((c) => c.on) }, lean: bell?.lean, cell: cell?.angle, tool: S.tool,
+    };
+  };
+  // Returns why it cannot be done: a room with other things in it, or of another size, has no place for this moment.
+  T.thaw = (m) => {
+    T.fresh(); const f = window.flood, { sim, drops, phys, game, gpu, S } = f, { train, bell, cell, taps, now } = game;
+    const layers = Object.entries(m.layers).map(([k, t]) => [k, floats(t)]), clock = gpu.stepM.uniforms.uTime;
+    if (layers.some(([k, a]) => a.length !== sim[k].length) || m.cups.length !== sim.cups.length) return 'the room has another size';
+    if (m.bodies.map((b) => b[0]).join() !== phys.bodies.map((b) => b.name).join()) return 'there are other things in the room';
+    const put = () => {
+      for (const [k, a] of layers) sim[k].set(a);
+      Object.assign(sim, m.levels); m.cups.forEach((u, i) => Object.assign(sim.cups[i], u));
+      const d = floats(m.drops); drops.d.set(d); drops.n = d.length / 10;
+      m.bodies.forEach(([, p, q, wet], i) => {
+        const b = phys.bodies[i], still = { x: 0, y: 0, z: 0 };
+        b.rb.setTranslation({ x: p[0], y: p[1], z: p[2] }, true); b.rb.setRotation({ x: q[0], y: q[1], z: q[2], w: q[3] }, true);
+        b.rb.setLinvel(still, true); b.rb.setAngvel(still, true); b.wet = wet; phys.sync(b);
+      });
+    };
+    Object.assign(S, m.on, { tool: m.tool }); Object.assign(now, m.now); taps.open = [...m.open]; clock.value = m.time;
+    if (train) { train.s = m.train.s; train.cars.forEach((c, i) => { c.on = m.train.on[i]; }); }
+    if (bell) bell.lean = m.lean;
+    if (cell && m.cell) { cell.locked = false; cell.angle = m.cell; }
+    // A step of next to no time puts gates, taps and wheels where they belong. Then everything goes back in its place.
+    put(); T.look(...m.eye); game.tick(1e-6); put(); drops.splats.length = phys.splats.length = 0; sim.pack();
+    // The finest ripples live on the graphics card. They grow anew, the same way every time, with some rain on them.
+    gpu.clear(); clock.value = m.time - 1; window.seed(11);
+    const { x0, x1, z0, z1 } = T.rules.room, R = Math.random;
+    for (let i = 0; i < 45; i++) {
+      clock.value += DT; const rain = [];
+      for (let k = 0; k < 12; k++) rain.push(x0 + R() * (x1 - x0), z0 + R() * (z1 - z0), 0.03, -0.003);
+      gpu.update(DT, [rain]);
+    }
+    clock.value = m.time; return null;
+  };
   T.sizes = () => Object.fromEntries(window.flood.phys.bodies.map((b) => [b.name, b.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]));
   // Can everything the room lets you throw be built here?
   T.toss = (names) => names.map((name) => { try { const p = window.flood.room.prop(name); p.mesh.removeFromParent(); return [name, p.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]; } catch (e) { return [name, null, e.message]; } });

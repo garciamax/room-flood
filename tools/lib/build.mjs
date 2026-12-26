@@ -40,7 +40,7 @@ export async function buildMixed(base, files) {
   for (const f of ['src', 'public', 'index.html', 'vite.config.js', 'package.json']) fs.cpSync(path.join(ROOT, f), path.join(dir, f), clone);
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
   for (const f of files) { const was = path.join(base.dir, f), to = path.join(dir, f); if (fs.existsSync(was)) fs.copyFileSync(was, to); else if (!f.startsWith('src/props/')) fs.rmSync(to, { force: true }); }
-  const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); return code ? { error: text.trim().slice(0, 300) } : { dist };
+  const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); return code ? { error: text.trim().slice(0, 300) } : { dir, dist };
 }
 
 export const readSizes = () => { try { return JSON.parse(fs.readFileSync(SIZES, 'utf8')); } catch { return {}; } };

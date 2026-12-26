@@ -41,6 +41,26 @@ export function changes(base) {
   return { own, shared };
 }
 
+// The files that decide how things move in a room, as opposed to how they look: all that the game without its picture
+// loads. Of the props only those the room has. Its layout is in own already.
+const ENGINE = ['game.js', 'water-sim.js', 'physics.js'];
+function loaded(dir) {
+  const seen = new Set(), todo = [...ENGINE];
+  while (todo.length) {
+    const f = todo.pop(), at = path.join(dir, 'src', f); if (seen.has(f) || !fs.existsSync(at)) continue; seen.add(f);
+    for (const [, g] of fs.readFileSync(at, 'utf8').matchAll(/(?:from|import)\s*\(?\s*'(\.[^']+\.js)'/g)) todo.push(path.normalize(path.join(path.dirname(f), g)));
+  }
+  return seen;
+}
+export function movers({ own, shared }, base, room) {
+  const all = new Set([...loaded(ROOT), ...loaded(base.dir)].map((f) => `src/${f}`));
+  const list = [...shared, ...Object.values(own).flat()].filter((f) => all.has(f));
+  return list.filter((f) => {
+    const prop = propOf(f.slice(4)), r = roomOf(f.slice(4));
+    return r ? r === room : !prop || usersOf(prop).includes(room);
+  });
+}
+
 // The props whose own file, model, or a prop they are made from has changed.
 export function changedProps({ own, shared }) {
   const list = [...Object.values(own).flat(), ...shared], hit = (k) => list.includes(`src/props/${k}.js`) || list.some((f) => f.startsWith(`public/assets/models/${PROPS[k].model}/`));

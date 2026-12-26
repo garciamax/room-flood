@@ -73,10 +73,11 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 
 - `tools/lib/data.mjs`: are the layouts and props complete, and are all files there?
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to
-- `tools/lib/play.mjs`: the real game: errors, eight pictures, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
+- `tools/lib/play.mjs`: the real game: errors, eight pictures, the same eight moments drawn by the live version and by this one, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
 - `tools/lib/asset.mjs`: props that were added or changed, on their own in the lab
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
-- `tools/lib/compare.mjs`: pictures against the live version (strict) and against the approved ones in `tools/approved` (drift)
+- `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)
+- `tools/lib/moves.mjs`: does everything still move the same? `tools/lib/flood.mjs` plays eight random floods with the live version and eight with this one, and their numbers may differ no more than chance explains. Left out when nothing that moves things has changed
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 
 | | |

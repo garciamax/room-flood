@@ -1,5 +1,6 @@
 // Compares pictures in the browser and lays them out on one sheet.
-//   strict: against the live version. Runs repeat exactly, so hardly any pixel may differ.
+//   strict: against the live version. Both draw the same moments (T.freeze and T.thaw in inpage.js), so hardly any
+//           pixel may differ. Whether things still move the same is not for pictures to say: see moves.mjs.
 //   drift:  against the pictures the user approved. Shrunk first and with more room, so it survives another
 //           graphics chip, but small changes that each pass the strict test still add up to a failure.
 import fs from 'node:fs';

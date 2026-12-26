@@ -14,10 +14,11 @@ import { ROOT, OUT, Findings, pool, run, round, pickRooms } from './lib/util.mjs
 import { checkRoomData, checkFiles } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
 import { CHROME } from './lib/chrome.mjs';
-import { VIEWS, pictures, playRoom, phoneRoom, menu } from './lib/play.mjs';
+import { VIEWS, pictures, stills, still, playRoom, phoneRoom, menu } from './lib/play.mjs';
+import { floods, gaps, RUNS } from './lib/moves.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
-import { changes, changedProps } from './lib/owned.mjs';
+import { changes, changedProps, movers } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
@@ -45,15 +46,35 @@ const sim = (r) => guard(`sim ${r}`, async () => { const { code, text } = await 
 const stamp = createHash('sha1').update(['lib/inpage.js', 'lib/play.mjs', 'lib/chrome.mjs', 'lib/game.mjs'].map((f) => fs.readFileSync(path.join(ROOT, 'tools', f))).join()).update(chromeVersion()).digest('hex').slice(0, 10);
 const before = (r) => guard(`before ${r}`, async () => {
   const dir = path.join(base.dir, `pictures-${stamp}`), done = path.join(dir, `${r}.done`);
-  if (!fs.existsSync(done)) { const page = await openRoom(base.dist, r, { layouts: base.layouts }); try { await pictures(page, base.layouts[r], (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url)); } finally { await page.close(); } fs.writeFileSync(done, ''); }
-  for (const v of VIEWS) { fs.mkdirSync(path.join(OUT, 'before'), { recursive: true }); fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`)); }
+  if (!fs.existsSync(done)) {
+    const page = await openRoom(base.dist, r, { layouts: base.layouts }), save = (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url), found = {};
+    try { await pictures(page, base.layouts[r], save, null, found); await page.again(); await stills(page, found, save); } finally { await page.close(); }
+    fs.writeFileSync(done, JSON.stringify(found));
+  }
+  fs.mkdirSync(path.join(OUT, 'before'), { recursive: true });
+  for (const v of [...VIEWS, ...VIEWS.map(still)]) fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`));
+  // Its moments, drawn by the version we check.
+  moments[r] = JSON.parse(fs.readFileSync(done, 'utf8'));
+  const page = await openRoom(dist, r);
+  try { odd[r] = await stills(page, moments[r], (n, url) => savePicture(path.join(OUT, 'now', `${r}-${n}.png`), url)); } finally { await page.close(); }
+});
+const moments = {}, odd = {}, moved = {};
+// Does the flood still run the way it did? Only asked when something changed that could matter.
+const moves = (r) => guard(`moves ${r}`, async () => {
+  const F = new Findings(`moves ${r}`), list = movers(what, base, r); F.check(true);
+  if (!list.length) { F.note('like before', 'nothing changed that moves it'); return show(F); }
+  // The list of all props changes with every new one. One run shows whether that mattered here.
+  const was = await floods(base.dir, r, RUNS, { keep: true }), few = list.every((f) => f === 'src/props.js') && (await floods(ROOT, r, 1)).prints[0] === was.prints[0];
+  if (few) { F.note('like before', 'exactly'); return show(F); }
+  const now = await floods(ROOT, r, RUNS), same = now.prints.filter((p, i) => p === was.prints[i]).length, { far, closest } = gaps(was.rows, now.rows); moved[r] = far;
+  F.note(`runs exactly as before`, `${same} of ${RUNS}`); if (far.length) F.note('different', far.join('; ')); else if (same < RUNS) F.note('the rest within chance', closest); return show(F);
 });
 // Props that were added or changed, on their own in the lab. The duck is there to see that the lab itself works.
 const changed = what ? changedProps(what) : [];
 if (browser) props = changed.length ? changed : ['duck'];
 const lab = (n) => guard(`asset ${n}`, async () => { const f = show(await tryAsset(dist, n)); if (n !== 'duck' || changed.length) f.looks.forEach(look); return f; });
 const jobs = [...good.map(sim)];
-if (browser) { const web = [...good.map((r) => guard(`play ${r}`, async () => show(await playRoom(dist, r)))), guard('menu', async () => show(await menu(dist))), ...good.map((r) => guard(`phone ${r}`, async () => show(await phoneRoom(dist, r)))), ...(base ? good.filter((r) => base.layouts[r]).map(before) : []), ...props.map(lab)]; jobs.splice(0, jobs.length, ...web.flatMap((w, i) => (jobs[i] ? [w, jobs[i]] : [w]))); }
+if (browser) { const web = [...good.map((r) => guard(`play ${r}`, async () => show(await playRoom(dist, r)))), guard('menu', async () => show(await menu(dist))), ...good.map((r) => guard(`phone ${r}`, async () => show(await phoneRoom(dist, r)))), ...(base ? good.filter((r) => base.layouts[r]).flatMap((r) => [before(r), moves(r)]) : []), ...props.map(lab)]; jobs.splice(0, jobs.length, ...web.flatMap((w, i) => (jobs[i] ? [w, jobs[i]] : [w]))); }
 await pool(jobs, Math.max(2, Math.min(8, os.availableParallelism() - 2)));
 if (browser) await compare();
 numbers(); finish();
@@ -65,24 +86,30 @@ async function compare() {
       if (!d.has(`now/${r}-under.png`)) continue; found[r] = new Findings(`compare ${r}`); report[r] = {}; changed[r] = []; gone[r] = [];
       rows.push([...VIEWS, 'phone'].map((v) => [`${r} ${v}`, `now/${r}-${v}.png`]));
       for (const v of VIEWS) {
-        const now = `now/${r}-${v}.png`, was = `before/${r}-${v}.png`, rep = (report[r][v] = {});
-        if (d.has(was)) {
-          rep.strict = round(await d.strict(was, now), 3);
-          if (rep.strict > STRICT) { changed[r].push(`${v} ${round(rep.strict, 1)}%`); diffs.push([[`${r} ${v}: before`, was], [`${r} ${v}: now`, now]]); } else found[r].check(true);
+        // Water never falls the same way twice once anything changes. So we compare one moment, drawn by both.
+        const now = `now/${r}-${v}.png`, rep = (report[r][v] = {}), view = still(v);
+        const pair = (n) => diffs.push([[`${r} ${n}: before`, `before/${r}-${n}.png`], [`${r} ${n}: now`, `now/${r}-${n}.png`]]);
+        if (odd[r]?.[v]) changed[r].push(`${v} (${odd[r][v]})`);
+        else if (d.has(`before/${r}-${view}.png`)) {
+          rep.strict = round(await d.strict(`before/${r}-${view}.png`, `now/${r}-${view}.png`), 3);
+          if (rep.strict > STRICT) { changed[r].push(`${v} ${round(rep.strict, 1)}%`); pair(view); } else found[r].check(true);
         }
+        if ((moved[r]?.length && ['flood', 'full'].includes(v)) || (odd[r]?.plan && v === 'start')) pair(v);
         if (d.has(`approved/${r}-${v}.webp`)) { rep.drift = await d.drift(`approved/${r}-${v}.webp`, now); const far = drifted(v, rep.drift); if (far.length) gone[r].push(`${v} ${far.join(' ')}`); else found[r].check(true); }
       }
     }
     // A room with changes of its own may look different, but not because of the shared ones. Try those alone.
+    for (const [r, far] of Object.entries(moved)) if (found[r]) { if (far.length) changed[r].push(`how it moves: ${far.join('; ')}`); else found[r].check(true); }
+    for (const r of Object.keys(found)) if (odd[r]?.plan) changed[r].push(`put elsewhere: ${odd[r].plan}`); else if (moments[r]) found[r].check(true);
     const doubt = Object.keys(found).filter((r) => changed[r].length && what?.own[r].length && what.shared.length && !allowed(r)), shared = await sharedOnly(d, doubt);
     for (const [r, F] of Object.entries(found)) {
       const isNew = !base?.layouts[r], own = isNew || what.own[r].length > 0, ok = allowed(r) || (own && !shared[r]);
       const ask = `If the user wants that, run again with --allow ${r}`;
-      if (changed[r].length && !ok) F.check(false, `looks different from ${base.ref} ${shared[r] ?? 'though nothing of its own changed'}: ${changed[r].join(', ')}. See .check/changes.png. Shared changes: ${what.shared.slice(0, 6).join(', ') || 'none'}. ${ask}`);
+      if (changed[r].length && !ok) F.check(false, `is different from ${base.ref} ${shared[r] ?? 'though nothing of its own changed'}: ${changed[r].join(', ')}. See .check/changes.png. Shared changes: ${what.shared.slice(0, 6).join(', ') || 'none'}. ${ask}`);
       const okGone = ok && (allowed(r) || isNew || changed[r].length > 0);   // its own edits did nothing, so they are no excuse
       if (gone[r].length && !okGone) F.check(false, `drifted away from the approved pictures: ${gone[r].join(', ')}. ${ask}, then: npm run approve ${r}`);
       show(F);
-      if (changed[r].length && ok) look(`${r} looks different from ${base.ref} in ${changed[r].join(', ')}: .check/changes.png`);
+      if (changed[r].length && ok) look(`${r} is different from ${base.ref} in ${changed[r].join(', ')}: .check/changes.png`);
       if (gone[r].length && okGone) look(`${r} no longer matches its approved pictures (${gone[r].join(', ')}). Once the user is happy: npm run approve ${r}`);
       if (!d.has(`approved/${r}-start.webp`)) look(`${r} is new. Look at .check/sheet.png and show it to the user. Once they are happy: npm run approve ${r}`);
     }
@@ -101,10 +128,12 @@ async function sharedOnly(d, list) {
   if (mixed.error) { for (const r of list) why[r] = `and it cannot be told whether shared code did it, because the shared changes do not build without its own (${mixed.error.replace(/\s+/g, ' ')}). Commit them first and use --base`; return why; }
   await pool(list.map((r) => async () => {
     let page; try {
-      page = await openRoom(mixed.dist, r, { layouts: base.layouts }); await pictures(page, base.layouts[r], (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url));
+      page = await openRoom(mixed.dist, r, { layouts: base.layouts }); const save = (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url);
+      await pictures(page, base.layouts[r], save); await page.again(); const { plan } = await stills(page, moments[r], save); if (plan) why[r] = `even without its own changes (put elsewhere: ${plan}), so shared code does it`;
+      if (moved[r]?.length) { const { far } = gaps((await floods(base.dir, r, RUNS, { keep: true })).rows, (await floods(mixed.dir, r, RUNS)).rows); if (far.length) why[r] = `even without its own changes (how it moves: ${far.join('; ')}), so shared code does it`; }
     } catch (e) { why[r] = `and it cannot be told whether shared code did it (${e.message.slice(0, 120)})`; } finally { await page?.close(); }
   }), 4);
-  for (const r of list) for (const v of VIEWS) if (!why[r] && await d.strict(`before/${r}-${v}.png`, `shared/${r}-${v}.png`) > STRICT) why[r] = `even without its own changes (${v}), so shared code does it`;
+  for (const r of list) for (const v of VIEWS.map(still)) if (!why[r] && await d.strict(`before/${r}-${v}.png`, `shared/${r}-${v}.png`) > STRICT) why[r] = `even without its own changes (${v.replace('-still', '')}), so shared code does it`;
   return why;
 }
 

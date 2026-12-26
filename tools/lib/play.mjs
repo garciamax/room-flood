@@ -7,20 +7,36 @@ import { openPage, serve } from './chrome.mjs';
 import { readSizes } from './build.mjs';
 
 export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
+export const still = (view) => `${view}-still`;                   // the same moment, drawn by two versions
+const SIDES = ['north', 'west', 'south', 'east'];
 
 // The same eight pictures of every room: dry from five sides, the first wave, full, and from under water.
-export async function pictures(page, L, save, F) {
+// moments: collects what they show, for stills. Looking round takes no time, so four of them only have another eye.
+export async function pictures(page, L, save, F, moments) {
   const [x, y, z] = L.PROBE ?? [0, 1.4, 0.2], up = Math.min(L.FLOOD.door, L.FLOOD.max - 0.1), look = (h, yaw, pitch = -0.12) => `tool.look(${x}, ${h}, ${z}, ${yaw}, ${pitch});`;
   const shots = { start: 'tool.fresh(); tool.go(1);', north: look(y, 0), west: look(y, Math.PI / 2), south: look(y, Math.PI), east: look(y, -Math.PI / 2),
     flood: 'tool.fresh(); flood.S.door = true; tool.go(6);', full: `tool.fill(${up}, 2); tool.go(2); ${look(Math.min(up + 0.4, (L.WINDOW.bars ? L.WINDOW.top : L.ROOM.h) - 0.2), 0.6, -0.25)}`, under: `${look(Math.min(0.9, up / 2), -1.2, 0.1)} tool.go(0.1);` };
-  const most = { triangles: 0, calls: 0 };
+  const most = { triangles: 0, calls: 0 }; if (moments) moments.plan = await page.evaluate('tool.plan()');
   for (const [name, js] of Object.entries(shots)) {
     if (name === 'flood') await page.again();                      // so the picture does not depend on how well reset works
     const p = await page.evaluate(`(() => { ${js} return tool.picture(); })()`); save(name, p.url);
+    if (moments) moments[name] = await page.evaluate(SIDES.includes(name) ? '({ eye: tool.eye() })' : 'tool.freeze()');
     F?.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)}, contrast ${p.spread.toFixed(3)})`);
     for (const k in most) most[k] = Math.max(most[k], p.cost[k]);
   }
   return most;
+}
+
+// Draws moments from another version, in a room just opened. Returns those that do not fit into this one: { view: why }.
+export async function stills(page, moments, save) {
+  const odd = {}; let why = null;
+  const { plan, ...views } = moments, put = await page.evaluate(`tool.replaced(${JSON.stringify(plan)})`);
+  if (put.length) odd.plan = put.slice(0, 4).join(', ');
+  for (const [view, m] of Object.entries(views)) {
+    if (m.layers) why = await page.evaluate(`tool.thaw(${JSON.stringify(m)})`); else if (!why) await page.evaluate(`tool.look(${m.eye})`);
+    if (why) odd[view] = why; else save(still(view), (await page.evaluate('tool.picture()')).url);
+  }
+  return odd;
 }
 
 const brief = (e) => e.message.split('\n    at ')[0];                // the stack points into the bundle, which helps nobody
