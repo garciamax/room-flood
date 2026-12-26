@@ -1,10 +1,10 @@
 // The racks, for the picture and for what they carry: posts at x, between z0 and z1, shelves at these heights.
 export const RACKS = [
-  { posts: [-3.8, -1.2, 1.4], z0: 2, z1: 2.95, top: 3, shelves: [1.1, 2.05], face: 2, aisle: 1.85 },
-  { posts: [-1.5, 1.1, 3.7], z0: -2.95, z1: -2, top: 2.05, shelves: [1.1], face: -2, aisle: -1.85 },
+  { posts: [-3.8, -1.2, 1.4], z0: 2, z1: 2.95, top: 3.1, shelves: [1.55, 2.3], face: 2, aisle: 1.85 },
+  { posts: [-1.5, 1.1, 3.7], z0: -2.95, z1: -2, top: 2.3, shelves: [1.55], face: -2, aisle: -1.85 },
 ];
 const post = (x, z, r) => ({ name: 'post', box: [x - 0.05, x + 0.05, z, z + 0.1, r.top], shed: { z: r.aisle } });
-const S = 2.47, N = -2.47, A = 1.1, B = 2.05;       // the middle of each rack, and its shelves
+const S = 2.47, N = -2.47, A = 1.55, B = 2.3;       // the middle of each rack, and its shelves
 const box = 0.176, tote = 0.216, storage = 0.219;   // half their height, and a few millimetres
 
 export default {

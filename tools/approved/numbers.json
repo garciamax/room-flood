@@ -61,14 +61,14 @@
   "phone MB": 13.1
  },
  "warehouse": {
-  "triangles": 1485881,
-  "draw calls": 823,
+  "phone MB": 13.9,
+  "triangles": 1550877,
+  "draw calls": 831,
   "download MB": 19.1,
   "walkable m2": 32.2,
   "flooded s": 28,
   "drained s": 50,
-  "pipe l/s": 201,
-  "phone MB": 13.9
+  "pipe l/s": 201
  },
  "kids": {
   "triangles": 1879960,
