@@ -1,7 +1,7 @@
 // The game without its picture: the switches, the player's hands, throwing, pipes and taps, and one step
 // of everything. It knows nothing of the page or the graphics card, so the checks can run it on their own.
 import * as THREE from 'three';
-import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, clamp, ceilingAt, inRock } from './config.js';
+import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, CELL, clamp, ceilingAt, inRock } from './config.js';
 import { U } from './shared.js';
 import { LITE } from './device.js';
 import { PROPS } from './props.js';
@@ -10,6 +10,7 @@ import { Player } from './player.js';
 import { Fixtures } from './fixtures.js';
 import { Train } from './train.js';
 import { Bell } from './bell.js';
+import { Cell } from './cell.js';
 
 const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
@@ -21,6 +22,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     playing: false, lmb: false, look: false, noLock: false, touch: false,
     ...Object.fromEntries(FIXTURES.map((f) => [f.id, true])),
     ...(TRAIN && { train: true }),
+    ...(CELL && { cell: false }),
   };
   const key = {}, drops = new Particles(sim), taps = new Fixtures(sim, drops);
   const now = { door: 0, drain: 0, valve: 1 };      // how far each is open, 0 to 1; they follow the switches
@@ -34,6 +36,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
   const player = new Player(phys, sim, camera);
   const train = TRAIN && new Train(TRAIN, phys.bodies.filter((b) => PROPS[b.name].rides));
   const bell = BELL && new Bell(BELL, phys.bodies.find((b) => b.name === BELL.prop), phys);
+  const cell = CELL && new Cell(CELL, phys);
 
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
@@ -43,6 +46,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     S[k] = !S[k];
     if (k === 'pipe') setAll(S.pipe); else if (FIXTURES.length) S.pipe = FIXTURES.some((f) => S[f.id]);
     sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2);
+    if (k === 'cell') sound.knock(0.5);           // the bolt
     changed();
   };
   const reset = () => {                           // everything as in a room just opened
@@ -51,6 +55,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
     bell?.reset();
+    if (cell) { S.cell = false; cell.reset(); room.cell?.(0); }
     changed();
   };
 
@@ -76,13 +81,14 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     const t = ((x - o.x) * dir.x + (z - o.z) * dir.z) / flat;
     return near(x, clamp(o.y + dir.y * t, y0, y1), z, 0.16, 2.6);
   };
-  const looked = () => {                          // valve, tap, train, bell, drain or door under the crosshair
+  const looked = () => {                          // valve, tap, train, bell, cell door, drain or door under the crosshair
     facing();
     if (WHEEL && near(...WHEEL, 0.2, 2.6)) return 'pipe';
     for (const f of FIXTURES) for (const s of f.spots) if (near(...s, 2.6)) return f.id;
     if (train?.ready && near(...train.engine.pos.toArray(), 0.2, 2.6)) return 'train';
     if (bell && (onRope() || near(...bell.body.pos.toArray(), 0.5, 2.6))) return 'bell';
     if (near(DRAIN.x, 0, DRAIN.z, 0.3, 2.8)) return 'drain';
+    if (cell && near(...cell.spot(camera.position.y), 0.4, 2.6)) return 'cell';
     if (near(DOOR.x, clamp(camera.position.y, DOOR.y0 + 1, DOOR.y1 - 0.4), (DOOR.z0 + DOOR.z1) / 2, 0.55, 2.6)) return 'door';
     return null;
   };
@@ -202,7 +208,9 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     now.valve += ((S.pipe ? 1 : 0) - now.valve) * Math.min(1, dt * 3); taps.step(dt, S, room.turn); pour(dt);
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) useTool(dt);
-    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held); phys.step(dt);
+    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held);
+    cell?.push(dt, S.cell); phys.step(dt);
+    if (cell) { const thud = cell.settle(S.cell); if (thud) phys.knocks.push(thud); room.cell?.(cell.angle); }
     if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet); }
     for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)), s.energy);
     for (const v of phys.knocks) sound.knock(v);
@@ -212,5 +220,5 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, changed = (
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, tick, toggle, pick, reset, drop, press, use, tap, aim, looked, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, cell, tick, toggle, pick, reset, drop, press, use, tap, aim, looked, splashAt };
 }

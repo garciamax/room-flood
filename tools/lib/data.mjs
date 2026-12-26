@@ -6,7 +6,7 @@ import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'GRID'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -57,6 +57,13 @@ export function checkRoomData(id) {
     const { prop, arm, rope } = L.BELL, hung = L.LAYOUT.filter(([k]) => k === prop);
     F.check(hung.length === 1 && hung[0][2] === 0 && !L.TOSS.includes(prop), `${where}: BELL.prop must be in LAYOUT once, with 0 as its turn, and not in TOSS`);
     F.check(arm > 0 && nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3], `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1]`);
+  }
+  if (L.CELL) {
+    const { hinge, leaf, swing, parts, inside: I, say } = L.CELL;
+    F.check(nums(hinge, 2) && inside(...hinge) && inside(hinge[0], hinge[1] + leaf), `${where}: CELL needs hinge [x,z] and a leaf along z that both lie in the room`);
+    F.check(Number.isFinite(swing) && Math.abs(swing) > 0.5 && Math.abs(swing) < 3, `${where}: CELL.swing is how far the door opens, in radians`);
+    F.check(parts?.length && parts.every((r) => nums(r, 6) && r.slice(3).every((v) => v > 0)), `${where}: every row of CELL.parts needs x, y, z and three half sizes above 0`);
+    F.check(nums(I, 4) && I[0] < I[1] && I[2] < I[3] && say?.length === 2, `${where}: CELL needs inside [x0,x1,z0,z1] and two texts in say`);
   }
   for (const f of L.FIXTURES ?? []) { F.check(f.id && f.spots?.every((s) => nums(s, 4)) && f.say?.length === 2, `${where}: fixture "${f.id}" needs spots [x,y,z,reach] and two texts in say`); if (f.well) F.check((L.BASINS ?? []).some((b) => b.id === f.id), `${where}: fixture "${f.id}" wells up in a basin that does not exist`); }
   for (const b of L.BASINS ?? []) F.check(b.floor < b.fill && b.fill < b.rim, `${where}: basin "${b.id}" needs floor < fill < rim`);

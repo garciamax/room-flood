@@ -43,6 +43,13 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}
         for (let i = 0; i < 180; i++) { tool.go(1 / 45); swing = Math.max(swing, Math.abs(bell.angle)); rung += bell.strikes.length; } return [at, swing, rung]; })()`);
       F.check(at === 'bell', `looking at the bell rope, the game sees ${at}`); F.check(swing > 0.4 && rung > 1, `E at the rope swings the bell to ${swing.toFixed(2)} rad and strikes ${rung} times`);
     }
+    if (L.CELL) {                                  // someone in front of the barred door presses E: it opens, and E shuts it again
+      const { hinge: [hx, hz], leaf, swing } = L.CELL, s = Math.sign(Math.sin(swing) * leaf), [at, open, shut] = await page.evaluate(`(() => {
+        tool.fresh(); tool.look(${hx + s * 1.8}, 1.6, ${hz + leaf / 2}, ${s < 0 ? -Math.PI / 2 : Math.PI / 2}, 0); tool.go(0.1); const at = flood.game.looked(), { cell } = flood.game;
+        const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); press(); tool.go(3); const open = cell.angle;
+        flood.toggle('cell'); tool.go(3); return [at, open, cell.locked]; })()`);
+      F.check(at === 'cell', `looking at the cell door, the game sees ${at}`); F.check(Math.abs(open - swing) < 0.1 && shut, `E opens the cell door to ${open.toFixed(2)} of ${swing}, and then it is ${shut ? 'shut' : 'not shut'} again`);
+    }
     { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     trouble(F, page);

@@ -9,7 +9,7 @@ globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const THREE = await import('three');
-const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, ceilingAt } = await import('../src/config.js');
+const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, ceilingAt } = await import('../src/config.js');
 const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { createGame } = await import('../src/game.js');
 const { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
@@ -143,6 +143,28 @@ if (game.bell) {
   // Hand it about by its lip: it may swing, but it stays up there.
   game.reset(); off(); player.held = body; body.rb.setGravityScale(0, true); slip = 0; const own = player.step; player.step = () => { camera.position.set(hx + 1.3, hy, hz + 0.9); camera.rotation.set(0, 0.6, 0, 'YXZ'); }; swing(3); game.drop(); player.step = own; swing(3);
   F.check(slip < 0.12, `pulled by hand, the bell comes ${(slip * 100).toFixed(0)} cm off its axle`); game.reset();
+}
+
+// The barred door: stays shut, opens, shuts, stops against people, holds things back and lets water through.
+if (game.cell) {
+  const { cell } = game, { inside: [a, b, c, d], hinge, leaf, swing } = CELL, away = -Math.sign(Math.sin(swing) * leaf);   // the side it does not open to
+  const own = player.step, mid = hinge[1] + leaf / 2, inIt = (p) => p.x > a && p.x < b && p.z > c && p.z < d, side = Math.sign(hinge[0] - (a + b) / 2) || 1;
+  game.reset(); off(); run(1); F.check(cell.locked && cell.angle === 0, 'left alone, the cell door does not stay shut');
+  game.toggle('cell'); const t = run(6, () => Math.abs(cell.angle - swing) < 0.05); F.check(Math.abs(cell.angle - swing) < 0.05, `the cell door opens to ${cell.angle.toFixed(2)}, not to ${swing}`); F.note('cell opens s', round(t, 1));
+  game.toggle('cell'); run(6, () => cell.locked); F.check(cell.locked, `the cell door does not fall shut, it stops at ${cell.angle.toFixed(2)}`);
+  // someone stands where it swings
+  game.reset(); off(); player.step = () => {}; const spot = { x: hinge[0] - away * 0.45, y: START.pos[1], z: mid }; player.rb.setTranslation(spot, true); game.toggle('cell'); run(4);
+  F.check(Math.abs(cell.angle) < Math.abs(swing) - 0.2, 'the cell door swings right through a person'); player.rb.setTranslation({ x: START.pos[0], y: START.pos[1], z: START.pos[2] }, true); player.step = own;
+  run(4); F.check(Math.abs(cell.angle - swing) < 0.05, 'the cell door does not open on once the person has left');
+  // a crate thrown at it from either side
+  for (const s of [-1, 1]) {
+    game.reset(); off(); run(0.2); const box = phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [hinge[0] + s * 0.7, 1.1, mid], name: 'crate', spawned: true, vel: { x: -s * 7, y: 0.5, z: 0 } }), was = inIt(box.pos); run(3);
+    F.check(inIt(box.pos) === was, `a crate thrown at the shut cell door goes through it: ${place(box)}`);
+  }
+  // flooded with the door shut: the water is as high on both sides, and nothing that is too wide has changed sides
+  game.reset(); off(); const home = phys.bodies.filter((q) => Math.min(q.half.x, q.half.y, q.half.z) > 0.07).map((q) => [q, inIt(q.pos)]); S.door = true; run(25);
+  const lv = (x) => { const o = {}; return sim.sample(x, mid, o).eta; }, gap = Math.abs(lv(hinge[0] - side * 0.8) - lv(hinge[0] + side * 0.8)); F.check(gap < 0.15, `the bars hold back water: ${gap.toFixed(2)} m between both sides`);
+  const out = home.filter(([q, was]) => inIt(q.pos) !== was); F.check(!out.length, `went through the bars: ${out.map(([q]) => place(q)).join('; ')}`); game.reset();
 }
 
 // Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.
