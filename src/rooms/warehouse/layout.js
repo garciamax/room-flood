@@ -46,6 +46,8 @@ export default {
     ['pallet', [1.95, 0.075, 0.95], 0.25], ['crate', [1.93, 0.325, 0.74], 0.27], ['box', [2.02, 0.32, 1.17], 1.8], ['duck', [1.9, 0.65, 0.73], -1.9],
     ['pallet', [-3.2, 0.075, -2.35], 0.02], ['pallet', [-3.22, 0.222, -2.36], -0.03], ['pallet', [-3.18, 0.369, -2.34], 0.05],
     ['handtruck', [-2.1, 0.705, -2.5], 0.3], ['extinguisher', [-3.75, 0.335, 0], Math.PI / 2],
+    // the cardboard robot in front of the low rack
+    ['boxbot', [0.95, 0.2205, -1.5], -0.9],
     ['drum', [3.55, 0.47, 2.55], 2.4], ['drum', [2.85, 0.47, 2.62], 0.6], ['jerrycan', [2.35, 0.165, 2.6], 0.4],
   ],
   TOSS: ['duck', 'box', 'tote', 'pallet', 'cement', 'gas', 'crate', 'extinguisher'],

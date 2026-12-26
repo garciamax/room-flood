@@ -64,6 +64,8 @@ export default {
     ['oildrum', [-6.4, O, -4.05], 0.3], ['oildrum', [-5.75, O, -4.1], 1.7], ['oildrum', [-5.1, O, -4.05], 2.6],
     ['jerrycan', [0, 0.165, -4.2], 0.2], ['jerrycan', [0.35, 0.165, -4.18], 0.1], ['jerrycan', [0.7, 0.165, -4.2], -0.1],
     ...pile(4.25, -3.95, Math.PI / 2 + 0.05),
+    // the cardboard robot on the deck of the tank, looking at the gate
+    ['boxbot', [1.45, D + 0.2205, -1.3], Math.PI / 2],
     // behind the tank
     ['drum', [-6.55, DR, 0.4], 0.7], ['drum', [-6.55, DR, 1.1], 2.1], ['drum', [-6.5, DR, -0.35], 1.2], ['tyre', [-6.4, 0.09, 2.2], [Math.PI / 2, 0, 0]], ['tyre', [-6.38, 0.262, 2.22], [Math.PI / 2, 0.7, 0]],
     ...pile(-6.3, 3.6, 0.06),

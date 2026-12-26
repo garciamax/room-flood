@@ -1,70 +1,70 @@
 {
  "bathroom": {
-  "triangles": 2013071,
-  "draw calls": 501,
-  "download MB": 15.4,
+  "triangles": 2035247,
+  "draw calls": 509,
+  "download MB": 15.8,
   "walkable m2": 16.2,
   "taps run over s": 3,
   "flooded s": 27,
   "drained s": 27,
   "pipe l/s": 90,
-  "phone MB": 12
+  "phone MB": 12.3
  },
  "living": {
-  "triangles": 763171,
-  "draw calls": 275,
-  "download MB": 20.3,
-  "phone MB": 14.8,
+  "triangles": 779803,
+  "draw calls": 277,
+  "download MB": 20.6,
   "walkable m2": 41.3,
   "flooded s": 42,
   "drained s": 48,
-  "pipe l/s": 164
+  "pipe l/s": 164,
+  "phone MB": 15.1
  },
  "basement": {
-  "triangles": 1113795,
-  "draw calls": 856,
-  "download MB": 22.5,
-  "phone MB": 15.6,
+  "triangles": 1135971,
+  "draw calls": 864,
+  "download MB": 22.8,
   "walkable m2": 38.7,
   "flooded s": 54,
   "drained s": 46,
-  "pipe l/s": 162
+  "pipe l/s": 162,
+  "phone MB": 16
  },
  "kitchen": {
-  "triangles": 1692815,
-  "draw calls": 666,
-  "download MB": 21.1,
-  "phone MB": 16.7,
+  "triangles": 1720535,
+  "draw calls": 676,
+  "download MB": 21.5,
   "walkable m2": 36,
   "flooded s": 36,
   "drained s": 44,
-  "pipe l/s": 159
+  "pipe l/s": 159,
+  "phone MB": 17
  },
  "sewer": {
-  "triangles": 616848,
-  "draw calls": 418,
-  "download MB": 16.4,
-  "phone MB": 11.7,
+  "triangles": 633480,
+  "draw calls": 424,
+  "download MB": 16.7,
   "walkable m2": 40.9,
   "flooded s": 26,
   "drained s": 37,
-  "pipe l/s": 242
+  "pipe l/s": 242,
+  "phone MB": 12
  },
  "mine": {
-  "triangles": 1269127,
-  "draw calls": 210,
-  "download MB": 18.1,
-  "phone MB": 12.7,
+  "triangles": 1274675,
+  "draw calls": 214,
+  "download MB": 18.4,
   "walkable m2": 30.7,
   "flooded s": 27,
   "drained s": 41,
-  "pipe l/s": 162
+  "pipe l/s": 162,
+  "phone MB": 13
  },
  "warehouse": {
-  "triangles": 1500689,
-  "draw calls": 815,
-  "download MB": 18.8,
-  "phone MB": 13.5,
+  "triangles": 1486297,
+  "draw calls": 823,
+  "download MB": 19.1,
+  "phone MB": 13.8,
   "walkable m2": 32.2,
   "flooded s": 28,
   "drained s": 50,
@@ -82,25 +82,25 @@
   "train lap s": 18
  },
  "hangar": {
-  "phone MB": 14.3,
-  "triangles": 1809786,
-  "draw calls": 878,
-  "download MB": 20.8,
+  "triangles": 1826418,
+  "draw calls": 884,
+  "download MB": 20.9,
+  "phone MB": 14.5,
   "walkable m2": 77.2,
   "flooded s": 28,
   "drained s": 69,
   "pipe l/s": 305
  },
  "tower": {
-  "triangles": 721200,
-  "draw calls": 284,
-  "download MB": 15.6,
-  "phone MB": 11.3,
+  "triangles": 736356,
+  "draw calls": 283,
+  "download MB": 15.7,
   "walkable m2": 17.4,
   "flooded s": 36,
   "drained s": 52,
   "pipe l/s": 203,
-  "strikes a pull": 7
+  "strikes a pull": 7,
+  "phone MB": 11.4
  },
  "toystore": {
   "triangles": 2197312,

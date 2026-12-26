@@ -55,6 +55,8 @@ export default {
     // by the walls
     ['log', [-0.2, 0.08, -2.3], [0, 0, Math.PI / 2]], ['log', [-0.15, 0.08, -2.12], [0, 0.03, Math.PI / 2]], ['stool', [0.95, 0.23, -2.05], 0.3], ['bucket', [1.95, 0.28, -2.05], 0.8],
     ['spade', [-0.65, 0.04, -1.5], [Math.PI / 2, 0, -1.2]], ['duck', [-0.7, 0.16, 0.6], 2.6],
+    // the cardboard robot sits below the bell
+    ['boxbot', [-0.95, 0.2205, -0.1], 2.06],
     // up on the gallery
     ['crate', [1.96, DECK + 0.19, -2.15], 0.03], ['barrel', [2.05, DECK + 0.45, 1.05], 0.9], ['lantern', [2.08, DECK + 0.51, -2.12], 0.5],
     ['stool', [-1.6, DECK + 0.23, -2.12], 0.7], ['bucket', [1.2, DECK + 0.28, -2.15], 0.2],
