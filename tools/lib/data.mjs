@@ -79,7 +79,7 @@ export function checkRoomData(id) {
   return F;
 }
 
-export function checkFiles() {
+export function checkFiles({ allowUnused = false } = {}) {
   const F = new Findings('data files'), list = files(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js')), code = list.map(src).join('\n'), idle = [];
   for (const r of fs.readdirSync(path.join(ROOT, 'src/rooms'))) if (!r.startsWith('.')) F.check(LAYOUTS[r], `src/rooms/${r} is not in the list of rooms in src/layouts.js`);
   // A room that leans on another room's files changes when that room does.
@@ -98,7 +98,7 @@ export function checkFiles() {
       const half = webpSize(fs.readFileSync(twin)); F.check(half && size && half.every((v, i) => v <= size[i] / 2 + 1), `the phone twin of ${at} is ${half?.join('x') ?? 'not a WebP'}, not half of ${size?.join('x')}`);
     }
   }
-  F.check(!idle.length, `public/assets has files no room uses: ${idle.join(', ')}`);
+  if (!allowUnused) F.check(!idle.length, `public/assets has files no room uses: ${idle.join(', ')}`);
   for (const f of list) if (f.startsWith('props/')) { const k = path.basename(f, '.js'); F.check(PROPS[k], `src/${f} is not in the list in src/props.js`); textures(F, f); }
   textures(F, 'shapes.js');
   for (const [k, p] of Object.entries(PROPS)) checkProp(F, k, p);

@@ -20,10 +20,18 @@ const file = path.join(OUT, 'shots.png'); fs.rmSync(file, { force: true }); cons
 const page = await openRoom(dist, room, { props, width: 1200, height: 750, lite: li >= 0 ? 1 : 0 }), rows = [], cost = [];
 await page.evaluate(`tool.fresh(); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} tool.go(${wait});`);
 if (cut) {
-  const L = layoutOf(room), stairs = L.WELL && L.STEPS?.[0];
-  // where a room has a cell or stairs, their own share of the sizes too
-  const x = L.CELL ? [[L.CELL.hinge[0], 'Office']] : [], z = L.CELL && stairs ? [[stairs[2], 'Cell']] : [];
-  const what = { room: L.ROOM, end: L.DOOR.end, cut, splits: { 0: x, 1: z, last: ['Cell', 'Stairs'] } };
+  const L = layoutOf(room), R = L.ROOM;
+  // Derive axis splits from the room's own features (cell partition, stairwell) rather than hardcoding one room.
+  const x = [], z = [], last = ['Main', 'Main'];
+  if (L.CELL) {
+    const hx = L.CELL.hinge[0], mid = (L.CELL.inside[0] + L.CELL.inside[1]) / 2;
+    x.push([hx, mid < hx ? 'Cell' : 'Main']); last[0] = mid < hx ? 'Main' : 'Cell';
+  }
+  if (L.WELL) {
+    const wz = L.WELL.z0;
+    if (wz > R.z0 + 0.2 && wz < R.z1 - 0.2) { z.push([wz, L.CELL ? 'Cell' : 'Room']); last[1] = 'Stairs'; }
+  }
+  const what = { room: R, end: L.DOOR.end, cut, splits: { 0: x, 1: z, last } };
   await page.evaluate(fs.readFileSync(path.join(ROOT, 'tools/lib/plan.js'), 'utf8'));
   const p = await page.evaluate(`tool.plan(${JSON.stringify(what)})`);
   savePicture(path.join(OUT, 'plan.png'), p.url); console.log(`.check/plan.png: ${room} from above`);

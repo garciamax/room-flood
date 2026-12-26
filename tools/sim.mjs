@@ -101,7 +101,6 @@ const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (r
 F.check(!odd.length, `should float but lies on the floor, or the other way round: ${odd.map(place).join('; ')}`);
 
 S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15); F.check(sim.volume < 0.15, `after 90 s the drain has left ${sim.volume.toFixed(2)} m3`); F.note('drained s', round(drained, 0));
-F.note('drained s', round(drained, 0));
 
 // Everything was moved, opened and wet. After a reset the room must go the way it went at first.
 { game.reset(); const stale = ['level', 'volume', 'meanDepth', 'drain', 'door'].filter((k) => sim[k] > 1e-6); F.check(!stale.length, `right after a reset the water still has ${stale.map((k) => `${k} ${sim[k].toFixed(3)}`).join(', ')}`);

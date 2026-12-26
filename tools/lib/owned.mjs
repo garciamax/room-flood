@@ -65,7 +65,7 @@ export function changes(base) {
 
 // Did any check tool itself change since base?
 export function toolsChanged(base) {
-  const skip = (f) => f.startsWith('approved/') || f === 'prop-sizes.json';
+  const skip = (f) => f.startsWith('approved/') || f === 'prop-sizes.json' || f === 'prop-costs.json';
   return [...new Set([...files(path.join(ROOT, 'tools')), ...files(path.join(base.dir, 'tools'))])]
     .some((f) => !skip(f) && !same(path.join(ROOT, 'tools', f), path.join(base.dir, 'tools', f)));
 }

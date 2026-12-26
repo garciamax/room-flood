@@ -26,7 +26,7 @@ let bad = 0; const looks = [], show = (f) => {
   console.log(`${f.fails.length ? 'FAIL' : 'PASS'}  ${f.job.padEnd(16)} ${String(f.passed).padStart(3)} ok${Object.entries(f.notes).map(([k, v]) => `, ${k} ${v}`).join('')}`);
   for (const m of f.fails) console.log(`      - ${m}`); bad += f.fails.length; looks.push(...(f.looks ?? []));
 };
-show(checkFiles()); const dist = await build(); if (!dist) process.exit(1);
+show(checkFiles({ allowUnused: true })); const dist = await build(); if (!dist) process.exit(1);
 await pool(names.map((n) => async () => show(await tryAsset(dist, n))), 6);
 const d = await desk(), drawn = await assetSheet(d, names); await d.close();
 for (const m of looks) console.log(`LOOK  ${m}`);

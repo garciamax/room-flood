@@ -69,7 +69,7 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 
 ### Checks
 
-`npm run check` tries everything and needs Google Chrome; name rooms to check only those. It prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
+`npm run check` checks only changed rooms when no shared code changed, or all rooms when shared code changed (pass `-- --all` to force every room, `-- --out <dir>` for a separate output folder, or name rooms to check only those). It needs Google Chrome, prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
 
 - `tools/lib/data.mjs`: are the layouts and props complete, and are all files there?
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to
@@ -84,13 +84,16 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 |---|---|
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --cost` | the same, and which things in the room have the most triangles |
+| `npm run shots -- jail --plan 2.4` | top-down plan cut at 2.4 m with axes and sizes, in `.check/plan.png` |
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
-| `npm run get model hand_truck` | a model or texture from Poly Haven, stored as WebP with phone twins. `npm run get gltf <name> <folder>` stores a glTF you already have, unzipped |
-| `npm run prop-sizes` | measure the props again after adding one or changing its model |
-| `npm run approve kitchen` | accept how a room looks now |
-| `npm run live` | after a push: wait for the deploy and open every room on the site |
+| `npm run get search model lantern` | search Poly Haven models or textures by keyword |
+| `npm run get model hand_truck` | a model or texture from Poly Haven, stored as WebP with phone twins. `npm run get gltf <name> <folder>` stores a glTF you already have, unzipped, and prints its transformed size |
+| `npm run prop-sizes` | measure every prop's size (`tools/prop-sizes.json`) and triangle/mesh budget (`tools/prop-costs.json`) |
+| `npm run approve kitchen` | accept how a room looks now (add `-- --allow` to accept verified visual/drift diffs without rerunning the check) |
+| `npm run live` | after a push: wait for the deploy and open every room on the site (with 1 automatic retry for transient errors) |
+| `npm run ship` | verify clean `main`, push to `origin/main`, and run `npm run live` |
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.
 

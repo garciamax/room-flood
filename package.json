@@ -15,7 +15,8 @@
     "prop-sizes": "node tools/prop-sizes.mjs",
     "get": "node tools/get.mjs",
     "new-room": "node tools/new-room.mjs",
-    "live": "node tools/live.mjs"
+    "live": "node tools/live.mjs",
+    "ship": "node tools/ship.mjs"
   },
   "keywords": [],
   "author": "",

@@ -6,6 +6,7 @@ import { ROOT, CACHE, PROPS, run } from './util.mjs';
 import { openRoom } from './game.mjs';
 
 export const SIZES = path.join(ROOT, 'tools/prop-sizes.json');
+export const COSTS = path.join(ROOT, 'tools/prop-costs.json');
 const vite = path.join(ROOT, 'node_modules/vite/bin/vite.js');
 
 export async function build() {
@@ -52,8 +53,9 @@ export const readSizes = () => { try { return JSON.parse(fs.readFileSync(SIZES, 
 // All props at once, in the lab, so one can be measured before any room uses it.
 export async function measure(dist) {
   const names = Object.keys(PROPS), page = await openRoom(dist, 'lab', { props: names }); let found;
-  try { found = await page.evaluate(`tool.toss(${JSON.stringify(names)})`); } finally { await page.close(); }
-  const bad = found.filter(([, half]) => !half); if (bad.length) return `FAIL  could not be built: ${bad.map(([n, , why]) => `${n} (${why})`).join(', ')}`;
+  try { found = await page.evaluate(`tool.measure(${JSON.stringify(names)})`); } finally { await page.close(); }
+  const bad = found.filter(([, half]) => !half); if (bad.length) return `FAIL  could not be built: ${bad.map(([n, , , , why]) => `${n} (${why})`).join(', ')}`;
   fs.writeFileSync(SIZES, `{\n${found.map(([k, half]) => `  ${JSON.stringify(k)}: ${JSON.stringify(half)}`).join(',\n')}\n}\n`);
-  return `tools/prop-sizes.json: ${names.length} props measured`;
+  fs.writeFileSync(COSTS, `{\n${found.map(([k, , tris, meshes]) => `  ${JSON.stringify(k)}: { "triangles": ${tris}, "meshes": ${meshes} }`).join(',\n')}\n}\n`);
+  return `tools/prop-sizes.json and tools/prop-costs.json: ${names.length} props measured`;
 }
