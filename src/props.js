@@ -12,6 +12,7 @@ import barrel from './props/barrel.js';
 import barstool from './props/barstool.js';
 import basket from './props/basket.js';
 import beachball from './props/beachball.js';
+import beam from './props/beam.js';
 import beans from './props/beans.js';
 import bell from './props/bell.js';
 import bigteddy from './props/bigteddy.js';
@@ -28,6 +29,7 @@ import brickbox from './props/brickbox.js';
 import brickgreen from './props/brickgreen.js';
 import brickred from './props/brickred.js';
 import brickyellow from './props/brickyellow.js';
+import broom from './props/broom.js';
 import bucket from './props/bucket.js';
 import caboose from './props/caboose.js';
 import candlestick from './props/candlestick.js';
@@ -63,6 +65,8 @@ import gondola from './props/gondola.js';
 import greenchair from './props/greenchair.js';
 import hammer from './props/hammer.js';
 import hamper from './props/hamper.js';
+import handplane from './props/handplane.js';
+import handsaw from './props/handsaw.js';
 import handtruck from './props/handtruck.js';
 import hat from './props/hat.js';
 import jackbox from './props/jackbox.js';
@@ -78,11 +82,13 @@ import lifebuoy from './props/lifebuoy.js';
 import liner from './props/liner.js';
 import loco from './props/loco.js';
 import log from './props/log.js';
+import mallet from './props/mallet.js';
 import mat from './props/mat.js';
 import maus from './props/maus.js';
 import milk from './props/milk.js';
 import milkcrate from './props/milkcrate.js';
 import mug from './props/mug.js';
+import oilcan from './props/oilcan.js';
 import oildrum from './props/oildrum.js';
 import pallet from './props/pallet.js';
 import pan from './props/pan.js';
@@ -90,6 +96,7 @@ import penguin from './props/penguin.js';
 import pick from './props/pick.js';
 import pillow from './props/pillow.js';
 import pizzatruck from './props/pizzatruck.js';
+import plank from './props/plank.js';
 import plant from './props/plant.js';
 import plate from './props/plate.js';
 import plunger from './props/plunger.js';
@@ -102,6 +109,7 @@ import robotbox from './props/robotbox.js';
 import rocket from './props/rocket.js';
 import rockinghorse from './props/rockinghorse.js';
 import roll from './props/roll.js';
+import sawhorse from './props/sawhorse.js';
 import schoolbus from './props/schoolbus.js';
 import shopbasket from './props/shopbasket.js';
 import skittle from './props/skittle.js';
@@ -119,6 +127,7 @@ import strawsack from './props/strawsack.js';
 import swimring from './props/swimring.js';
 import table from './props/table.js';
 import tap from './props/tap.js';
+import tape from './props/tape.js';
 import teapot from './props/teapot.js';
 import teddy from './props/teddy.js';
 import till from './props/till.js';
@@ -141,15 +150,15 @@ import xylophone from './props/xylophone.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  apple, ball, barrel, barstool, basket, beachball, beans, bell, bigteddy, biplane, bleach, board, boardgame,
-  book, bottle, box, boxbot, brickblue, brickbox, brickgreen, brickred, brickyellow, bucket, caboose,
+  apple, ball, barrel, barstool, basket, beachball, beam, beans, bell, bigteddy, biplane, bleach, board, boardgame,
+  book, bottle, box, boxbot, brickblue, brickbox, brickgreen, brickred, brickyellow, broom, bucket, caboose,
   candlestick, cart, casebook, cement, chair, chest, cleaner, coach, coal, coffee, commode, crate, cubeblue,
   cubegreen, cubered, cubewood, cubeyellow, cup, desk, dino, dollhouse, drum, duck, dumpstertruck, dumptruck,
-  extinguisher, firetruck, fridge, gas, gondola, greenchair, hammer, hamper, handtruck, hat, jackbox, jerrycan,
-  jug, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy, liner, loco, log, mat, maus, milk,
-  milkcrate, mug, oildrum, pallet, pan, penguin, pick, pillow, pizzatruck, plant, plate, plunger, plushbear,
-  pot, puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, schoolbus, shopbasket, skittle, soap,
-  spade, spintop, sponge, spoon, spray, sprig, starball, stool, storage, strawsack, swimring, table, tap,
+  extinguisher, firetruck, fridge, gas, gondola, greenchair, hammer, hamper, handplane, handsaw, handtruck, hat, jackbox, jerrycan,
+  jug, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy, liner, loco, log, mallet, mat, maus, milk,
+  milkcrate, mug, oilcan, oildrum, pallet, pan, penguin, pick, pillow, pizzatruck, plank, plant, plate, plunger, plushbear,
+  pot, puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, sawhorse, schoolbus, shopbasket, skittle, soap,
+  spade, spintop, sponge, spoon, spray, sprig, starball, stool, storage, strawsack, swimring, table, tap, tape,
   teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll, towels, toydrum, trainbox, trashbag, tray,
   trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
 };

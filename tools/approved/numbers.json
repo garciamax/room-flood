@@ -124,5 +124,16 @@
   "pipe l/s": 163,
   "cell opens s": 1.2,
   "phone MB": 11.9
+ },
+ "workshop": {
+  "phone MB": 17.1,
+  "triangles": 1122309,
+  "draw calls": 456,
+  "download MB": 26.3,
+  "walkable m2": 31.4,
+  "taps run over s": 0,
+  "flooded s": 28,
+  "drained s": 46,
+  "pipe l/s": 191
  }
 }
