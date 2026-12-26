@@ -17,14 +17,19 @@ export async function build() {
   if (code) { console.log(`FAIL  build\n${text.trim().split('\n').filter((l) => !/^\s+at /.test(l)).slice(0, 20).join('\n')}`); return null; } return dist;
 }
 
-// The version to compare with. Built once per commit and kept. With files: only its files, not built.
+// The version to compare with. Built once per commit and kept (up to 3 recent commits). With files: only its files, not built.
 export async function buildBase(ref, { files = false } = {}) {
   const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   let sha; try { sha = git('rev-parse', '--verify', `${ref}^{commit}`); } catch { return { error: `there is no commit called ${ref}` }; }
-  const dir = path.join(CACHE, 'base', sha), dist = path.join(dir, 'dist');
+  const root = path.join(CACHE, 'base'), dir = path.join(root, sha), dist = path.join(dir, 'dist');
   if (!fs.existsSync(path.join(dir, 'src/layouts.js'))) {
-    fs.rmSync(path.join(CACHE, 'base'), { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true });
     const tar = path.join(dir, 'src.tar'); git('archive', '-o', tar, sha); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+    // Keep the 3 most recently used base commits so --base does not wipe origin/main's cached pictures and floods.
+    const kept = fs.readdirSync(root).map((n) => [n, fs.statSync(path.join(root, n)).mtimeMs]).sort((a, b) => b[1] - a[1]);
+    for (const [old] of kept.slice(3)) fs.rmSync(path.join(root, old), { recursive: true, force: true });
+  } else {
+    const now = new Date(); try { fs.utimesSync(dir, now, now); } catch { /* ignore */ }
   }
   if (!files && !fs.existsSync(path.join(dist, 'index.html'))) {
     const { code, text } = await run(process.execPath, [vite, 'build', '--logLevel', 'error'], { cwd: dir }); if (code) { fs.rmSync(dir, { recursive: true, force: true }); return { error: `${ref} does not build: ${text.slice(0, 300)}` }; }

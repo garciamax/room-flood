@@ -42,8 +42,8 @@ export async function stills(page, moments, save) {
 const brief = (e) => e.message.split('\n    at ')[0];                // the stack points into the bundle, which helps nobody
 const trouble = (F, page) => { F.check(!page.errors.length, `errors in the browser: ${[...new Set(page.errors.map((m) => m.split('\n    at ')[0]))].slice(0, 3).join(' | ')}`); F.check(!page.stats?.missing.length, `files that could not be loaded: ${[...new Set(page.stats?.missing)].join(', ')}`); };
 
-// The full game: pictures, cost, props, and random play.
-export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}) {
+// The full game: pictures, cost, props, random play, and (when given base moments) thawed stills on the same page.
+export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMoments } = {}) {
   const F = new Findings(`play ${room}`), L = LAYOUTS[room]; let page;
   try {
     page = await openRoom(dist, room); const mb = page.stats.bytes / 1e6;
@@ -68,6 +68,8 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14 } = {}
     }
     { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
+    const m = getMoments ? await getMoments() : null;
+    if (m) { await page.again(); F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url)); }
     trouble(F, page);
   } catch (e) { F.check(false, brief(e)); } finally { await page?.close(); }
   return F;

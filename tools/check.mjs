@@ -1,8 +1,10 @@
-// npm run check              everything, about a minute
+// npm run check              changed rooms when no shared code changed, otherwise every room
+// npm run check -- --all     every room regardless of what changed
 // npm run check mine sewer   only these rooms
 //   --no-browser             data and simulation only (what runs before a deploy)
 //   --base <commit>          compare with this instead of the live version, origin/main
 //   --allow <room,room|all>  the user agreed that these rooms look different
+//   --out <dir>              write pictures and report here instead of .check
 // Prints PASS, LOOK (a person has to decide) or FAIL with what to do, and ends with code 1 if anything failed.
 // Pictures and a full report are left in .check.
 import fs from 'node:fs';
@@ -10,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { ROOT, OUT, Findings, pool, run, round, pickRooms } from './lib/util.mjs';
+import { ROOT, OUT, setOut, LAYOUTS, ROOMS, Findings, pool, run, round, pickRooms, treeHash, acquireLock } from './lib/util.mjs';
 import { checkRoomData, checkFiles } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
 import { CHROME } from './lib/chrome.mjs';
@@ -18,47 +20,75 @@ import { VIEWS, pictures, stills, still, playRoom, phoneRoom, menu } from './lib
 import { floods, gaps, RUNS } from './lib/moves.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
-import { changes, changedProps, movers } from './lib/owned.mjs';
+import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const allow = (take('--allow') ?? '').split(','), baseRef = take('--base'), browser = !flag('--no-browser'), rooms = pickRooms(args), began = Date.now();
-fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });   // never show pictures of an earlier run
+const allow = (take('--allow') ?? '').split(',').filter(Boolean), baseRef = take('--base'), outDir = take('--out');
+const browser = !flag('--no-browser'), forceAll = flag('--all'), explicit = args.length > 0;
+let rooms = pickRooms(args); const began = Date.now();
+if (outDir) setOut(outDir);
+if (browser) {
+  acquireLock(OUT);
+  for (const name of fs.readdirSync(OUT)) if (name !== '.lock') fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
+}
 
-const all = [], looks = [], show = (f) => { all.push(f); console.log(`${f.fails.length ? 'FAIL' : 'PASS'}  ${f.job.padEnd(18)} ${String(f.passed).padStart(3)} ok${Object.entries(f.notes).map(([k, v]) => `, ${k} ${v}`).join('')}`); for (const m of f.fails) console.log(`      - ${m}`); return f; };
+const all = [], looks = [], allowable = [], show = (f) => { all.push(f); console.log(`${f.fails.length ? 'FAIL' : 'PASS'}  ${f.job.padEnd(18)} ${String(f.passed).padStart(3)} ok${Object.entries(f.notes).map(([k, v]) => `, ${k} ${v}`).join('')}`); for (const m of f.fails) console.log(`      - ${m}`); return f; };
 const look = (m) => { looks.push(m); console.log(`LOOK  ${m}`); };
 const guard = (job, fn) => async () => { try { return await fn(); } catch (e) { const f = new Findings(job); f.check(false, e.message); return show(f); } };
-
-for (const r of rooms) show(checkRoomData(r)); show(checkFiles());
-const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
 let dist = null, base = null, what = null, props = [];
 const allowed = (r) => allow.includes(r) || allow.includes('all');
 const ref = baseRef ?? ['origin/main', 'main'].find((r) => { try { execFileSync('git', ['rev-parse', '--verify', '-q', r], { cwd: ROOT, stdio: 'ignore' }); return true; } catch { return false; } }) ?? 'HEAD';
-if (browser) {
-  dist = await build(); if (!dist) finish(1);
-}
 base = await buildBase(ref, { files: !browser });
 if (base.error) { const f = new Findings('compare'); f.check(false, base.error); show(f); base = null; } else { base.ref = ref; what = changes(base); }
+
+// When only room-owned files changed (no shared engine/prop/tool changes), skip untouched rooms unless --all was asked.
+if (browser && !explicit && !forceAll && what && !what.shared.length && !toolsChanged(base)) {
+  const touched = ROOMS.filter((r) => what.own[r].length > 0);
+  if (touched.length && touched.length < ROOMS.length) {
+    console.log(`SKIP  ${ROOMS.length - touched.length} untouched rooms (no shared code changed; pass --all to check every room)`);
+    rooms = touched;
+  }
+}
+
+// Always validate data across all rooms (takes <50 ms) so cross-room or prop issues are never missed.
+for (const r of (explicit ? rooms : ROOMS)) show(checkRoomData(r)); show(checkFiles());
+const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
+
+if (browser) { dist = await build(); if (!dist) finish(1); }
 
 const sim = (r) => guard(`sim ${r}`, async () => { const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/sim.mjs'), r]), line = text.trim().split('\n').at(-1); let d; try { d = JSON.parse(line); } catch { d = { job: `sim ${r}`, passed: 0, notes: {}, fails: [`the simulation stopped (code ${code}): ${text.trim().slice(0, 500)}`] }; } return show(d); });
 // Pictures of the version to compare with, kept until the commit, the tools or Chrome change.
 const stamp = createHash('sha1').update(['lib/inpage.js', 'lib/play.mjs', 'lib/chrome.mjs', 'lib/game.mjs'].map((f) => fs.readFileSync(path.join(ROOT, 'tools', f))).join()).update(chromeVersion()).digest('hex').slice(0, 10);
-const before = (r) => guard(`before ${r}`, async () => {
-  const dir = path.join(base.dir, `pictures-${stamp}`), done = path.join(dir, `${r}.done`);
-  if (!fs.existsSync(done)) {
-    const page = await openRoom(base.dist, r, { layouts: base.layouts }), save = (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url), found = {};
-    try { await pictures(page, base.layouts[r], save, null, found); await page.again(); await stills(page, found, save); } finally { await page.close(); }
-    fs.writeFileSync(done, JSON.stringify(found));
-  }
+const moments = {}, odd = {}, moved = {}, baseJobs = [], waitMoments = {};
+if (browser && base) {
+  const dir = path.join(base.dir, `pictures-${stamp}`);
   fs.mkdirSync(path.join(OUT, 'before'), { recursive: true });
-  for (const v of [...VIEWS, ...VIEWS.map(still)]) fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`));
-  // Its moments, drawn by the version we check.
-  moments[r] = JSON.parse(fs.readFileSync(done, 'utf8'));
-  const page = await openRoom(dist, r);
-  try { odd[r] = await stills(page, moments[r], (n, url) => savePicture(path.join(OUT, 'now', `${r}-${n}.png`), url)); } finally { await page.close(); }
-});
-const moments = {}, odd = {}, moved = {};
+  for (const r of good.filter((r) => base.layouts[r])) {
+    const done = path.join(dir, `${r}.done`);
+    const loadCached = () => {
+      for (const v of [...VIEWS, ...VIEWS.map(still)]) fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`));
+      moments[r] = JSON.parse(fs.readFileSync(done, 'utf8'));
+      return moments[r];
+    };
+    if (fs.existsSync(done)) {
+      loadCached();
+      waitMoments[r] = () => Promise.resolve(moments[r]);
+    } else {
+      let wake, p = new Promise((res) => { wake = res; });
+      waitMoments[r] = () => p;
+      baseJobs.push(guard(`before ${r}`, async () => {
+        try {
+          const page = await openRoom(base.dist, r, { layouts: base.layouts }), save = (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url), found = {};
+          try { await pictures(page, base.layouts[r], save, null, found); await page.again(); await stills(page, found, save); } finally { await page.close(); }
+          fs.writeFileSync(done, JSON.stringify(found));
+          wake(loadCached());
+        } catch (e) { wake(null); throw e; }
+      }));
+    }
+  }
+}
 // Does the flood still run the way it did? Only asked when something changed that could matter.
 const moves = (r) => guard(`moves ${r}`, async () => {
   const F = new Findings(`moves ${r}`), list = movers(what, base, r); F.check(true);
@@ -73,10 +103,42 @@ const moves = (r) => guard(`moves ${r}`, async () => {
 const changed = what ? changedProps(what) : [];
 if (browser) props = changed.length ? changed : ['duck'];
 const lab = (n) => guard(`asset ${n}`, async () => { const f = show(await tryAsset(dist, n)); if (n !== 'duck' || changed.length) f.looks.forEach(look); return f; });
-const jobs = [...good.map(sim)];
-if (browser) { const web = [...good.map((r) => guard(`play ${r}`, async () => show(await playRoom(dist, r)))), guard('menu', async () => show(await menu(dist))), ...good.map((r) => guard(`phone ${r}`, async () => show(await phoneRoom(dist, r)))), ...(base ? good.filter((r) => base.layouts[r]).flatMap((r) => [before(r), moves(r)]) : []), ...props.map(lab)]; jobs.splice(0, jobs.length, ...web.flatMap((w, i) => (jobs[i] ? [w, jobs[i]] : [w]))); }
-await pool(jobs, Math.max(2, Math.min(8, os.availableParallelism() - 2)));
-if (browser) await compare();
+
+const cores = os.availableParallelism(), totalWorkers = Math.max(2, Math.min(8, cores - 2));
+// Longest-processing-time-first: start heavy rooms (many props / larger grids) early to avoid a long tail.
+const weight = (r) => (LAYOUTS[r].LAYOUT.length * 2) + (LAYOUTS[r].TOSS.length * 3) + (LAYOUTS[r].GRID ? 60 : 0) + (LAYOUTS[r].CELL ? 40 : 0) + (LAYOUTS[r].TRAIN ? 30 : 0);
+const heavy = [...good].sort((a, b) => weight(b) - weight(a));
+const cpuJobs = [...heavy.map(sim), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
+if (browser) {
+  // Unified worker pool with a browser cap (max 4 concurrent Chrome tabs) so sims take all cores once browser work finishes.
+  const maxTabs = Math.max(2, Math.min(4, Math.floor(cores / 2))); let tabs = 0; const q = [];
+  const withTab = (fn) => async () => {
+    if (tabs >= maxTabs) await new Promise((r) => q.push(r));
+    tabs++;
+    try { return await fn(); } finally { tabs--; q.shift()?.(); }
+  };
+  const webJobs = [
+    ...baseJobs.map(withTab),
+    ...heavy.map((r) => withTab(guard(`play ${r}`, async () => {
+      const f = await playRoom(dist, r, { getMoments: waitMoments[r] });
+      if (f.odd) { odd[r] = f.odd; delete f.odd; }
+      return show(f);
+    }))),
+    withTab(guard('menu', async () => show(await menu(dist)))),
+    ...heavy.map((r) => withTab(guard(`phone ${r}`, async () => show(await phoneRoom(dist, r))))),
+    ...props.map((n) => withTab(lab(n))),
+  ];
+  // Interleave browser and CPU jobs so both GPU and CPU saturate immediately from t = 0.
+  const allJobs = [];
+  for (let i = 0; i < Math.max(webJobs.length, cpuJobs.length); i++) {
+    if (cpuJobs[i]) allJobs.push(cpuJobs[i]);
+    if (webJobs[i]) allJobs.push(webJobs[i]);
+  }
+  await pool(allJobs, totalWorkers);
+  await compare();
+} else {
+  await pool(cpuJobs, totalWorkers);
+}
 numbers(); finish();
 
 async function compare() {
@@ -104,10 +166,16 @@ async function compare() {
     const doubt = Object.keys(found).filter((r) => changed[r].length && what?.own[r].length && what.shared.length && !allowed(r)), shared = await sharedOnly(d, doubt);
     for (const [r, F] of Object.entries(found)) {
       const isNew = !base?.layouts[r], own = isNew || what.own[r].length > 0, ok = allowed(r) || (own && !shared[r]);
-      const ask = `If the user wants that, run again with --allow ${r}`;
-      if (changed[r].length && !ok) F.check(false, `is different from ${base.ref} ${shared[r] ?? 'though nothing of its own changed'}: ${changed[r].join(', ')}. See .check/changes.png. Shared changes: ${what.shared.slice(0, 6).join(', ') || 'none'}. ${ask}`);
+      const ask = `If the user wants that: npm run approve -- --allow ${r}`;
+      if (changed[r].length && !ok) {
+        const msg = `is different from ${base.ref} ${shared[r] ?? 'though nothing of its own changed'}: ${changed[r].join(', ')}. See .check/changes.png. Shared changes: ${what.shared.slice(0, 6).join(', ') || 'none'}. ${ask}`;
+        F.check(false, msg); allowable.push({ room: r, job: F.job, msg });
+      }
       const okGone = ok && (allowed(r) || isNew || changed[r].length > 0);   // its own edits did nothing, so they are no excuse
-      if (gone[r].length && !okGone) F.check(false, `drifted away from the approved pictures: ${gone[r].join(', ')}. ${ask}, then: npm run approve ${r}`);
+      if (gone[r].length && !okGone) {
+        const msg = `drifted away from the approved pictures: ${gone[r].join(', ')}. ${ask}`;
+        F.check(false, msg); allowable.push({ room: r, job: F.job, msg });
+      }
       show(F);
       if (changed[r].length && ok) look(`${r} is different from ${base.ref} in ${changed[r].join(', ')}: .check/changes.png`);
       if (gone[r].length && okGone) look(`${r} no longer matches its approved pictures (${gone[r].join(', ')}). Once the user is happy: npm run approve ${r}`);
@@ -140,19 +208,22 @@ async function sharedOnly(d, list) {
 // How long flooding takes, what a room costs to draw and to download: against the approved numbers and the limits for all rooms.
 function numbers() {
   const now = {}; for (const f of all) { const [kind, r] = f.job.split(' '); if (['sim', 'play', 'phone'].includes(kind)) Object.assign((now[r] ??= {}), f.notes); }
-  fs.writeFileSync(path.join(OUT, 'numbers.json'), JSON.stringify(now, null, 1));
+  if (browser) fs.writeFileSync(path.join(OUT, 'numbers.json'), JSON.stringify(now, null, 1));
   const file = path.join(APPROVED, 'numbers.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, { limits, drift } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/limits.json'), 'utf8')), F = new Findings('numbers');
   for (const [r, n] of Object.entries(now)) for (const [k, v] of Object.entries(n)) {
     if (limits[k] !== undefined) F.check(v <= limits[k], `${r}: ${k} is ${v}, the limit for any room is ${limits[k]}`);
     const was = old[r]?.[k], [part, plus] = drift[k] ?? [0.1, 0]; if (was === undefined) continue; const far = Math.abs(v - was) > was * part + plus;
-    if (far && (allowed(r) || what?.own[r].length)) look(`${r}: ${k} went from ${was} to ${v}`); else F.check(!far, `${r}: ${k} drifted from ${was} to ${v}. If the user wants that, run again with --allow ${r}, then: npm run approve ${r}`);
+    if (far && (allowed(r) || what?.own[r].length)) look(`${r}: ${k} went from ${was} to ${v}`);
+    else if (far) { const msg = `${r}: ${k} drifted from ${was} to ${v}. If the user wants that: npm run approve -- --allow ${r}`; F.check(false, msg); allowable.push({ room: r, job: F.job, msg }); }
+    else F.check(true);
   }
   show(F);
 }
 
 function finish(code) {
-  const bad = all.filter((f) => f.fails.length); fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, findings: all, looks }, null, 1));
-  console.log(`\n${bad.length || code ? 'FAILED' : looks.length ? 'PASSED, but a person has to look' : 'PASSED'}: ${all.reduce((n, f) => n + f.passed, 0)} ok, ${bad.reduce((n, f) => n + f.fails.length, code ? 1 : 0)} failed, ${looks.length} to look at, ${Math.round((Date.now() - began) / 1000)} s.${fs.existsSync(path.join(OUT, 'sheet.png')) ? ' Pictures: .check/sheet.png' : ''}`);
+  const bad = all.filter((f) => f.fails.length);
+  if (browser) fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, tree: treeHash(), findings: all, looks, allowable }, null, 1));
+  console.log(`\n${bad.length || code ? 'FAILED' : looks.length ? 'PASSED, but a person has to look' : 'PASSED'}: ${all.reduce((n, f) => n + f.passed, 0)} ok, ${bad.reduce((n, f) => n + f.fails.length, code ? 1 : 0)} failed, ${looks.length} to look at, ${Math.round((Date.now() - began) / 1000)} s.${browser && fs.existsSync(path.join(OUT, 'sheet.png')) ? ` Pictures: ${path.relative(ROOT, OUT)}/sheet.png` : ''}`);
   process.exit(code ?? (bad.length ? 1 : 0));
 }
 

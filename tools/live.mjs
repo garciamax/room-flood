@@ -8,5 +8,18 @@ const sha = sh('git', 'rev-parse', 'HEAD'), [, owner, repo] = /[:/]([^/:]+)\/([^
 let state; for (let i = 0; i < 60; i++) { [state] = JSON.parse(sh('gh', 'run', 'list', '--workflow', 'deploy.yml', '--commit', sha, '--limit', '1', '--json', 'status,conclusion,url')); if (state?.status === 'completed' || (!state && i > 5)) break; await sleep(5000); }
 if (state?.conclusion !== 'success') { console.log(`FAIL  ${state ? `the deploy of ${sha.slice(0, 7)} ended as ${state.conclusion ?? state.status}: ${state.url}` : `there is no deploy for ${sha.slice(0, 7)}. Was it pushed?`}`); process.exit(1); }
 console.log(`PASS  ${sha.slice(0, 7)} is deployed`);
-const ok = await pool(ROOMS.map((r) => async () => { let page, good = false, why = ''; try { page = await openPage(`${site}?room=${r}`); good = await page.until(`!!window.flood && !document.querySelector('#play').hidden && document.title.startsWith(${JSON.stringify(LAYOUTS[r].name)})`, 45000) && !page.errors.length; why = page.errors.join(' | '); } catch (e) { why = e.message; } finally { await page?.close(); } console.log(`${good ? 'PASS' : 'FAIL'}  ${site}?room=${r} ${why}`); return good; }), 3);
+const checkOne = async (r) => {
+  let page;
+  try {
+    page = await openPage(`${site}?room=${r}`);
+    const good = await page.until(`!!window.flood && !document.querySelector('#play').hidden && document.title.startsWith(${JSON.stringify(LAYOUTS[r].name)})`, 45000) && !page.errors.length;
+    return { good, why: page.errors.join(' | ') || (good ? '' : 'timed out') };
+  } catch (e) { return { good: false, why: e.message }; } finally { await page?.close(); }
+};
+const ok = await pool(ROOMS.map((r) => async () => {
+  let res = await checkOne(r), retried = '';
+  if (!res.good) { await sleep(2000); const again = await checkOne(r); if (again.good) { retried = ` (after 1 retry: ${res.why})`; res = again; } else res = again; }
+  console.log(`${res.good ? 'PASS' : 'FAIL'}  ${site}?room=${r}${retried}${res.good ? '' : ` ${res.why}`}`);
+  return res.good;
+}), 3);
 process.exit(ok.every(Boolean) ? 0 : 1);

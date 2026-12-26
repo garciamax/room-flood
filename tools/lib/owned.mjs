@@ -24,13 +24,35 @@ function ownersOf(f) {
   return [...new Set([...usersOf(prop), ...by.flatMap(ownersOf)])];
 }
 
+// Pure prop-list edit: src/props.js only adds new props (or touches props owned by one room) without altering existing entries.
+function propsListOnly(base) {
+  const parse = (file) => {
+    const s = fs.readFileSync(file, 'utf8'), imports = new Map();
+    for (const [, id, src] of s.matchAll(/^import\s+(\w+)\s+from\s+'(\.\/props\/\w+\.js)';$/gm)) imports.set(id, src);
+    const m = /export const PROPS = \{([\s\S]*?)\};/.exec(s); if (!m) return null;
+    const keys = m[1].split(/[,\s]+/).filter(Boolean);
+    if (keys.length !== imports.size || keys.some((k) => !imports.has(k))) return null;
+    return imports;
+  };
+  const was = parse(path.join(base.dir, 'src/props.js')), now = parse(path.join(ROOT, 'src/props.js'));
+  if (!was || !now) return null;
+  const touched = [];
+  for (const [k, src] of was) if (now.get(k) !== src) touched.push(k);
+  for (const [k, src] of now) if (was.get(k) !== src && !touched.includes(k)) touched.push(k);
+  const rooms = [...new Set(touched.flatMap((k) => ownersOf(`props/${k}.js`)))];
+  return rooms.length <= 1 ? rooms : null;
+}
+
 // { own: { room: [files] }, shared: [files] }. Paths start at the project folder.
 export function changes(base) {
   const own = Object.fromEntries(ROOMS.map((r) => [r, []])), shared = [];
   const add = (r, f) => { if (own[r]) own[r].push(f); else shared.push(f); };
   const differ = (at, skip) => [...new Set([...files(path.join(ROOT, at)), ...files(path.join(base.dir, at))])].filter((f) => !skip(f) && !same(path.join(ROOT, at, f), path.join(base.dir, at, f)));
   // Layouts count by what they say, so a new comment in one is no change.
-  for (const f of differ('src', (n) => n === 'layouts.js' || n.endsWith('/layout.js') || n.endsWith('.css'))) { const who = ownersOf(f); add(who.length === 1 ? who[0] : '', `src/${f}`); }
+  for (const f of differ('src', (n) => n === 'layouts.js' || n.endsWith('/layout.js') || n.endsWith('.css'))) {
+    if (f === 'props.js') { const only = propsListOnly(base); if (only) { if (only.length === 1) add(only[0], 'src/props.js'); continue; } }
+    const who = ownersOf(f); add(who.length === 1 ? who[0] : '', `src/${f}`);
+  }
   for (const r of ROOMS) if (JSON.stringify(LAYOUTS[r]) !== JSON.stringify(base.layouts[r])) own[r].push(`src/rooms/${r}/layout.js`);
 
   const code = files(path.join(ROOT, 'src')).filter((f) => f !== 'props.js').map((f) => [read(f), ownersOf(f)]);
@@ -39,6 +61,13 @@ export function changes(base) {
     const name = `'${f.split('/')[1]}'`, who = [...new Set(code.filter(([text]) => text.includes(name)).flatMap(([, r]) => r))]; add(who.length === 1 ? who[0] : '', `public/assets/${f}`);
   }
   return { own, shared };
+}
+
+// Did any check tool itself change since base?
+export function toolsChanged(base) {
+  const skip = (f) => f.startsWith('approved/') || f === 'prop-sizes.json';
+  return [...new Set([...files(path.join(ROOT, 'tools')), ...files(path.join(base.dir, 'tools'))])]
+    .some((f) => !skip(f) && !same(path.join(ROOT, 'tools', f), path.join(base.dir, 'tools', f)));
 }
 
 // The files that decide how things move in a room, as opposed to how they look: all that the game without its picture
