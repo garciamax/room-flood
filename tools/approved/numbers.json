@@ -115,14 +115,14 @@
   "train lap s": 18
  },
  "jail": {
-  "triangles": 954107,
-  "draw calls": 465,
+  "triangles": 939968,
+  "draw calls": 483,
   "download MB": 16.6,
   "phone MB": 11.9,
-  "walkable m2": 38.6,
-  "flooded s": 36,
-  "drained s": 47,
-  "pipe l/s": 162,
+  "walkable m2": 23,
+  "flooded s": 24,
+  "drained s": 36,
+  "pipe l/s": 163,
   "cell opens s": 1.2
  }
 }

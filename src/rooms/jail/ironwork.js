@@ -1,6 +1,7 @@
 // The cell: uprights through flat rails, square posts, and a door with a box lock.
 import * as THREE from 'three';
 import { merge } from '../../shapes.js';
+import { ROOM } from '../../config.js';
 import { BARS, JAMB, LEAF, UNDER, front, leafBars, posts, side } from './layout.js';
 
 const { x: X, z: Z, r, rails } = BARS, A = LEAF.hinge, B = LEAF.hinge + LEAF.wide, W = LEAF.wide, F = 0.007, S = 0.026;
@@ -25,9 +26,9 @@ export function addCell(scene, K, { iron, plate }) {
   for (const [z, top] of posts) flats.push(slab(X - D, X + D, 0, top, z - D, z + D));
   // each rail is two flat irons with the uprights between them
   const rail = (y, a, b) => { for (const s of [-1, 1]) flats.push(slab(X + s * 0.0135 - F / 2, X + s * 0.0135 + F / 2, y - S, y + S, a, b)); };
-  for (const y of rails) { rail(y, -3, A - JAMB); rail(y, B + 0.03, Z); }
+  for (const y of rails) { rail(y, ROOM.z0, A - JAMB); rail(y, B + 0.03, Z); }
   for (const y of rails.slice(2)) rail(y, A - JAMB, B + 0.03);
-  for (const y of [rails[0], rails[1], UNDER]) rail(y, Z, 3);
+  for (const y of [rails[0], rails[1], UNDER]) rail(y, Z, ROOM.z1);
   for (const s of [-1, 1]) for (const [y, a, b] of [[rails[2], X, 2.45], [rails[3], X, 3.3]]) flats.push(slab(a, b, y - S, y + S, Z + s * 0.0135 - F / 2, Z + s * 0.0135 + F / 2));
   for (const [z, a, b] of front) for (const y of [...rails, UNDER]) {
     if (y < a - 0.01 || y > b + 0.01 || (y === UNDER) !== (b === UNDER && y === b)) continue;

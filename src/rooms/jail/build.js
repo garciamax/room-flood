@@ -11,6 +11,8 @@ import { addDetails } from './details.js';
 import { BARS, FLIGHT, LANTERN } from './layout.js';
 
 const flat = (k) => new THREE.Vector2(k, k);
+const OFFICE = [FLIGHT.z0 + 0.06, FLIGHT.z0 + 0.93];   // the door up there, from and to along z
+const UP = FLIGHT.z0 + 0.45;                       // the lamp over the stairs
 const tone = (...c) => new THREE.Color(...c);
 
 export async function build(scene, renderer) {
@@ -53,7 +55,7 @@ export async function build(scene, renderer) {
   // around the stairs, above the ceiling
   saw.wall(W.x0, x1, h + 0.15, H, 0.25, place(0, W.z0, 0), list); saw.wall(-z1, -W.z0, h + 0.15, H, 0.25, place(W.x0, 0, Math.PI / 2), list);
   box(W.x0 - T, x1 + T, h + 0.022, H, W.z0 - T, W.z0 - 0.001, dark); box(W.x0 - T, W.x0 - 0.001, h + 0.022, H, W.z0, z1, dark); box(x1, x1 + T, h, H, W.z0, z1, dark);
-  saw.wall(W.z0, z1, h, H, 0.25, place(x1, 0, -Math.PI / 2), list, [[2.03, 2.9, FLIGHT.deck, FLIGHT.deck + 1.98]]);
+  saw.wall(W.z0, z1, h, H, 0.25, place(x1, 0, -Math.PI / 2), list, [[...OFFICE, FLIGHT.deck, FLIGHT.deck + 1.98]]);
   box(W.x0 - T, x1 + T, H, H + T, W.z0 - T, z1 + T, attic, 0.5); box(x0 - T, x1 + T, h + 0.022, h + 0.05, z0 - T, W.z0 - T, dark); box(x0 - T, W.x0 - T, h + 0.022, h + 0.05, W.z0 - T, z1 + T, dark);
   // skirting
   const { beam } = carpenter(rnd), skirt = [beam(x0, split - 0.03, 0, 0.13, z0 + 0.02, z0 + 0.045), beam(x0 + 0.02, x0 + 0.045, 0, 0.13, z0, z1), beam(x0, 0.24, 0, 0.13, z1 - 0.045, z1 - 0.02)];
@@ -78,10 +80,10 @@ export async function build(scene, renderer) {
 
   // --- light: the sun in the cell, a lantern in front of it, a candle on the desk, and a lamp up the stairs
   const { sun, sky } = K.addDaylight(), [lx, ly, lz] = LANTERN, bulb = K.addBulb(0xffbf7a, 24, lx, ly + 0.17, lz);
-  K.addBulb(0xffc488, 9, 3.0, 4.6, 2.42, 3.4); K.addBulb(0xffbf7a, 17, -2.5, 2.25, 1.6);
+  K.addBulb(0xffc488, 9, 3.0, 4.6, UP, 3.4); K.addBulb(0xffbf7a, 17, -2.5, 2.25, 0.6);
   await Promise.all([K.outside, K.load(['wooden_lantern_01'])]);
   const glow = new THREE.MeshStandardMaterial({ color: 0, emissive: 0xffa040, emissiveIntensity: 24 }), hooks = [];
-  for (const [a, b, c, top] of [[lx, ly, lz, h - 0.17], [-2.5, 2.08, 1.6, h - 0.17], [3.0, 4.42, 2.42, H]]) {
+  for (const [a, b, c, top] of [[lx, ly, lz, h - 0.17], [-2.5, 2.08, 0.6, h - 0.17], [3.0, 4.42, UP, H]]) {
     put('wooden_lantern_01', a, b, c, 0.5).traverse((o) => { o.castShadow = false; });
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10).scale(1, 1.9, 1), glow); flame.position.set(a, b + 0.17, c); scene.add(flame);
     hooks.push(rod(0.004, [a, b + 0.5, c], [a, top, c], 8)); if (top < h) hooks.push(rod(0.01, [a - 0.34, top + 0.02, c], [a + 0.34, top + 0.02, c], 8));
@@ -119,7 +121,7 @@ function addHatch(scene, { box }, { rust, plate, stone, slot }) {
 
 // The door to the office at the top of the stairs. It stays shut: up here one is out of the water.
 function addOfficeDoor(scene, { box, mats }, { oak, red, saw }) {
-  const x = ROOM.x1, y = FLIGHT.deck, [a, b, top] = [2.03, 2.9, y + 1.98], list = [], turn = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x + 0.03, 0, 0);
+  const x = ROOM.x1, y = FLIGHT.deck, [a, b, top] = [...OFFICE, y + 1.98], list = [], turn = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x + 0.03, 0, 0);
   saw.wall(a + 0.01, b - 0.01, y + 0.01, top - 0.01, 0.2, turn, list); merge(list, red, scene);
   for (const [p, q] of [[a - 0.07, a + 0.01], [b - 0.01, b + 0.07]]) box(x - 0.045, x, y, top + 0.07, p, q, oak);
   box(x - 0.045, x, top - 0.01, top + 0.07, a, b, oak); for (const k of [0.35, 1.55]) box(x - 0.018, x + 0.01, y + k, y + k + 0.11, a + 0.02, b - 0.02, oak);
