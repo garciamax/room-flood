@@ -8,7 +8,7 @@ const F = 10; // x y z vx vy vz size life volume mist
 const rnd = (s) => (Math.random() - 0.5) * 2 * s;
 
 export class Particles {
-  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.reset(); }
+  constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.near = new Float64Array(0); this.reset(); }
 
   reset() { this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; }
 
@@ -96,10 +96,15 @@ export class Particles {
       this.add(DOMAIN.x + (i + Math.random()) * DX, b[c] + h[c] + 0.01, DOMAIN.z + (j + Math.random()) * DX,
         u * 0.8 + rnd(0.5), 0.3 + Math.random() * (0.6 + s * 0.45), w * 0.8 + rnd(0.5), m ? 0.015 + Math.random() * 0.03 : 0.004 + Math.random() * 0.01, 0, m, 1.5);
     }
+    // Where things are, side by side in memory: every drop looks at all of them.
+    const things = bodies?.length ?? 0; if (this.near.length < things * 4) this.near = new Float64Array(things * 8);
+    const { near } = this;
+    for (let k = 0; k < things; k++) { const { pos, rad } = bodies[k]; near[k * 4] = pos.x; near[k * 4 + 1] = pos.y; near[k * 4 + 2] = pos.z; near[k * 4 + 3] = rad * rad; }
+    const slowMist = Math.exp(-dt * 2.2), slowDrop = Math.exp(-dt * 0.12);
     for (let i = this.n - 1; i >= 0; i--) {
       const o = i * F, mist = d[o + 9] === 1;
       d[o + 7] -= dt; if (d[o + 7] <= 0) { if (d[o + 8]) sim.addWater(d[o], d[o + 2], d[o + 8]); this.kill(i); continue; }
-      const drag = Math.exp(-dt * (mist ? 2.2 : 0.12));
+      const drag = mist ? slowMist : slowDrop;
       let vx = d[o + 3] * drag, vy = (d[o + 4] - 9.81 * dt) * drag, vz = d[o + 5] * drag;
       const px = d[o], py = d[o + 1], pz = d[o + 2];
       let x = px + vx * dt, y = py + vy * dt, z = pz + vz * dt, hitWall = false, side = -1;
@@ -115,9 +120,10 @@ export class Particles {
       if (side >= 0 && !mist) filling.hit(side, x, y, z);
       for (const [a, e, y0, y1, c, f] of CUPBOARDS) if (y > y0 && y < y1 && x > a && x < e && z > c && z < f) { x = px; y = py; z = pz; vx *= -0.12; vz *= -0.12; hitWall = true; }
       if (hitWall) { vx = vx * 0.6 + rnd(0.5); vy = vy * 0.55 + rnd(0.4); vz = vz * 0.6 + rnd(0.5); }
-      if (!mist && bodies) for (const B of bodies) {
-        const dx = x - B.pos.x, dy = y - B.pos.y, dz = z - B.pos.z;
-        if (dx * dx + dy * dy + dz * dz > B.rad * B.rad || !B.contains(dx, dy, dz)) continue;
+      if (!mist) for (let k = 0; k < things * 4; k += 4) {
+        const dx = x - near[k], dy = y - near[k + 1], dz = z - near[k + 2];
+        if (dx * dx + dy * dy + dz * dz > near[k + 3]) continue;
+        const B = bodies[k >> 2]; if (!B.contains(dx, dy, dz)) continue;
         filling.dab(B, x, y, z);
         if (d[o + 8]) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6);
         const l = Math.hypot(dx, dy, dz) || 1, s = Math.hypot(vx, vy, vz) * 0.22;

@@ -7,6 +7,7 @@ import { U, COMMON } from './shared.js';
 import { patch, cupUniforms, CUP_CLIP, curtain } from './basins.js';
 import { reflect, Glass } from './glass.js';
 import { LITE } from './device.js';
+import { Shadows } from './shadows.js';
 
 const quadV = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const P0 = new THREE.Vector3(), UP = new THREE.Vector3();
@@ -30,8 +31,9 @@ vec3 inscatter(vec3 a, vec3 b, float jitter, bool shafts){
     vec3 acc = vec3(0.); const int N = ${LITE ? 9 : 18}; float ds = min(len, 6.) / float(N); vec3 d = (b - a) / max(len, 1e-4);
     for (int i = 0; i < N; i++) {
       float t = (float(i) + jitter) * ds; vec3 p = a + d * t; float dep = auxAt(p).x - p.y; if (dep < 0.) continue;
-      vec3 e = p + SUN_W * (dep / SUN_W.y); float c = textureLod(uCaustic, floodUV(e.xz), 2.5).r;
-      acc += waterT(t + dep / SUN_W.y) * sunWindow(e) * c * c;
+      vec3 e = p + SUN_W * (dep / SUN_W.y); float open = sunWindow(e); if (open <= 0.) continue;
+      float c = textureLod(uCaustic, floodUV(e.xz), 2.5).r;
+      acc += waterT(t + dep / SUN_W.y) * open * c * c;
     }
     s += acc * ds * uSunColor * gScatter * .16;
   }
@@ -43,7 +45,7 @@ vec3 airShaft(vec3 a, vec3 b){${AIR_SHAFT}
 export class Pipeline {
   constructor(renderer, scene, camera, sim, particles) {
     Object.assign(this, { r: renderer, scene, camera, sim, particles, fsq: new FullScreenQuad(), scale: 1 });
-    this.mirror = new THREE.PerspectiveCamera(); this.mirrorVP = new THREE.Matrix4(); this.mirrorY = 0;
+    this.shadows = new Shadows(scene); this.mirror = new THREE.PerspectiveCamera(); this.mirrorVP = new THREE.Matrix4(); this.mirrorY = 0;
     const depth = () => { const t = new THREE.DepthTexture(4, 4, THREE.FloatType); return t; };
     const mk = (o) => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, ...o });
     this.A = mk({ samples: 4, depthBuffer: true, depthTexture: depth() });
@@ -170,12 +172,15 @@ export class Pipeline {
             col = mix(bg, tir, F);
           }
           // foam
-          vec2 fl = texture2D(uFlow, fuv).xy; float t0 = fract(uTime * .8), t1 = fract(uTime * .8 + .5);
+          float cov = 1. - exp(-ax.z * 1.25); vec2 fl = texture2D(uFlow, fuv).xy;
+          if (cov * 1.05 > .04 && w.w > .001) {         // below that there is none, and its bubbles cost more than all the rest here
+          float t0 = fract(uTime * .8), t1 = fract(uTime * .8 + .5);
           float ft = mix(foamTex(vP.xz - fl * t0 * .5), foamTex(vP.xz + 3.7 - fl * t1 * .5), abs(t0 * 2. - 1.));
-          float cov = 1. - exp(-ax.z * 1.25); ft = clamp(1.12 - ft * 1.3, 0., 1.); float foam = smoothstep(ft * .9 + .04, ft * .9 + .5, cov * 1.05) * smoothstep(.001, .012, w.w);
+          ft = clamp(1.12 - ft * 1.3, 0., 1.); float foam = smoothstep(ft * .9 + .04, ft * .9 + .5, cov * 1.05) * smoothstep(.001, .012, w.w);
           vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); medium(); vec3 fc = vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * SHADE * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
           fc *= gFroth;
           col = mix(col, below ? fc * .4 : fc, foam * mix(.92, ${LIQUID.cover.toFixed(3)}, gOwn));
+          }
           col += gScatter * ax.z * .16 * uAmb;           // entrained bubbles
           ${DOOR.lift || DOOR.dark ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the passage` : ''}
           if (below) { medium(); col = col * waterT(dist) + inscatter(uCam, vP, j, true) + murk(dist, vP.y - uCam.y, vec3(0., 1., 0.), sun); } else col += airShaft(uCam, vP);
@@ -295,31 +300,37 @@ export class Pipeline {
 
   render(dt) {
     const { r, camera, sim } = this;
-    r.autoClear = false; camera.updateMatrixWorld(); this.cu.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    r.autoClear = false; this.scene.updateMatrixWorld(); this.cu.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.cu.uFrame.value = (this.cu.uFrame.value + 1) % 64;
     const o = {}; sim.sample(camera.position.x, camera.position.z, o); const under = o.h > 0.01 && camera.position.y < o.eta;
     const target = under ? o.eta : Math.max(0.004, sim.level); this.mirrorY += (target - this.mirrorY) * Math.min(1, dt * 12); this.waterM.uniforms.uMirrorY.value = this.mirrorY;
     const f = this.finalM.uniforms; f.uDrip.value = under ? 0 : Math.max(0, (this.was ? 1 : f.uDrip.value) - dt * 0.45); f.uSub.value = under ? 1 : 0; this.was = under; this.under = under;
     f.uExp.value += ((under ? LIGHT.under : LIGHT.exposure) - f.uExp.value) * Math.min(1, dt * 3);
     r.setClearColor(0, 1);
-    if (sim.hasWater) { this.renderMirror(under); r.shadowMap.autoUpdate = false; }
-    if (this.glass) { this.glass.render(r, this.scene, camera); if (this.glass.on) r.shadowMap.autoUpdate = false; }
-    r.setRenderTarget(this.A); r.clear(); r.render(this.scene, camera); r.shadowMap.autoUpdate = true;
+    // Everything is in its place now, for all the views of this frame. The first of them draws the shadows, if need be.
+    // The mirror views leave out some things, and their shadows, so it matters whether there is one.
+    const { shadowMap } = r; this.scene.matrixWorldAutoUpdate = false; shadowMap.autoUpdate = false;
+    if (this.shadows.changed((sim.hasWater ? 1 : 0) + (this.glass?.on ? 2 : 0))) shadowMap.needsUpdate = true;
+    if (sim.hasWater) this.renderMirror(under);
+    if (this.glass) this.glass.render(r, this.scene, camera);
+    r.setRenderTarget(this.A); r.clear(); r.render(this.scene, camera);
+    shadowMap.autoUpdate = this.scene.matrixWorldAutoUpdate = true;
     this.pass(this.aoM, this.ao); this.pass(this.litM, this.lit);
     r.setRenderTarget(this.B); r.clear(); this.pass(this.baseM, this.B);
     for (const { cup, top, fall } of this.cups) { top.visible = !cup.sunk; fall.visible = cup.spill > 0.001; }
-    r.render(this.wScene, camera);
+    this.water.visible = sim.hasWater; r.render(this.wScene, camera);
     const n = this.particles.n; this.ig.instanceCount = n;
-    r.setRenderTarget(this.pd); r.setClearColor(0, 0); r.clear();
     if (n) {
+      r.setRenderTarget(this.pd); r.setClearColor(0, 0); r.clear();
       this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 10); this.ib.needsUpdate = true;
       this.drops.material = this.dropM; r.render(this.dScene, camera);
       const b = this.blurM.uniforms; b.tP.value = this.pd.texture; b.uDir.value.set(1, 0); this.pass(this.blurM, this.pd2);
       b.tP.value = this.pd2.texture; b.uDir.value.set(0, 1); this.pass(this.blurM, this.pd);
     }
-    this.pass(this.compM, this.C);
-    if (n) { this.drops.material = this.mistM; r.setRenderTarget(this.C); r.render(this.dScene, camera); }
-    const d = this.downM.uniforms, u = this.upM.uniforms; let src = this.C;
+    // Without drops the picture so far is the finished one.
+    const C = n ? this.C : this.B; this.finalM.uniforms.tC.value = C.texture;
+    if (n) { this.pass(this.compM, C); this.drops.material = this.mistM; r.setRenderTarget(this.C); r.render(this.dScene, camera); }
+    const d = this.downM.uniforms, u = this.upM.uniforms; let src = C;
     this.bloom.forEach((b, i) => { d.tS.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uKnee.value = i ? 0 : 0.9; this.pass(this.downM, b); src = b; });
     for (let i = this.bloom.length - 1; i > 0; i--) { const s = this.bloom[i]; u.tS.value = s.texture; u.uPx.value.set(1 / s.width, 1 / s.height); this.pass(this.upM, this.bloom[i - 1]); }
     this.pass(this.finalM, null);

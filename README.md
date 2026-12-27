@@ -61,6 +61,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
 - `src/monitor.js`: the performance monitor, off until someone asks for it
+- `src/shadows.js`: draws the shadow maps again only when something that throws a shadow has moved
 - `src/start.js`: the room menu
 - `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels, and LIQUID if it is not water)
 - `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`
@@ -108,6 +109,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run liquids slime beer` | try liquids on their own, in `.check/liquids.png`; without a name, all of them (`-- --no-browser` for the numbers only) |
 | `npm run try mud visc=0.01` | mud with another thickness next to mud as it is: poured on a dry floor and with a crate falling in, numbers and time per step, with pictures and curves in `.check/try.png` (`-- mud --list` for all settings, `--prop duck` for another thing) |
+| `npm run perf` | where the time of a frame goes, in the lab: the figures of the performance monitor and each stage on its own, dry, with the pipe on, flooded and under water. `-- toystore` for a room, `--base HEAD` to compare with a commit, `--size 2560x1440`, `--lite` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
 | `npm run get search model lantern` | search Poly Haven models or textures by keyword |

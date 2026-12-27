@@ -10,6 +10,21 @@ const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does 
 const HEAD = FLOOD.behind > DOOR.y1;            // it stands higher behind the door than the door is
 const over = ({ box: b, round: r }, x, z) => (r ? Math.hypot(x - r[0], z - r[1]) < r[2] : x > b[0] && x < b[1] && z > b[2] && z < b[3]);
 
+// The solver goes over every cell many times a frame, so what it calls there is plain functions outside the class.
+// They give the same numbers, to the last bit, as the shorter ways to write them.
+// Between four neighbours of a grid; x and y in cells, mi and mj the last place that still has a neighbour.
+function blend(a, stride, mi, mj, x, y) {
+  x = x < 0 ? 0 : x > mi ? mi : x; y = y < 0 ? 0 : y > mj ? mj : y;
+  const i = x | 0, j = y | 0, s = x - i, t = y - j, o = i + j * stride;
+  return (a[o] * (1 - s) + a[o + 1] * s) * (1 - t) + (a[o + stride] * (1 - s) + a[o + stride + 1] * s) * t;
+}
+// Math.hypot of two numbers, rounded the way V8 does it, at a fraction of the time.
+function hypot(x, y) {
+  x = x < 0 ? -x : x; y = y < 0 ? -y : y; const m = x > y ? x : y; if (m === 0) return 0;
+  x /= m; y /= m; const p = x * x, r = y * y;
+  return Math.sqrt(p + r) * m;
+}
+
 export class WaterSim {
   constructor() {
     this.b = new Float32Array(N);
@@ -191,27 +206,23 @@ export class WaterSim {
 
   advect(dt) {
     const { u, w, u2, w2, foam, foam2, h } = this, k = dt / DX, S = NX + 1;
-    const lerp2 = (a, stride, ni, nj, x, y) => {
-      x = clamp(x, 0, ni - 1.001); y = clamp(y, 0, nj - 1.001);
-      const i = x | 0, j = y | 0, s = x - i, t = y - j, o = i + j * stride;
-      return (a[o] * (1 - s) + a[o + 1] * s) * (1 - t) + (a[o + stride] * (1 - s) + a[o + stride + 1] * s) * t;
-    };
+    const mx = S - 1.001, mz = NZ + 1 - 1.001, cx = NX - 1.001, cz = NZ - 1.001;
     for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
       const o = i + j * S, c = i + j * NX, uu = u[o];
       if (h[c] < 1e-4 && h[c - 1] < 1e-4) { u2[o] = 0; continue; }
       const ww = (w[c] + w[c - 1] + w[c + NX] + w[c + NX - 1]) * 0.25;
-      u2[o] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? uu : lerp2(u, S, S, NZ, i - uu * k, j - ww * k);
+      u2[o] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? uu : blend(u, S, mx, cz, i - uu * k, j - ww * k);
     }
     for (let j = 1; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const c = i + j * NX, o = i + j * S, ww = w[c];
       if (h[c] < 1e-4 && h[c - NX] < 1e-4) { w2[c] = 0; continue; }
       const uu = (u[o] + u[o + 1] + u[o - S] + u[o + 1 - S]) * 0.25;
-      w2[c] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? ww : lerp2(w, NX, NX, NZ + 1, i - uu * k, j - ww * k);
+      w2[c] = Math.abs(uu) + Math.abs(ww) < 1e-3 ? ww : blend(w, NX, cx, mz, i - uu * k, j - ww * k);
     }
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const c = i + j * NX, o = i + j * S;
       const uu = (u[o] + u[o + 1]) * 0.5, ww = (w[c] + w[c + NX]) * 0.5;
-      foam2[c] = lerp2(foam, NX, NX, NZ, i - uu * k, j - ww * k);
+      foam2[c] = blend(foam, NX, cx, cz, i - uu * k, j - ww * k);
     }
     u.set(u2); w.set(w2);
     this.foam.set(foam2);
@@ -239,14 +250,14 @@ export class WaterSim {
     this.smooth(dt);
     const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt, gap = DOOR.lift ? this.door * DOOR.lift : 1e9;
     const { other, hold } = this.filling, slow = other ? this.filling.vis : 1.2e-5, stiff = other ? dt * hold : 0;
-    const face = (L, R, v) => {
-      const bm = b[L] > b[R] ? b[L] : b[R];
-      const eL = b[L] + h[L], eR = b[R] + h[R];
+    const { iDoor } = this;
+    // What the water between two cells does: their beds and surfaces, the depth it runs into on either side, its speed.
+    const face = (bL, bR, hL, hR, v) => {
+      const bm = bL > bR ? bL : bR, eL = bL + hL, eR = bR + hR;
       v -= a * ((eR > bm ? eR : bm) - (eL > bm ? eL : bm));
       const up = v > 0 ? eL - bm : eR - bm;
       if (up <= 0) return 0;
-      const down = v > 0 ? h[R] : h[L];
-      if (up < 0.0016 && down < 0.0003) return 0;   // surface tension holds thin edges
+      if (up < 0.0016 && (v > 0 ? hR : hL) < 0.0003) return 0;   // surface tension holds thin edges
       if (stiff > 0) {                              // it only gives way to a push it cannot hold
         const s = stiff / (up + 0.002); if (v > s) v -= s; else if (v < -s) v += s; else return 0;
       }
@@ -254,22 +265,29 @@ export class WaterSim {
       v /= 1 + dt * (0.06 + (0.005 * av) / (up + 0.002) + slow / (up * up + 1e-6));
       return v > vmax ? vmax : v < -vmax ? -vmax : v;
     };
-    for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
-      const o = i + j * S, R = i + j * NX, L = R - 1;
-      if (h[L] + h[R] === 0 || (i === this.iDoor && this.doorBlocks(j))) { u[o] = qx[o] = 0; continue; }
-      const v = (u[o] = face(L, R, u[o]));
-      if (v === 0) { qx[o] = 0; continue; }
-      const bm = b[L] > b[R] ? b[L] : b[R];
-      const d = v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm;
-      qx[o] = v * (i === this.iDoor && d > gap ? gap : d);
+    for (let j = 0; j < NZ; j++) {
+      const shut = this.doorBlocks(j); let R = j * NX, o = j * S, bL = b[R], hL = h[R];
+      for (let i = 1; i < NX; i++) {
+        R++; o++; const bR = b[R], hR = h[R];
+        if (hL + hR === 0 || (i === iDoor && shut)) u[o] = qx[o] = 0;
+        else {
+          const v = (u[o] = face(bL, bR, hL, hR, u[o]));   // not rounded, unlike what u keeps
+          if (v === 0) qx[o] = 0;
+          else {
+            const bm = bL > bR ? bL : bR, d = v > 0 ? bL + hL - bm : bR + hR - bm;
+            qx[o] = v * (i === iDoor && d > gap ? gap : d);
+          }
+        }
+        bL = bR; hL = hR;
+      }
     }
-    for (let j = 1; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const R = i + j * NX, L = R - NX;
-      if (h[L] + h[R] === 0) { w[R] = qz[R] = 0; continue; }
-      const v = (w[R] = face(L, R, w[R]));
+    for (let R = NX; R < N; R++) {
+      const L = R - NX, hL = h[L], hR = h[R];
+      if (hL + hR === 0) { w[R] = qz[R] = 0; continue; }
+      const bL = b[L], bR = b[R]; const v = (w[R] = face(bL, bR, hL, hR, w[R]));
       if (v === 0) { qz[R] = 0; continue; }
-      const bm = b[L] > b[R] ? b[L] : b[R];
-      qz[R] = v * (v > 0 ? b[L] + h[L] - bm : b[R] + h[R] - bm);
+      const bm = bL > bR ? bL : bR;
+      qz[R] = v * (v > 0 ? bL + hL - bm : bR + hR - bm);
     }
     const r = dt / DX;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -327,7 +345,7 @@ export class WaterSim {
       const c = i + j * NX, d = h[c];
       wet[c] = Math.max(wet[c] - dt * 0.004, d > 0.0015 ? b[c] + d : -1);
       if (d < 0.002) { foam[c] *= 0.9; continue; }
-      const o = i + j * S, uu = (u[o] + u[o + 1]) / 2, ww = (w[c] + w[c + NX]) / 2, sp = Math.hypot(uu, ww);
+      const o = i + j * S, uu = (u[o] + u[o + 1]) / 2, ww = (w[c] + w[c + NX]) / 2, sp = hypot(uu, ww);
       const e = b[c] + d;
       const fall = (n) => (h[n] > 0.002 ? b[n] + h[n] : -1), drop = Math.max(fall(c - 1), fall(c + 1), fall(c - NX), fall(c + NX)) - e;   // only from wet ground: a dry table sheds nothing
       const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
@@ -360,15 +378,17 @@ export class WaterSim {
 
   layer(texA, i0, i1, j0, j1, inside) {
     const { b, h, foam, wet, flag } = this, hideDoor = this.door < 0.02;
-    let any = false;
+    let any = false, x0 = i1, x1 = i0, z0 = j1, z1 = j0;   // and where
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.
       const c = i + j * NX, q = c * 4, on = h[c] > 0.0004 && (inside ? this.cup[c] > 0 : !this.apart(c)) && !(hideDoor && i >= this.iDoor) && !(h[c] < 0.002 && b[c] > 0.3 && i && j && i < NX - 1 && j < NZ - 1 && Math.min(b[c - 1] + h[c - 1], b[c + 1] + h[c + 1], b[c - NX] + h[c - NX], b[c + NX] + h[c + NX]) < b[c] - 0.3);
-      flag[c] = on ? 1 : 0; if (on) any = true;
+      flag[c] = on ? 1 : 0;
+      if (on) { any = true; if (i < x0) x0 = i; if (i >= x1) x1 = i + 1; if (j < z0) z0 = j; z1 = j + 1; }
       let top = b[c] + h[c]; if (HEAD && i >= this.iDoor) top = Math.min(top, Math.max(DOOR.y1, this.level));   // the passage has a roof
       texA[q] = on ? top : -1; texA[q + 1] = on ? h[c] : 0; texA[q + 2] = foam[c]; texA[q + 3] = wet[c];
     }
-    for (let it = 1; it <= 3; it++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+    x0 = Math.max(i0, x0 - 3); x1 = Math.min(i1, x1 + 3); z0 = Math.max(j0, z0 - 3); z1 = Math.min(j1, z1 + 3);
+    if (any) for (let it = 1; it <= 3; it++) for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
       const c = i + j * NX; if (flag[c] || (!inside && this.apart(c))) continue;
       let e = 0, d = 0, f = 0, wt = -1, n = 0;
       const add = (m) => { const g = flag[m]; if (g && g <= it) { e += texA[m * 4]; d += texA[m * 4 + 1]; f += texA[m * 4 + 2]; wt = Math.max(wt, texA[m * 4 + 3]); n++; } };

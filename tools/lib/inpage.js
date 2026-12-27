@@ -24,6 +24,8 @@
     const f = window.flood, i = f.renderer.info; f.camera.updateMatrixWorld();
     // Brightness, reflection height and drips on the lens settle over a second or two of play. Let them.
     for (let k = 0; k < 3; k++) f.pipe.render(1);
+    // The cost is that of a frame in which something moved, so that the shadows are drawn and counted too.
+    if (f.pipe.shadows) f.pipe.shadows.n = -1;
     i.autoReset = false; i.reset(); f.pipe.render(DT); i.autoReset = true;
     const cost = { triangles: i.render.triangles, calls: i.render.calls };
     const url = f.renderer.domElement.toDataURL('image/png'), c = document.createElement('canvas'); c.width = 64; c.height = 40;

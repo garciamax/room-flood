@@ -152,6 +152,9 @@ export class WaterGPU {
     for (const t of this.maps) t.needsUpdate = true;
     r.autoClear = false;
     if (this.half) this.maps.forEach((t, i) => { this.copyM.uniforms.t.value = t; this.pass(this.copyM, this.half[i]); });
+    // In a dry room all these maps are empty and nobody looks at them. Once more after the last water is gone, then rest.
+    const dry = !this.sim.hasWater && !this.texC, rest = dry && this.dry; this.dry = dry;
+    if (rest) { for (const S of splats) S.length = 0; r.autoClear = auto; r.setRenderTarget(null); return; }
     let n = 0; const a = this.sp.array;
     for (const S of splats) { for (let i = 0; i + 3 < S.length && n < MAXS; i += 4) { a.set([S[i], S[i + 1], S[i + 2], S[i + 3]], n * 4); n++; } S.length = 0; }
     if (n) {
