@@ -25,6 +25,7 @@ There are fourteen rooms: a sunny living room, a kitchen where the tap has blown
 | In the toy store: fountain or burst pipe on or off | E while looking at the lighthouse or the valve, or P for both | tap it |
 | In the woodshop: trough tap or burst pipe on or off | E while looking at the tap or the valve, or P for both | tap it |
 | In the beer bar: taps, kettle or cask on or off | E while looking at one, or P for all | tap it |
+| Performance monitor: frame rate, time per frame, what is drawn | I | Stats, beside the depth |
 | Back to the rooms | M | top bar |
 
 Phones get half-size textures and lighter effects, and so do computers with slow graphics. Add `?lite=1` or `?lite=0` to the address to force either version.
@@ -59,6 +60,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/tank.js`: the Panzer VIII Maus, as the die-cast toy in the kids room and at its real size in the hangar
 - `src/touch.js`, `src/device.js`: thumb controls, and who gets the lighter picture
 - `src/gpu.js`, `src/pace.js`: recognising slow graphics chips, and lowering the resolution when frames take too long
+- `src/monitor.js`: the performance monitor, off until someone asks for it
 - `src/start.js`: the room menu
 - `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels, and LIQUID if it is not water)
 - `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`

@@ -66,7 +66,7 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
         flood.toggle('cell'); tool.go(3); return [at, open, cell.locked]; })()`);
       F.check(at === 'cell', `looking at the cell door, the game sees ${at}`); F.check(Math.abs(open - swing) < 0.1 && shut, `E opens the cell door to ${open.toFixed(2)} of ${swing}, and then it is ${shut ? 'shut' : 'not shut'} again`);
     }
-    { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); }
+    { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
     for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     const m = getMoments ? await getMoments() : null;
     if (m) { await page.again(); F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url)); }
@@ -81,13 +81,26 @@ export async function phoneRoom(dist, room) {
   try {
     page = await openRoom(dist, room, { lite: 1, width: 390, height: 780, mobile: true });
     const p = await page.evaluate('(() => { tool.fresh(); flood.S.door = true; tool.go(4); return tool.picture(); })()'); savePicture(path.join(OUT, 'now', `${room}-phone.png`), p.url);
-    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await thumbs(page, F); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
+    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await thumbs(page, F, room); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
   } catch (e) { F.check(false, e.message); } finally { await page?.close(); }
   return F;
 }
 
+// What the performance monitor looks like over a running room, in .check/now. Pressing it again hides it.
+async function monitorPicture(page, room) {
+  const press = `document.querySelector(document.body.classList.contains('touch') ? '#stats' : '#perf').click()`;
+  await page.evaluate(press);
+  // Frames of 20 ms, with a pause after each: only then can the graphics card say how long it took.
+  await page.evaluate(`(async () => {
+    window.monitorClock ??= performance.now() + 1e6;
+    for (let i = 0; i < 45; i++) { flood.frame((monitorClock += 20)); await new Promise((r) => setTimeout(r, 8)); }
+  })()`);
+  const [w, h] = await page.evaluate('[innerWidth, innerHeight]'), file = path.join(OUT, 'now', `${room}-monitor-${w}x${h}.png`);
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, await page.screenshot()); await page.evaluate(press);
+}
+
 // Real touches: the left thumb walks, the right one looks, the round button throws, and nothing overlaps.
-async function thumbs(page, F) {
+async function thumbs(page, F, room) {
   const at = () => page.evaluate('({ x: flood.camera.position.x, z: flood.camera.position.z, yaw: flood.player.yaw, things: flood.phys.bodies.length })'), go = (s) => page.evaluate(`tool.go(${s})`);
   await page.evaluate(`tool.fresh(); document.querySelector('#play').click(); flood.S.pipe && flood.toggle('pipe'); flood.pick(3)`);
   const a = await at(); let up = await page.finger([[90, 640], [90, 610], [90, 580]]); await go(0.8); await up(); await go(0.4);
@@ -95,7 +108,11 @@ async function thumbs(page, F) {
   up = await page.finger([[300, 400], [270, 400], [240, 400]]); await up(); const d = await at(); F.check(Math.abs(d.yaw - c.yaw) > 0.1, 'the right thumb does not turn the view');
   const [x, y] = await page.evaluate(`(() => { const r = document.querySelector('#use').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   up = await page.finger([[x, y]]); await go(0.1); await up(); F.check((await at()).things > d.things, 'the round button does not throw');
-  for (const [w, h] of [[390, 780], [360, 640], [780, 390]]) { await page.resize(w, h); const bad = await page.evaluate('flood.player.swim = true, document.querySelector("#dive").hidden = false, tool.screen()'); F.check(!bad, bad); }
+  for (const [w, h] of [[390, 780], [360, 640], [780, 390]]) { await page.resize(w, h); const bad = await page.evaluate('flood.player.swim = true, document.querySelector("#dive").hidden = false, tool.screen()'); F.check(!bad, bad);
+    await page.evaluate(`document.querySelector('#stats').click()`);
+    const seen = await page.evaluate(`document.querySelector('#monitor').hidden ? 'Stats does not show the performance monitor' : tool.screen()`);
+    F.check(!seen, seen); await page.evaluate(`document.querySelector('#stats').click()`);
+    if (room === 'living') await monitorPicture(page, room); }
 }
 
 // The menu: every room there, every picture loaded, nothing cut off, and a click opens the room.

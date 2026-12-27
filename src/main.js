@@ -12,6 +12,7 @@ import { captureEnvironment } from './kit.js';
 import { Sound } from './audio.js';
 import { TOUCH, LITE, GPU, CAN_LIGHTEN, lighten } from './device.js';
 import { Pace } from './pace.js';
+import { Monitor } from './monitor.js';
 import { touchControls } from './touch.js';
 import { createGame } from './game.js';
 import { coatThings } from './coat.js';
@@ -86,9 +87,13 @@ async function boot() {
   const reset = () => { game.reset(); gpu.clear(); };
 
   // --- interface
-  const TOOLS = ['Hands', 'Hose', 'Splash', 'Toss', 'Bucket'], VERBS = ['Grab', 'Spray', 'Splash', 'Toss', 'Pour'], SW = [['F', NAMES.door[0], 'door', NAMES.door[1]], ['P', NAMES.pipe[0], 'pipe', NAMES.pipe[1]], ['G', 'Floor drain', 'drain', 'Drain'], ['T', 'Slow motion', 'slow', 'Slow'], ['R', 'Reset', () => reset(), 'Reset'], ['M', 'Other rooms', () => { location.href = menuURL(); }, 'Rooms']];
+  const TOOLS = ['Hands', 'Hose', 'Splash', 'Toss', 'Bucket'], VERBS = ['Grab', 'Spray', 'Splash', 'Toss', 'Pour'], SW = [['F', NAMES.door[0], 'door', NAMES.door[1]], ['P', NAMES.pipe[0], 'pipe', NAMES.pipe[1]], ['G', 'Floor drain', 'drain', 'Drain'], ['T', 'Slow motion', 'slow', 'Slow'], ['R', 'Reset', () => reset(), 'Reset'], ['M', 'Other rooms', () => { location.href = menuURL(); }, 'Rooms'],
+    ['I', 'Performance', () => monitor.toggle(), 'Stats']];
   const btn = (box, k, label, fn, short = label) => { const b = document.createElement('button'); b.innerHTML = `<kbd>${k}</kbd><span class="long">${label}</span><span class="short">${short}</span>`; b.onclick = () => { fn(); b.blur(); }; box.append(b); return b; };
   const tb = TOOLS.map((t, i) => btn($('#tools'), i + 1, t, () => pick(i))), sb = SW.map(([k, l, p, s]) => btn($('#switches'), k, l, () => (typeof p === 'string' ? toggle(p) : p()), s));
+  // On a phone the row of switches is full, so there it has a button of its own.
+  sb.at(-1).id = 'perf'; $('#stats').onclick = () => monitor.toggle();
+  const monitor = new Monitor(renderer, $('#monitor'), [sb.at(-1), $('#stats')], () => ({ things: phys.bodies.length, drops: drops.n }));
   // Always in the order of liquids.js, water first, whatever the room floods with.
   const menu = MENU.map((m) => LIQUIDS.findIndex((l) => l.id === m.id));
   const lb = menu.map((i) => {
@@ -108,7 +113,7 @@ async function boot() {
     if (e.repeat || e.metaKey) return; key[e.code] = true; if (!S.playing) { if (e.code === 'Enter' && !$('#play').hidden) play(); return; }
     if (e.code === 'KeyQ') fill(menu.at((menu.indexOf(S.liquid) + (e.shiftKey ? -1 : 1)) % menu.length));
     if (/^Digit[1-5]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
-    if (e.code === 'KeyE') { const it = game.looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyE') { const it = game.looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyI') monitor.toggle(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
   });
   addEventListener('keyup', (e) => { key[e.code] = false; }); addEventListener('blur', () => { for (const k in key) key[k] = false; S.lmb = false; });
   const lock = async () => { try { await canvas.requestPointerLock(); } catch { S.noLock = !document.pointerLockElement; } };
@@ -148,7 +153,10 @@ async function boot() {
   let last = performance.now(), bd = 0, offered = false; S.cpu = 0; S.ms = 16;
   const frame = (time) => {
     const ms = time - last, real = Math.min(0.1, ms / 1000); last = time; if (real <= 0) return;
-    const t0 = performance.now(); tick(Math.min(1 / 30, real) * (S.slow ? 0.25 : 1)); S.cpu += (performance.now() - t0 - S.cpu) * 0.05; pipe.render(real);
+    monitor.begin();
+    const t0 = performance.now(); tick(Math.min(1 / 30, real) * (S.slow ? 0.25 : 1));
+    const t1 = performance.now(); S.cpu += (t1 - t0 - S.cpu) * 0.05; pipe.render(real);
+    monitor.end(ms, t1 - t0, performance.now() - t1);
     S.ms += (Math.min(ms, 3000) - S.ms) * 0.05;
     if (!document.hasFocus()) pace.clear(); else if (pace.frame(ms, time)) resize();
     if (pace.stuck && CAN_LIGHTEN) offer();

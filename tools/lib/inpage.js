@@ -128,15 +128,29 @@
     run(3); const normal = run(50); f.toggle('slow'); const slow = run(50); f.toggle('slow');
     if (Math.abs(normal - 1) > 0.05) return `one second of frames moves the game by ${normal.toFixed(2)} s`; if (Math.abs(slow - 0.25) > 0.02) return `slow motion runs at ${slow.toFixed(2)} of normal speed, not 0.25`;
     f.toggle('door'); run(150); const shown = Number($('#level b').textContent), real = f.sim.meanDepth * 100; if (!(shown > 0) || Math.abs(shown - real) > 6) return `the screen says ${$('#level b').textContent} cm, the water is ${real.toFixed(0)} cm deep`;
-    return T.screen();
+    return T.monitor(() => { for (let i = 0; i < 30; i++) f.frame((now += 20)); });
+  };
+  // The performance monitor: I shows and hides it, its figures are right, and it covers no button.
+  T.monitor = (run) => {
+    const box = document.querySelector('#monitor'), { info } = window.flood.renderer;
+    const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
+    if (!box.hidden) return 'the performance monitor is on from the start';
+    const plain = T.screen(); if (plain) return plain;
+    press(); if (box.hidden) return 'I does not show the performance monitor'; run();
+    const rows = Object.fromEntries([...box.querySelectorAll('dt')].map((e) => [e.textContent, e.nextSibling.textContent]));
+    const fps = Number(rows['Frames per second']), calls = Number(rows['Draw calls']);
+    if (fps !== 50) return `the performance monitor says ${fps} frames per second, not 50`;
+    if (!(calls > 10)) return `the performance monitor says ${calls} draw calls`;
+    const bad = T.screen(); press();
+    return bad ?? (box.hidden && info.autoReset ? null : 'I does not turn the performance monitor off');
   };
   // Buttons that are cut off or lie on top of each other.
   T.screen = () => {
-    const list = [...document.querySelectorAll('#hud button, #touch button, #level')].filter((b) => b.getClientRects().length && b.textContent.trim()).map((b) => [b.textContent.trim().slice(0, 20), b.getBoundingClientRect(), getComputedStyle(b).borderRadius === '50%']);
+    const list = [...document.querySelectorAll('#hud button, #touch button, #level, #monitor')].filter((b) => b.getClientRects().length && b.textContent.trim()).map((b) => [b.textContent.trim().slice(0, 20), b.getBoundingClientRect(), getComputedStyle(b).borderRadius === '50%', b.id === 'monitor']);
     const out = list.find(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); if (out) return `"${out[0]}" is partly off the screen at ${innerWidth}x${innerHeight}`;
     const round = (p, q) => Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) > (p.width + q.width) / 2;
     for (const [i, [a, p, c]] of list.entries()) for (const [b, q, d] of list.slice(i + 1)) if (!(c && d && round(p, q)) && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) return `"${a}" and "${b}" overlap at ${innerWidth}x${innerHeight}`;
-    const tall = list.find(([, r, c]) => !c && r.height > 90);
+    const tall = list.find(([, r, c, m]) => !c && !m && r.height > 90);
     if (tall) return `"${tall[0]}" is ${Math.round(tall[1].height)} px tall at ${innerWidth}x${innerHeight}`;
     return null;
   };
