@@ -51,7 +51,7 @@ h1{font-size:clamp(44px,7vw,88px);line-height:1;letter-spacing:-.03em;font-weigh
 #keys dt,#thumbs dt{font:600 12px/1.7 ui-monospace,Menlo,monospace}
 #keys dd,#thumbs dd{margin:0;color:var(--dim)}
 @media (max-width:900px){#tools{bottom:84px}#liquids{bottom:140px}}
-@media (max-width:760px){body:not(.touch) #liquids span{display:none}}
+@media (max-width:1000px){body:not(.touch) #liquids span{display:none}}
 body:not(.touch) :is(#touch,#thumbs,.short),.touch :is(#keys,.long,#hud kbd){display:none}
 
 /* touch */
@@ -85,7 +85,7 @@ html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 @media (orientation:landscape) and (min-width:640px){
   .touch #hud{flex-wrap:nowrap;align-items:flex-start;gap:6px 8px}
   .touch #hud #prompt{bottom:calc(var(--b) + 10px)}
-  .touch #liquids{position:absolute;top:calc(var(--t) + 54px);right:var(--r);left:auto;width:360px}
+  .touch #liquids{position:absolute;top:calc(var(--t) + 54px);right:var(--r);bottom:auto;left:auto;width:360px}
   .touch #level{order:0;margin-right:auto}
   .touch :is(#tools,#switches){flex:0 1 auto}
   .touch #hud :is(#tools,#switches) button{flex:1 0 auto;padding:0 7px}

@@ -9,7 +9,7 @@ const S = NX + 1;
 export class Recorder {
   // every: seconds between two rows. keep: how many rows at most, the newest ones.
   constructor({ sim, phys, drops }, { every = 0.1, keep = Infinity } = {}) {
-    Object.assign(this, { sim, phys, drops, every, keep }); this.undo = []; this.feel = {}; this.path = new Map();
+    Object.assign(this, { sim, phys, drops, every, keep }); this.undo = []; this.path = new Map();
     this.measure(); this.clear();
   }
 
@@ -19,7 +19,7 @@ export class Recorder {
   stop() { for (const f of this.undo) f(); this.undo = []; }
 
   measure() {
-    const { sim, phys, drops } = this, { blend } = sim;
+    const { sim, phys, drops } = this, { filling } = sim;
     const timed = (o, name, part) => this.wrap(o, name, (was) => (...a) => {
       const t = performance.now(), r = was(...a); this.ms[part] += performance.now() - t; return r;
     });
@@ -33,7 +33,7 @@ export class Recorder {
       if (!full) { this.due += vol; this.came += vol; this.at ??= [x, z]; }
     });
     this.wrap(sim, 'reset', (was) => () => { was(); this.clear(); });
-    for (const n of ['properties', 'carry', 'settle', 'step']) timed(blend, n, 'mixing');
+    timed(filling, 'step', 'stains');
     timed(phys, 'step', 'things'); timed(drops, 'step', 'drops'); timed(sim, 'step', 'water');
     // The last thing in every step of the game.
     this.wrap(sim, 'step', (was) => (dt) => { this.dt = dt; this.start ??= this.places(); was(dt); this.due -= sim.drained; });
@@ -45,7 +45,7 @@ export class Recorder {
   // Call it after changing the water by hand.
   clear() {
     this.t = 0; this.next = 0; this.rows = []; this.steps = []; this.came = 0; this.at = null; this.start = null;
-    this.ms = { water: 0, mixing: 0, things: 0, drops: 0 }; this.due = this.total(); this.path.clear();
+    this.ms = { water: 0, stains: 0, things: 0, drops: 0 }; this.due = this.total(); this.path.clear();
   }
 
   total() { const { h } = this.sim; let v = 0; for (let c = 0; c < h.length; c++) v += h[c]; return v * AREA; }
@@ -53,24 +53,23 @@ export class Recorder {
   places() { return new Map(this.phys.bodies.map((b) => [b, { x: b.pos.x, z: b.pos.z }])); }
 
   tick() {
-    const m = this.ms; m.water -= m.mixing;         // the mixing runs inside the water
-    m.all = m.water + m.mixing + m.things + m.drops; this.steps.push(m);
+    const m = this.ms; m.water -= m.stains;         // the stains are made inside the water
+    m.all = m.water + m.stains + m.things + m.drops; this.steps.push(m);
     if (this.steps.length > 6000) this.steps.splice(0, 3000);
-    this.ms = { water: 0, mixing: 0, things: 0, drops: 0 }; this.t += this.dt ?? 0;
+    this.ms = { water: 0, stains: 0, things: 0, drops: 0 }; this.t += this.dt ?? 0;
     for (const B of this.phys.bodies) this.follow(B);
     if (this.t + 1e-9 < this.next) return;
     this.next += this.every; this.rows.push(this.row()); if (this.rows.length > this.keep) this.rows.shift();
   }
 
   row() {
-    const { sim } = this, { h, u, w, b, foam, iDoor, blend } = sim, far = [];
+    const { sim } = this, { h, u, w, b, foam, iDoor, filling: { dens } } = sim, far = [];
     let area = 0, vol = 0, energy = 0, froth = 0, rough = 0, n = 0, fast = 0, bad = 0;
     for (let c = NX; c < h.length - NX; c++) {
       if (!Number.isFinite(h[c])) { bad++; continue; }
       const i = c % NX, d = h[c]; if (i < 1 || i >= iDoor - 1 || d <= 0) continue; vol += d;
       if (d < WET) continue;
       const j = (c / NX) | 0, o = i + j * S, vx = (u[o] + u[o + 1]) / 2, vz = (w[c] + w[c + NX]) / 2, v2 = vx * vx + vz * vz;
-      let dens = 1; if (blend.live.length) { blend.feel(c, this.feel); dens = this.feel.dens; }
       area++; energy += 500 * dens * d * v2; fast = Math.max(fast, v2); froth += Math.min(1, foam[c]);
       if (this.at) far.push(Math.hypot(DOMAIN.x + (i + 0.5) * DX - this.at[0], DOMAIN.z + (j + 0.5) * DX - this.at[1]));
       for (const m of [c + 1, c + NX]) if (h[m] > WET) { rough += Math.abs(b[c] + d - b[m] - h[m]); n++; }
@@ -108,7 +107,7 @@ export class Recorder {
   // How long one step takes, in milliseconds, from the last `n` steps: the usual one, and the slowest of twenty.
   pace(n = Infinity) {
     const list = this.steps.slice(-n), at = (k, q) => { const l = list.map((m) => m[k]).sort((a, b) => a - b); return l[Math.floor((l.length - 1) * q)] ?? 0; };
-    return Object.fromEntries(['all', 'water', 'mixing', 'things', 'drops'].map((k) => [k, { usual: at(k, 0.5), slow: at(k, 0.95) }]));
+    return Object.fromEntries(['all', 'water', 'stains', 'things', 'drops'].map((k) => [k, { usual: at(k, 0.5), slow: at(k, 0.95) }]));
   }
 }
 

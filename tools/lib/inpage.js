@@ -10,7 +10,8 @@
   T.fresh = (s = 7) => {
     const f = window.flood; document.querySelector('#cover').style.display = 'none';
     delete f.player.step; Object.assign(f.S, { playing: true, noLock: true, lmb: false, look: false }); for (const k in f.key) f.key[k] = false;
-    Object.assign(f.player, { yaw: T.start.yaw, pitch: T.start.pitch }); f.player.look(); f.gpu.stepM.uniforms.uTime.value = 0; f.pick(0); window.seed(s); f.reset();
+    Object.assign(f.player, { yaw: T.start.yaw, pitch: T.start.pitch }); f.player.look(); f.gpu.stepM.uniforms.uTime.value = 0; f.pick(0); window.seed(s); f.game.fill(0); f.reset();
+    if (f.sim.filling) f.sim.filling.t = 1;         // not still fading from what was there before
   };
   T.go = (seconds) => { for (let i = Math.round(seconds / DT); i > 0; i--) window.flood.tick(DT); };
   T.look = (x, y, z, yaw, pitch) => { const f = window.flood; f.player.step = () => { f.camera.position.set(x, y, z); f.camera.rotation.set(pitch, yaw, 0, 'YXZ'); }; f.player.step(); };
@@ -135,6 +136,8 @@
     const out = list.find(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); if (out) return `"${out[0]}" is partly off the screen at ${innerWidth}x${innerHeight}`;
     const round = (p, q) => Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) > (p.width + q.width) / 2;
     for (const [i, [a, p, c]] of list.entries()) for (const [b, q, d] of list.slice(i + 1)) if (!(c && d && round(p, q)) && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) return `"${a}" and "${b}" overlap at ${innerWidth}x${innerHeight}`;
+    const tall = list.find(([, r, c]) => !c && r.height > 90);
+    if (tall) return `"${tall[0]}" is ${Math.round(tall[1].height)} px tall at ${innerWidth}x${innerHeight}`;
     return null;
   };
   T.mouse = (el, type, button = 0) => (typeof el === 'string' ? document.querySelector(el) : el).dispatchEvent(new MouseEvent(type, { button, bubbles: true }));

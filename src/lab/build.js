@@ -2,7 +2,7 @@
 // V shows what the props collide as, and in red where their weight sits. O opens the panel for the liquids.
 import * as THREE from 'three';
 import { ROOM, DOOR, WINDOW, LAYOUT, LIQUIDS } from '../config.js';
-import { refresh } from '../blend.js';
+import { refresh } from '../filling.js';
 import { makeKit } from '../kit.js';
 import { Tweaks } from './params.js';
 import { addPanel } from './panel.js';

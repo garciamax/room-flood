@@ -114,7 +114,7 @@ export class Physics {
     const { sim } = this;
     for (const B of this.bodies) {
       const lv = B.rb.linvel(), av = B.rb.angvel(), was = B.wet; let wet = 0, dens = 1;
-      for (const s of B.samples) { const f = this.soak(B, s); wet += f * s.f; if (f > 0) dens = Math.max(dens, W.dens); }
+      for (const s of B.samples) { const f = this.soak(B, s); wet += f * s.f; if (f > 0) dens = W.dens; }
       // Added mass: a light body must also accelerate the water around it, so it bobs instead of launching. This goes
       // by the whole body: piece by piece, a sunken piece would lift too little and the body would float too deep.
       const buoyancy = (9810 * 1.6 * dens) / (1 + (0.6 * wet * B.vol * 1000 * dens) / B.mass) * dt;
@@ -128,7 +128,7 @@ export class Physics {
         sim.displace(x, z, s.foot + 0.12, V * 0.4);
         if (f < 1 && sp > 0.12 && this.splats.length < 800) this.splats.push(x + (Math.random() - 0.5) * s.foot, z + (Math.random() - 0.5) * s.foot, 0.03 + s.foot * 0.35, clamp(vy * 0.0015 - sp * 0.0004, -0.004, 0.004));
       }
-      B.wet = wet; if (wet > 0 && sim.blend.live.length) sim.blend.dip(B, dt);
+      B.wet = wet; if (wet > 0) sim.filling.dip(B, dt);
       // The wave gets a fifth of the energy it falls with. The rest goes into spray, or stays with it.
       if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad, energy: 0.1 * B.mass * (lv.x ** 2 + lv.y ** 2 + lv.z ** 2) });
       B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6 * (1 + W.grip));

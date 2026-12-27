@@ -1,5 +1,5 @@
-// What the hose and the bucket can pour. Only settings: every number that makes one liquid different from
-// another is here. blend.js mixes them, water-sim.js moves them, shared.js and pipeline.js draw them.
+// What the room can be filled with, one at a time. Only settings: every number that makes one liquid different from
+// another is here. filling.js says which one it is, water-sim.js moves them, shared.js and pipeline.js draw them.
 // After changing a number: npm run liquids <id>, and look at .check/liquids.png.
 //
 // Look

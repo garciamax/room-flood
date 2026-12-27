@@ -1,9 +1,9 @@
 // Shallow-water solver on a staggered grid. Depth h lives in cell centres, u/w on
 // faces. Fluxes are upwinded and limited, so depth never goes negative and no
 // volume is lost, which is what lets water pour down steps and dry out cleanly.
-import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, BASINS, DRAIN, FLOOD, LIQUID, LIQUIDS, clamp, floorAt, heapAt, inRock } from './config.js';
+import { ROOM, DX, NX, NZ, DOMAIN, DOOR, STEPS, RAMPS, BANKS, SOLIDS, BASINS, DRAIN, FLOOD, LIQUID, clamp, floorAt, heapAt, inRock } from './config.js';
 import { inset, bowl } from './basins.js';
-import { Blend, LAYER } from './blend.js';
+import { Filling } from './filling.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
 const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does not count towards the level
@@ -33,7 +33,7 @@ export class WaterSim {
     this.cup = new Uint8Array(N);                 // number of the vessel over a cell, from 1
     this.under = new Int32Array(N);               // for those, the open floor nearest to it
     this.cups = BASINS.map((B) => ({ B, cells: [], edge: [], sunk: false, spill: 0, wet: 0 }));
-    this.blend = new Blend(this);                 // the liquids that are not water
+    this.filling = new Filling(this);             // which liquid it is, and its stains
     this.fronts = [];                             // places that should throw spray
     this.iDoor = Math.round((DOOR.x - DOMAIN.x) / DX);
     this.jd0 = Math.round((DOOR.z0 - DOMAIN.z) / DX);
@@ -66,7 +66,7 @@ export class WaterSim {
   apart(c) { const k = this.cup[c]; return k > 0 && !this.cups[k - 1].sunk; }
 
   reset() {
-    this.blend.reset();
+    this.filling.reset();
     this.h.fill(0); this.u.fill(0); this.w.fill(0); this.foam.fill(0);
     this.wet.fill(-1); this.disp.fill(0); this.dispNew.fill(0);
     this.fronts.length = 0; this.door = 0; this.drain = 0;
@@ -85,7 +85,7 @@ export class WaterSim {
     for (let j = this.jd0; j < this.jd1; j++) for (let i = this.iDoor; i < NX; i++) {
       const c = i + j * NX; if (this.b[c] >= WALL) continue;
       const add = f * Math.max(0, top - this.b[c] - this.h[c]);
-      this.blend.pour(c, this.h[c], add); this.h[c] += add;
+      this.h[c] += add;
     }
   }
 
@@ -107,7 +107,7 @@ export class WaterSim {
       W += k; e += k * (this.b[c] + this.h[c]); d += k * this.h[c];
     }
     const c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
-    out.bed = this.b[c]; this.blend.feel(c, out);
+    out.bed = this.b[c]; out.dens = this.filling.dens; out.grip = this.filling.grip;
     if (W < 0.01) { out.eta = -10; out.h = 0; out.vx = out.vz = 0; return out; }
     out.eta = e / W; out.h = d / W;
     out.vx = (this.u[ci + cj * (NX + 1)] + this.u[ci + 1 + cj * (NX + 1)]) / 2;
@@ -115,9 +115,9 @@ export class WaterSim {
     return out;
   }
 
-  addWater(x, z, vol, vx = 0, vz = 0, foam = 0, liquid = 0) {
+  addWater(x, z, vol, vx = 0, vz = 0, foam = 0) {
     if (this.level > FLOOD.max) return;
-    foam *= liquid ? LIQUIDS[liquid].fizz : LIQUID.fizz;
+    foam *= this.filling.fizz;
     let c = this.cell(x, z);
     if (this.b[c] > 1.5) {                         // runs off tall furniture
       const s = SOLIDS.find((o) => o.shed && over(o, x, z)); if (s) c = this.cell(s.shed.x ?? x, s.shed.z ?? z);
@@ -131,7 +131,6 @@ export class WaterSim {
       const n = ii + jj * NX;
       const t = (di ? 0.25 : 0.5) * (dj ? 0.25 : 0.5);
       const to = off || this.b[n] > this.b[c] + 0.1 ? c : n;
-      if (liquid || this.blend.live.length) this.blend.pour(to, this.h[to], (vol * t) / AREA, liquid);
       if (to !== n) { this.h[c] += (vol * t) / AREA; continue; }
       const add = (vol * t) / AREA, mix = add / (this.h[n] + add + 1e-6);
       this.h[n] += add;
@@ -221,26 +220,25 @@ export class WaterSim {
   // Eddy viscosity calms cell-sized spikes. It runs every substep with a small
   // coefficient: applied once per frame it excites checkerboard waves in deep water.
   smooth(dt) {
-    const { u, w, u2, w2 } = this, S = NX + 1, calm = (0.0085 * dt) / (DX * DX);
-    const { vis } = this.blend, thick = this.blend.live.length > 0;
-    const at = (c) => (thick ? Math.min(0.2, calm + (vis[c] / 3) * (dt / (DX * DX))) : calm);
+    const { u, w, u2, w2 } = this, S = NX + 1, { other, vis } = this.filling; let calm = (0.0085 * dt) / (DX * DX);
+    if (other) calm = Math.min(0.2, calm + (vis / 3) * (dt / (DX * DX)));
     u2.set(u); w2.set(w);
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX; i++) {
       const o = i + j * S, v = u2[o]; if (v === 0) continue;
       const a = u2[o - 1], b = u2[o + 1], d = u2[o - S], e = u2[o + S]; let l = 0;
-      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; u[o] = v + at(i + j * NX) * l;
+      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; u[o] = v + calm * l;
     }
     for (let j = 1; j < NZ; j++) for (let i = 1; i < NX - 1; i++) {
       const c = i + j * NX, v = w2[c]; if (v === 0) continue;
       const a = w2[c - 1], b = w2[c + 1], d = w2[c - NX], e = w2[c + NX]; let l = 0;
-      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; w[c] = v + at(c) * l;
+      if (a) l += a - v; if (b) l += b - v; if (d) l += d - v; if (e) l += e - v; w[c] = v + calm * l;
     }
   }
 
   substep(dt) {
     this.smooth(dt);
     const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt, gap = DOOR.lift ? this.door * DOOR.lift : 1e9;
-    const { vis, hold } = this.blend, thick = this.blend.live.length > 0;
+    const { other, hold } = this.filling, slow = other ? this.filling.vis : 1.2e-5, stiff = other ? dt * hold : 0;
     const face = (L, R, v) => {
       const bm = b[L] > b[R] ? b[L] : b[R];
       const eL = b[L] + h[L], eR = b[R] + h[R];
@@ -249,10 +247,8 @@ export class WaterSim {
       if (up <= 0) return 0;
       const down = v > 0 ? h[R] : h[L];
       if (up < 0.0016 && down < 0.0003) return 0;   // surface tension holds thin edges
-      let slow = 1.2e-5;
-      if (thick) {                                  // what is stiff only gives way to a push it cannot hold
-        const c = v > 0 ? L : R, s = (dt * hold[c]) / (up + 0.002); slow = vis[c];
-        if (s > 0) { if (v > s) v -= s; else if (v < -s) v += s; else return 0; }
+      if (stiff > 0) {                              // it only gives way to a push it cannot hold
+        const s = stiff / (up + 0.002); if (v > s) v -= s; else if (v < -s) v += s; else return 0;
       }
       const av = v < 0 ? -v : v;
       v /= 1 + dt * (0.06 + (0.005 * av) / (up + 0.002) + slow / (up * up + 1e-6));
@@ -281,7 +277,6 @@ export class WaterSim {
       const out = (qx[o + 1] > 0 ? qx[o + 1] : 0) - (qx[o] < 0 ? qx[o] : 0) + (qz[c + NX] > 0 ? qz[c + NX] : 0) - (qz[c] < 0 ? qz[c] : 0);
       k[c] = out * r > h[c] ? h[c] / (out * r) : 1;
     }
-    if (thick) this.blend.carry(r);
     for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
       const o = i + j * S; let q = qx[o]; if (q === 0) continue;
       const R = i + j * NX; q *= r * (q > 0 ? k[R - 1] : k[R]); h[R - 1] -= q; h[R] += q;
@@ -291,7 +286,6 @@ export class WaterSim {
       q *= r * (q > 0 ? k[c - NX] : k[c]); h[c - NX] -= q; h[c] += q;
     }
     for (let c = 0; c < N; c++) if (h[c] < 0) h[c] = 0;
-    if (thick) this.blend.settle();
   }
 
   runDrain(dt) {
@@ -317,9 +311,9 @@ export class WaterSim {
     this.drained = this.drain > 0 ? this.runDrain(dt) : 0;
     this.advect(dt);
     const n = Math.max(1, Math.ceil(dt / SUB));
-    if (this.blend.live.length) this.blend.properties();
+    this.filling.use();
     for (let s = 0; s < n; s++) this.substep(dt / n);
-    this.analyse(dt); this.blend.step(dt);
+    this.analyse(dt); this.filling.step(dt);
   }
 
   // Foam, wet line, spray sites and level statistics.
@@ -327,7 +321,7 @@ export class WaterSim {
     const { b, h, u, w, foam, wet } = this, S = NX + 1;
     this.fronts.length = 0;
     let vol = 0, volEta = 0, wetArea = 0, act = 0;
-    const { fade, fizz } = this.blend, mixed = this.blend.live.length > 0;
+    const { other, fade, fizz } = this.filling, gone = Math.exp(-dt * fade);
     const decay = Math.exp((-dt * 1.1) / LIQUID.keep), thinDecay = Math.exp((-dt * 2.5) / LIQUID.keep);
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const c = i + j * NX, d = h[c];
@@ -338,7 +332,7 @@ export class WaterSim {
       const fall = (n) => (h[n] > 0.002 ? b[n] + h[n] : -1), drop = Math.max(fall(c - 1), fall(c + 1), fall(c - NX), fall(c + NX)) - e;   // only from wet ground: a dry table sheds nothing
       const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
       const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
-      if (mixed) foam[c] = Math.min(1.4, foam[c] * Math.exp(-dt * fade[c]) + src * fizz[c] * dt * 1.5);
+      if (other) foam[c] = Math.min(1.4, foam[c] * gone + src * fizz * dt * 1.5);
       else foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5 * LIQUID.fizz);
       if (d > 0.015 && src > 1.6) this.fronts.push(c);
       if (i < this.iDoor && b[c] < LOW && !this.apart(c)) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }
@@ -357,10 +351,9 @@ export class WaterSim {
   pack() {
     const { b, u, w, texA, texB } = this, S = NX + 1;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const c = i + j * NX, q = c * 4, o = i + j * S; texB[q] = (u[o] + u[o + 1]) / 2; texB[q + 1] = (w[c] + w[c + NX]) / 2; texB[q + 2] = b[c]; texB[q + 3] = 0; }
-    this.layer(texA, 0, NX, 0, NZ, false); this.blend.pack(LAYER.mix, 0, NX, 0, NZ, this.flag);
+    this.layer(texA, 0, NX, 0, NZ, false);
     for (const { B, box, cells, sunk, wet } of this.cups) {
-      this.layer(this.texC, ...box, true); this.blend.pack(LAYER.cups, ...box, this.flag);
-      if (!sunk) this.blend.under(cells, this.under);
+      this.layer(this.texC, ...box, true);
       if (!sunk) for (const c of cells) { const q = c * 4, n = this.under[c] * 4; for (let k = 0; k < 4; k++) texA[q + k] = texA[n + k]; if (wet > 0) texA[q + 3] = Math.max(texA[q + 3], B.rim * wet); }   // the flood passes under it
     }
   }

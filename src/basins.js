@@ -37,12 +37,10 @@ export const BASIN_GLSL = BASINS.length ? /* glsl */`
 uniform sampler2D uWater2, uAux2;
 float ringK(vec2 p, vec4 b, float n){ vec2 q = max(abs(p - b.xy) / b.zw, vec2(1e-4)); return q.x > 1.5 || q.y > 1.5 ? 2. : pow(pow(q.x, n) + pow(q.y, n), 1. / n); }
 bool inCup(vec3 p){ return ${BASINS.map((B) => `(p.y > ${g(B.floor - 0.03)} && ringK(p.xz, vec4(${[...B.at, ...B.half].map(g)}), ${g(B.n)}) < 1.)`).join(' || ')}; }
-float mixLayer(vec3 p){ return inCup(p) ? 8. : 0.; }
 vec4 auxAt(vec3 p){ return inCup(p) ? texture2D(uAux2, floodUV(p.xz)) : texture2D(uAux, floodUV(p.xz)); }
 vec4 topAux(vec2 p){ return auxAt(vec3(p.x, 9., p.y)); }
 vec4 topWater(vec2 p){ return inCup(vec3(p.x, 9., p.y)) ? texture2D(uWater2, floodUV(p)) : texture2D(uWater, floodUV(p)); }
 ` : /* glsl */`
-float mixLayer(vec3 p){ return 0.; }
 vec4 auxAt(vec3 p){ return texture2D(uAux, floodUV(p.xz)); }
 vec4 topAux(vec2 p){ return texture2D(uAux, floodUV(p)); }
 vec4 topWater(vec2 p){ return texture2D(uWater, floodUV(p)); }
@@ -85,7 +83,7 @@ export function curtain(B, uniforms, head) {
         vec3 V = normalize(uCam - vP), N = normalize(vec3(vN.x, .15, vN.y)), S = vec3(-vN.y, 0., vN.x); N *= dot(N, V) < 0. ? -1. : 1.; float fine = vnoise(vec2(vF.x * 95., q.y * .45)), loose = smoothstep(0., .25, vF.y);
         N = normalize(N + S * ((sheet(q + vec2(.3, 0.)) - b) * 1.5 + (vnoise(vec2(vF.x * 95. + .4, q.y * .45)) - fine) * .9) + vec3(0., 1., 0.) * (sheet(q + vec2(0., .4)) - b)); float nv = max(.02, dot(N, V)), F = .03 + .97 * pow(1. - nv, 4.), sun = sunWindow(vP);
         vec2 suv = gl_FragCoord.xy / uRes; vec3 nv3 = (vec4(N, 0.) * uCamW).xyz;
-        soak(vec3(vP.x - vN.x * .05, ${g(B.rim)}, vP.z - vN.y * .05)); vec3 through = uMixed > .5 ? waterT(.012) : vec3(1.);
+        medium(); vec3 through = uMixed > .5 ? waterT(.012) : vec3(1.);
         vec3 col = mix(texture2D(tC, clamp(suv - nv3.xy * .012 * loose, .001, .999)).rgb * mix(vec3(1.), TINT, gOwn) * through + BODY * gOwn * uAmb + murk(.012, 0., N, sun), textureLod(tEnv, reflect(-V, N), 1.).rgb, F);
         float white = clamp(smoothstep(.4, .85, b * .6 + fine * .5) * (.12 + .6 * loose) + (1. - smoothstep(.0, .35, cover)) * .25, 0., .8); vec3 lit = vec3(.66, .7, .7) * SHADE * uAmb * .34 + uSunColor * sun * .1;
         lit *= gFroth; white *= uMixed > .5 ? .35 + .65 * exp(-gCloud * .01) : 1.;

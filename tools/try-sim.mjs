@@ -14,7 +14,7 @@ let s = seed * 7919; Math.random = () => {
 // Only now: the lab reads what to put in it from the address as soon as it loads.
 const { ROOT } = await import('./lib/util.mjs'), src = (f) => import(path.join(ROOT, 'src', f));
 const THREE = await import('three'), { NX, LIQUIDS } = await src('config.js'), { WaterSim } = await src('water-sim.js');
-const { Physics } = await src('physics.js'), { createGame } = await src('game.js'), { refresh } = await src('blend.js');
+const { Physics } = await src('physics.js'), { createGame } = await src('game.js'), { refresh } = await src('filling.js');
 const { Tweaks } = await src('lab/params.js'), { Recorder, summary } = await src('lab/recorder.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
 
@@ -25,7 +25,7 @@ const quiet = { start() {}, splash() {}, knock() {}, bell() {} };
 const prop = (name) => ({ mesh: new THREE.Group(), half: new THREE.Vector3(...SIZES[name]) });
 const room = { door: new THREE.Object3D(), valve: new THREE.Object3D(), prop };
 const game = createGame({ sim, phys, room, camera, sound: quiet, nozzle }), { S, player } = game;
-player.step = () => { camera.position.set(0, 1.6, 2.4); camera.rotation.set(-0.75, 0, 0, 'YXZ'); };
+game.fill(k); player.step = () => { camera.position.set(0, 1.6, 2.4); camera.rotation.set(-0.75, 0, 0, 'YXZ'); };
 const run = (t) => { for (let i = Math.round(t / DT); i > 0; i--) game.tick(DT); };
 const body = phys.bodies[0], put = (x, y, z) => { body.rb.setTranslation({ x, y, z }, true); phys.sync(body); };
 
@@ -33,12 +33,11 @@ const SCENES = {
   // The hose for three seconds on a dry floor, and the thing stands behind where it lands.
   pour(recorder) {
     put(0, body.half.y + 0.002, -0.5); run(0.5); recorder.clear();
-    game.pick(1); game.fill(k); S.playing = S.lmb = true; run(3); S.lmb = false; run(seconds - 3);
+    game.pick(1); S.playing = S.lmb = true; run(3); S.lmb = false; run(seconds - 3);
   },
   // The whole room 90 cm deep, and the thing falls in.
   float(recorder) {
-    if (k) sim.blend.start(k);
-    for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) { sim.h[c] = 0.9; if (k) sim.blend.f[k][c] = 1; }
+    for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) sim.h[c] = 0.9;
     put(0, 1.3 + body.half.y, 0); recorder.clear(); run(seconds);
   },
 };

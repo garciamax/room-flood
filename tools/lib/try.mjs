@@ -92,7 +92,7 @@ export const tidy = (v) => (Math.abs(v) < 0.0005 ? '0' : Math.abs(v) >= 100 ? v.
 // --- does the panel work, and does the recorder tell the truth? Part of npm run check.
 // A second of mud, and one number for where it lies then: how far it has run from the middle, in all.
 const POUR = `window.pour = () => { const f = flood, T = tool, { sim } = f, NX = sim.h.length / (sim.u.length - sim.h.length); T.fresh(5); T.look(0, 1.6, 2.4, 0, -0.75);
-  f.pick(1); f.game.fill(f.room.tweaks.liquids.findIndex((l) => l.id === 'mud')); f.S.lmb = true; T.go(1); f.S.lmb = false; T.go(1);
+  f.game.fill(f.room.tweaks.liquids.findIndex((l) => l.id === 'mud')); f.pick(1); f.S.lmb = true; T.go(1); f.S.lmb = false; T.go(1);
   let v = 0; sim.h.forEach((h, c) => { if (c % NX < sim.iDoor) v += h * Math.hypot((c % NX) - 80, ((c / NX) | 0) - 74); }); return v; }`;
 
 export async function panelWorks(dist) {
@@ -112,7 +112,7 @@ export async function panelWorks(dist) {
       press(window, 'KeyO'); ok(!box.hidden, 'O does not open the panel'); pour();
       const R = panel.recorder; ok(R.rows.length >= 14 && R.rows.at(-1).area > 0.3, 'nothing was recorded'); ok(Math.abs(R.rows.at(-1).lost) < 0.1, 'the recorder misses liquid that is there: ' + R.rows.at(-1).lost);
       for (let c = 0; c < f.sim.h.length; c++) f.sim.h[c] *= 0.95; T.go(0.2); ok(R.rows.at(-1).lost > 1, 'the recorder does not notice that liquid got lost');
-      const pick = box.querySelector('select'); pick.value = 'mud'; pick.dispatchEvent(new Event('change')); ok(tweaks.liquids[f.S.liquid].id === 'mud', 'the hose does not pour what the panel shows');
+      const pick = box.querySelector('select'); pick.value = 'mud'; pick.dispatchEvent(new Event('change')); ok(tweaks.liquids[f.S.liquid].id === 'mud', 'the room is not full of what the panel shows');
       const at = (name) => box.querySelector('input[aria-label="' + name + '"]'), s = at('Thickness'); s.value = s.max; s.dispatchEvent(new Event('input'));
       ok(mud.visc === 0.3, 'the slider changes nothing: ' + mud.visc); const thick = pour(); ok(!near(thick, plain), 'another thickness flows the same');
       const j = at('Stream speed'); j.value = 0.5; j.dispatchEvent(new Event('input')); tweaks.set('beer', 'jet.speed', 0.4); ok(tweaks.liquid('water').jet.speed === 1, 'a change to beer changes water too');

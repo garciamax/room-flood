@@ -4,7 +4,7 @@ import { ROOT, OUT, LAYOUTS, Findings, run } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 
 export const { LIQUIDS } = await import(path.join(ROOT, 'src/liquids.js'));
-export const SHOTS = ['hose', 'puddle', 'bucket', 'cloud', 'deep', 'under', 'stain', 'wall', 'washed'];
+export const SHOTS = ['hose', 'puddle', 'bucket', 'change', 'deep', 'under', 'stain', 'wall', 'washed'];
 
 // Rooms that flood with something else. There plain water is one of the liquids to pour.
 export const OWN = Object.keys(LAYOUTS).filter((r) => LAYOUTS[r].LIQUID && LAYOUTS[r].LIQUID.id !== 'water');
@@ -18,13 +18,13 @@ export async function liquidMoves(id, own) {
 export const PAGE = `(() => {
   const f = window.flood, T = window.tool, at = (...a) => T.look(...a), L = (window.liq = {});
   L.pour = (s, tool, k) => { f.pick(tool); f.game.fill(k); f.S.lmb = true; T.go(s); f.S.lmb = false; };
-  L.all = (k, h) => { const { sim } = f, { blend } = sim, NX = sim.h.length / (sim.u.length - sim.h.length); if (k) blend.start(k);
-    for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) { sim.h[c] = h; if (k) blend.f[k][c] = 1; } };
+  L.all = (k, h) => { const { sim } = f, NX = sim.h.length / (sim.u.length - sim.h.length); f.game.fill(k);
+    for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) sim.h[c] = h; };
   L.shot = (name, k) => ({
     hose() { T.fresh(); at(-1.6, 1.6, 2.2, -0.5, -0.4); T.go(0.3); f.pick(1); f.game.fill(k); f.S.lmb = true; T.go(1.6); const p = T.picture(); f.S.lmb = false; return p; },
     puddle() { f.S.lmb = false; T.go(4); f.pick(0); at(-1.2, 1.5, 1.9, -0.45, -0.75); T.go(0.03); return T.picture(); },
     bucket() { T.fresh(); at(0.2, 1.6, 2.2, 0, -0.55); f.pick(4); f.game.fill(k); f.S.lmb = true; T.go(1); const p = T.picture(); f.S.lmb = false; return p; },
-    cloud() { T.fresh(); T.fill(0.5, 0.6); T.go(1); at(0, 1.7, 2.3, 0, -0.6); L.pour(0.8, 1, k); T.go(1.6); f.pick(0); return T.picture(); },
+    change() { T.fresh(); T.fill(0.5, 0.6); T.go(1); f.pick(0); at(0, 1.7, 2.3, 0, -0.6); f.game.fill(k); T.go(0.25); return T.picture(); },
     deep() { T.fresh(); L.all(k, 0.8); at(0.3, 1.5, 2.2, 0.1, -0.35); T.go(3); return T.picture(); },
     under() { at(0.4, 0.5, 1.9, 0.1, 0.05); T.go(0.1); return T.picture(); },
     stain() { T.fresh(); T.go(0.3); at(-1.6, 1.6, 2.2, -0.5, -0.4); L.pour(2, 1, k); f.toggle('drain'); T.go(12); f.toggle('drain'); f.pick(0); at(0.3, 1.5, 2.4, 0.1, -0.5); T.go(0.03); return T.picture(); },
@@ -33,7 +33,7 @@ export const PAGE = `(() => {
   })[name]();
 })()`;
 
-// Its own liquid ankle-deep, then others from the hose into it, clean water first. The menu still begins with water.
+// Its own liquid ankle-deep, then others in its place, clean water first. The menu still begins with water.
 export async function ownLooks(dist, room) {
   const F = new Findings(`looks water in ${room}`); let page;
   try {
@@ -58,9 +58,9 @@ export async function liquidLooks(dist, id) {
       const p = await page.evaluate(`liq.shot('${name}', ${k})`); savePicture(path.join(OUT, 'liquids', `${id}-${name}.png`), p.url);
       F.check(p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)})`);
     }
-    // The buttons: there with hose and bucket, gone with the rest, and Q goes on to the next.
+    // The buttons: there whatever the hands hold, and Q goes on to the next.
     const w = await page.evaluate(`(() => { const box = document.querySelector('#liquids'), S = flood.S, q = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }));
-      T = tool; T.fresh(); S.playing = true; document.querySelector('#hud').hidden = false; if (!box.hidden) return 'the liquids show without a hose'; flood.pick(1); if (box.hidden) return 'the liquids do not show with the hose';
+      T = tool; T.fresh(); S.playing = true; document.querySelector('#hud').hidden = false; for (const i of [0, 1, 3]) { flood.pick(i); if (!box.getClientRects().length) return 'the liquids do not show with tool ' + i; }
       box.children[${k}].click(); if (S.liquid !== ${k}) return 'its button does not choose it'; q(); if (S.liquid !== ${(k + 1) % LIQUIDS.length}) return 'Q does not go on to the next'; return T.screen(); })()`);
     F.check(!w, w);
     trouble(F, page); await page.close();

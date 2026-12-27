@@ -5,7 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { NX, NZ, DOMAIN, SPREAD, BASINS, LIQUID } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
-import { LAYERS } from './blend.js';
+import { LAYERS } from './filling.js';
 
 export const RES = [NX, NZ].map((n) => n * (LITE ? 4 : 6));       // 1152 x 720, on phones 768 x 480
 const long = (n) => Math.round((n * NX) / 192), deep = (n) => Math.round((n * NZ) / 120);
@@ -53,7 +53,7 @@ export class WaterGPU {
           float turb = clamp(length(f.xy) * .5 + a.z * ${(0.7 / LIQUID.keep).toFixed(3)}, 0., 2.);
           float n = vnoise(vUv * ${GRAIN} + uTime * vec2(2.1, -1.7)) - vnoise(vUv * ${GRAIN} + 40. - uTime * vec2(1.6, 2.3));
           #ifdef MIXED                                 // what is thick has no fine ripples
-          vec2 q = PLAN(vUv); soak(vec3(q.x, 9., q.y));
+          medium();
           s.g += n * uDt * (.006 + turb * .5) * (1. - gCalm);
           s.g *= exp(-uDt * (1.1 + gCalm * 30.)); s.r = (s.r + s.g * uDt) * exp(-uDt * (.55 + gCalm * 12.));
           #else
@@ -124,22 +124,26 @@ export class WaterGPU {
   pass(m, target) { this.fsq.material = m; this.r.setRenderTarget(target); this.fsq.render(this.r); }
 
   tint() {
-    const { blend } = this.sim, on = blend.live.length > 0; U.uMixed.value = on ? 1 : 0;
-    // Until something is poured, a single empty pixel stands in. Made here and not at the start: three.js draws a
-    // random number for every texture, and the rooms, built after this class, would get other patterns.
-    if (!on) {
-      if (!this.blank) { this.blank = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); this.blank.needsUpdate = true; }
-      U.uMix.value = this.blank; return;
-    }
-    if (!this.mix) {
+    const { filling } = this.sim, { on, stained } = filling; U.uMixed.value = on ? 1 : 0; U.uStained.value = stained ? 1 : 0;
+    if (on) {
+      const { sigma, cloud, body, calm, scatter, own, froth } = filling.look();
+      U.uLiqA.value.set(...sigma, cloud); U.uLiqB.value.set(...body, calm); U.uLiqC.value.set(...scatter, own); U.uLiqF.value.set(...froth);
       // The ripples get a shader of their own too. One with a switch will not do: the noise in it comes out different
       // after the smallest change to it, and with it all the light under water.
       const { vertexShader, fragmentShader, uniforms } = this.stepM;
-      this.stepMixed = new THREE.ShaderMaterial({ depthTest: false, vertexShader, fragmentShader, uniforms, defines: { MIXED: 1 } });
-      this.mix = new THREE.DataArrayTexture(blend.data, NX, NZ, LAYERS); this.mix.magFilter = this.mix.minFilter = THREE.LinearFilter;
-      this.mix.unpackAlignment = 4; this.mix.needsUpdate = true;
-    } else if (blend.dirty.size) { for (const l of blend.dirty) this.mix.addLayerUpdate(l); this.mix.needsUpdate = true; }
-    blend.dirty.clear(); U.uMix.value = this.mix;
+      this.stepMixed ??= new THREE.ShaderMaterial({ depthTest: false, vertexShader, fragmentShader, uniforms, defines: { MIXED: 1 } });
+    }
+    // Until there is a stain, a single empty pixel stands in. Made here and not at the start: three.js draws a
+    // random number for every texture, and the rooms, built after this class, would get other patterns.
+    if (!stained) {
+      if (!this.blank) { this.blank = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); this.blank.needsUpdate = true; }
+      U.uStain.value = this.blank; return;
+    }
+    if (!this.stain) {
+      this.stain = new THREE.DataArrayTexture(filling.data, NX, NZ, LAYERS); this.stain.magFilter = this.stain.minFilter = THREE.LinearFilter;
+      this.stain.unpackAlignment = 4; this.stain.needsUpdate = true;
+    } else if (filling.dirty.size) { for (const l of filling.dirty) this.stain.addLayerUpdate(l); this.stain.needsUpdate = true; }
+    filling.dirty.clear(); U.uStain.value = this.stain;
   }
 
   update(dt, splats) {

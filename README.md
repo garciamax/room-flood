@@ -15,7 +15,7 @@ There are fourteen rooms: a sunny living room, a kitchen where the tap has blown
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
-| What the hose and the bucket pour: water, slime, beer, mud, blue paint, cola, tea or milk | Q for the next, Shift+Q for the one before | row under the top bar |
+| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea or milk | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
@@ -41,7 +41,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/game.js`: the game without its picture: switches, hands, throwing, pipes, and one step of everything
 - `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid; a big room can ask for a larger area with coarser cells, GRID in its layout), the source of truth for depth and flow
 - `src/liquids.js`: the settings of every liquid: colour, cloudiness, foam, thickness, weight, stains
-- `src/blend.js`: which liquid is where, how they mix, and the stains they leave on floor, walls and things
+- `src/filling.js`: which liquid fills the room, how one turns into the next, and the stains they leave on floor, walls and things
 - `src/coat.js`: draws those stains on things
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
@@ -76,7 +76,7 @@ To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/a
 
 To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm run prop-sizes`, then `npm run asset <id>`. That tries it on its own in the lab, before any room uses it: holes in its surface, cost, whether it stands on the floor without hovering, floats or sinks as its density says, can be picked up and survives being thrown, on desktop and phone. The pictures are in `.check/assets.png`.
 
-To find better numbers for a liquid: `npm run dev`, open `?room=lab&prop=crate&tweak`, move the sliders and press Pour again. Presets are saved in that browser, and their text can be copied. `npm run try -- --preset '<that text>'` measures one against the original, and `npm run try mud visc=0.01` does the same for settings typed by hand. It prints a link that opens the lab with them. A preset changes nothing in the game: for that, put its numbers into `src/liquids.js`. Only the liquids that are poured have all settings. The water of a room gets its look from the room and its flow from the solver.
+To find better numbers for a liquid: `npm run dev`, open `?room=lab&prop=crate&tweak`, move the sliders and press Pour again. Presets are saved in that browser, and their text can be copied. `npm run try -- --preset '<that text>'` measures one against the original, and `npm run try mud visc=0.01` does the same for settings typed by hand. It prints a link that opens the lab with them. A preset changes nothing in the game: for that, put its numbers into `src/liquids.js`. Only the liquids of the menu have all settings. The water of a room gets its look from the room and its flow from the solver.
 
 ### Checks
 
@@ -93,7 +93,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)
 - `tools/lib/moves.mjs`: does everything still move the same? `tools/lib/flood.mjs` plays eight random floods with the live version and eight with this one, and their numbers may differ no more than chance explains. Left out when nothing that moves things has changed
-- `tools/liquids-sim.mjs`, `tools/lib/liquids.mjs`: each liquid on its own in the lab: spreading, foam, mixing, floating, stains and washing off, pictures, buttons
+- `tools/liquids-sim.mjs`, `tools/lib/liquids.mjs`: each liquid on its own in the lab: spreading, foam, turning into each other, floating, stains and washing off, pictures, buttons
 - `tools/try-sim.mjs`, `tools/lib/try.mjs`: experiments with one liquid for `npm run try`, and whether the panel works and measuring changes nothing
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 

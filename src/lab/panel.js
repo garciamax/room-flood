@@ -76,7 +76,7 @@ export function addPanel(tweaks) {
     for (const p of paramsOf(tweaks.liquid(id))) { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push(row(p)); }
     list.replaceChildren(...[...groups].map(([g, r]) => { const d = el('details', { open: !folded.has(g) }, el('summary', { textContent: g }), ...r); d.dataset.group = g; return d; })); write();
   };
-  // The hose pours what the panel shows.
+  // The room is full of what the panel shows.
   const choose = () => { const f = window.flood; if (f) f.game.fill(tweaks.liquids.findIndex((l) => l.id === id)); };
   pick.append(...tweaks.liquids.map((l) => el('option', { value: l.id, textContent: l.name })));
   pick.onchange = () => { id = pick.value; tell(''); draw(); choose(); };
@@ -106,8 +106,8 @@ export function addPanel(tweaks) {
   };
   const measure = () => {
     rows = recorder.rows; for (const q of graphs) plot(q);
-    const { all, water, mixing, things, drops } = recorder.pace(120), ms = (p) => p.usual.toFixed(1), end = rows.at(-1);
-    pace.textContent = `One step takes ${ms(all)} ms, at worst ${all.slow.toFixed(1)}: water ${ms(water)}, mixing ${ms(mixing)}, things ${ms(things)}, drops ${ms(drops)}. Picture ${window.flood.S.ms.toFixed(0)} ms, sharpness ${Math.round(window.flood.quality() * 100)} %.`;
+    const { all, water, stains, things, drops } = recorder.pace(120), ms = (p) => p.usual.toFixed(1), end = rows.at(-1);
+    pace.textContent = `One step takes ${ms(all)} ms, at worst ${all.slow.toFixed(1)}: water ${ms(water)}, stains ${ms(stains)}, things ${ms(things)}, drops ${ms(drops)}. Picture ${window.flood.S.ms.toFixed(0)} ms, sharpness ${Math.round(window.flood.quality() * 100)} %.`;
     const off = Math.abs(end?.lost ?? 0); lost.textContent = off > 1 ? `⚠ ${off.toFixed(1)} % of the liquid ${end.lost > 0 ? 'got lost' : 'came from nowhere'}.` : 'No liquid gets lost.'; lost.classList.toggle('bad', off > 1);
   };
 

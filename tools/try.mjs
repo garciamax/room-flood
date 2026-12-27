@@ -70,7 +70,7 @@ for (const scene of scenes) {
 }
 const best = (side, k, q) => (speed[side].length ? Math.min(...speed[side].map((p) => p[k][q])) : undefined);
 console.log(`\n${'one step (1/60 s), ms'.padEnd(32)}${both ? '    before' : ''}       now`);
-for (const [k, name] of [['all', 'everything'], ['water', 'water'], ['mixing', 'liquids mixing'], ['things', 'things'], ['drops', 'drops']]) line(name, best('before', k, 'usual'), best('now', k, 'usual'));
+for (const [k, name] of [['all', 'everything'], ['water', 'water'], ['stains', 'stains'], ['things', 'things'], ['drops', 'drops']]) line(name, best('before', k, 'usual'), best('now', k, 'usual'));
 line('everything, slowest of 20', best('before', 'all', 'slow'), best('now', 'all', 'slow'));
 
 fs.writeFileSync(path.join(OUT, 'try.json'), JSON.stringify({ preset: { liquid, set: changed }, prop, seconds, found, speed }));

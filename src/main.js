@@ -97,7 +97,6 @@ async function boot() {
     b.setAttribute('aria-label', l.name); b.onclick = () => { fill(i); b.blur(); }; $('#liquids').append(b); return b;
   });
   const paint = () => {
-    $('#liquids').hidden = S.tool !== 1 && S.tool !== 4;
     lb.forEach((b, i) => b.setAttribute('aria-pressed', menu[i] === S.liquid));
     const L = LIQUIDS[S.liquid], plain = L.id === 'water'; bw.color.set(plain ? 0x163842 : L.swatch); bw.metalness = plain ? 0.28 : 0;
     tb.forEach((b, i) => b.setAttribute('aria-pressed', i === S.tool)); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0; };
@@ -107,7 +106,7 @@ async function boot() {
   // --- input
   addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey) return; key[e.code] = true; if (!S.playing) { if (e.code === 'Enter' && !$('#play').hidden) play(); return; }
-    if (e.code === 'KeyQ' && !$('#liquids').hidden) fill(menu.at((menu.indexOf(S.liquid) + (e.shiftKey ? -1 : 1)) % menu.length));
+    if (e.code === 'KeyQ') fill(menu.at((menu.indexOf(S.liquid) + (e.shiftKey ? -1 : 1)) % menu.length));
     if (/^Digit[1-5]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
     if (e.code === 'KeyE') { const it = game.looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
   });
