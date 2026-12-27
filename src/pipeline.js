@@ -16,9 +16,17 @@ const CAM = /* glsl */`
 uniform mat4 uProjInv, uCamW, uVP; uniform vec3 uCam; uniform vec2 uRes; uniform float uAmb;
 vec3 worldAt(vec2 uv, float d){ vec4 v = uProjInv * vec4(vec3(uv, d) * 2. - 1., 1.); return (uCamW * vec4(v.xyz / v.w, 1.)).xyz; }
 const vec3 AMB = vec3(.62, .70, .74);
+vec4 ofKind(mat4 t[2], int k){ return k < 5 ? t[0][k - 1] : t[1][k - 5]; }
+// What a cloudy liquid shows of itself over a distance, deep metres under a surface facing n.
+vec3 murk(float len, float deep, vec3 n, float sun){
+  if (gCloud <= 0.) return vec3(0.);
+  vec3 lit = vec3(.68, .72, .72) * SHADE * uAmb * .62 * (.55 + .45 * n.y) * exp(-gSigma * deep * .06);
+  lit += uSunColor * sun * max(0., dot(n, SUN_L)) * .12 * exp(-(gSigma + gCloud * .1) * deep);
+  return gBody * lit * (1. - exp(-gCloud * len));
+}
 // Light scattered towards the eye inside a water segment, including shafts of sun.
 vec3 inscatter(vec3 a, vec3 b, float jitter, bool shafts){
-  float len = length(b - a); vec3 T = waterT(len); vec3 s = uScatter * AMB * uAmb * (1. - exp(-1.5 * len));
+  float len = length(b - a); vec3 T = waterT(len); vec3 s = gScatter * AMB * uAmb * (1. - exp(-1.5 * len));
   if (shafts) {
     vec3 acc = vec3(0.); const int N = ${LITE ? 9 : 18}; float ds = min(len, 6.) / float(N); vec3 d = (b - a) / max(len, 1e-4);
     for (int i = 0; i < N; i++) {
@@ -26,7 +34,7 @@ vec3 inscatter(vec3 a, vec3 b, float jitter, bool shafts){
       vec3 e = p + SUN_W * (dep / SUN_W.y); float c = textureLod(uCaustic, floodUV(e.xz), 2.5).r;
       acc += waterT(t + dep / SUN_W.y) * sunWindow(e) * c * c;
     }
-    s += acc * ds * uSunColor * uScatter * .16;
+    s += acc * ds * uSunColor * gScatter * .16;
   }
   return s;
 }
@@ -47,6 +55,7 @@ export class Pipeline {
     this.B = mk({ depthBuffer: true, depthTexture: depth() });
     this.pd = mk({ depthBuffer: true, format: THREE.RGFormat, type: F32, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.pd2 = mk({ format: THREE.RGFormat, type: F32, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.kinds = mk({ depthBuffer: true, format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     this.C = mk(); this.bloom = Array.from({ length: 5 }, () => mk());
 
     const cu = (this.cu = { uProjInv: { value: camera.projectionMatrixInverse }, uCamW: { value: camera.matrixWorld }, uVP: { value: new THREE.Matrix4() }, uCam: { value: camera.position }, uRes: { value: new THREE.Vector2() }, uAmb: { value: LIGHT.ambient }, uFrame: { value: 0 } });
@@ -85,7 +94,8 @@ export class Pipeline {
         float d = texture2D(tD, vUv).r; vec3 c = texture2D(tC, vUv).rgb, P = worldAt(vUv, d), N = worldAt(vUv, 0.);
         float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFrame * 5.588, vec2(.06711056, .00583715))));
         vec4 w = topWater(N.xz);
-        if (w.w > .01 && N.y < w.z) c = c * waterT(length(P - uCam)) + inscatter(uCam, P, j, true);
+        if (w.w > .01 && N.y < w.z) soakPath(uCam, uCam + (P - uCam) * min(1., 3. / length(P - uCam)), 5);
+        if (w.w > .01 && N.y < w.z) c = c * waterT(length(P - uCam)) + inscatter(uCam, P, j, true) + murk(length(P - uCam), w.z - uCam.y, vec3(0., 1., 0.), sunWindow(vec3(uCam.x, w.z, uCam.z)));
         else c += airShaft(uCam, P);
         gl_FragColor = vec4(c, 1.); gl_FragDepth = d;
       }`, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
@@ -149,7 +159,8 @@ export class Pipeline {
               vec2 d = (ok - suv) * uRes; float l = length(d); uv2 = suv + d / uRes * max(0., 1. - 4. / max(l, 1e-3)); Q = worldAt(uv2, texture2D(tD, uv2).r);
             }
             vec3 bg = texture2D(tC, uv2).rgb; float len = min(length(Q - vP), 7.);
-            col = bg * waterT(len) + inscatter(vP, vP + normalize(Q - vP) * len, j, w.w > .12);
+            soakPath(vP, vP + normalize(Q - vP) * len, 4);
+            col = bg * waterT(len) + inscatter(vP, vP + normalize(Q - vP) * len, j, w.w > .12) + murk(len, 0., n, sun);
             col = mix(col, refl, F);
             vec3 H = normalize(V + SUN_L); float nh = max(dot(n, H), 0.), a2 = .0009, dd = nh * nh * (a2 - 1.) + 1.;
             col += uSunColor * sun * min(a2 / (3.1416 * dd * dd), 90.) * .02 * max(0., dot(n, SUN_L));
@@ -157,18 +168,19 @@ export class Pipeline {
             vec3 T = refract(-V, n, 1.333); float F = 1.;
             if (dot(T, T) > .01) { float ct = dot(-n, T); F = .02 + .98 * pow(1. - clamp(ct, 0., 1.), 5.); }
             vec2 uv2 = inside(suv, proj(uVP, vP + T * 1.6)); vec3 bg = dot(T, T) > .01 ? texture2D(tC, uv2).rgb : vec3(0.);
-            vec3 tir = refl * waterT(1.2) + uScatter * AMB * uAmb * .7;
+            soak(vP); vec3 tir = refl * waterT(1.2) + gScatter * AMB * uAmb * .7 + murk(1.2, 0., vec3(0., 1., 0.), sun);
             col = mix(bg, tir, F);
           }
           // foam
           vec2 fl = texture2D(uFlow, fuv).xy; float t0 = fract(uTime * .8), t1 = fract(uTime * .8 + .5);
           float ft = mix(foamTex(vP.xz - fl * t0 * .5), foamTex(vP.xz + 3.7 - fl * t1 * .5), abs(t0 * 2. - 1.));
           float cov = 1. - exp(-ax.z * 1.25); ft = clamp(1.12 - ft * 1.3, 0., 1.); float foam = smoothstep(ft * .9 + .04, ft * .9 + .5, cov * 1.05) * smoothstep(.001, .012, w.w);
-          vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); vec3 fc = WHITE * vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * SHADE * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
-          col = mix(col, below ? fc * .4 : fc, foam * ${LIQUID.cover.toFixed(3)});
-          col += uScatter * ax.z * .16 * uAmb;           // entrained bubbles
+          vec3 fn = normalize(vec3(-w.x, 1.4, -w.y)); soak(vP); vec3 fc = vec3(.86, .9, .9) * (1.15 - ft * .55) * (vec3(.68, .72, .72) * SHADE * uAmb * .36 * (.55 + .45 * fn.y - .3 * fn.z) + uSunColor * sun * max(0., dot(fn, SUN_L)) * .12);
+          fc *= gFroth;
+          col = mix(col, below ? fc * .4 : fc, foam * mix(.92, ${LIQUID.cover.toFixed(3)}, gOwn));
+          col += gScatter * ax.z * .16 * uAmb;           // entrained bubbles
           ${DOOR.lift || DOOR.dark ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the passage` : ''}
-          if (below) col = col * waterT(dist) + inscatter(uCam, vP, j, true); else col += airShaft(uCam, vP);
+          if (below) { soakPath(uCam, vP, 5); col = col * waterT(dist) + inscatter(uCam, vP, j, true) + murk(dist, vP.y - uCam.y, vec3(0., 1., 0.), sun); } else col += airShaft(uCam, vP);
           gl_FragColor = vec4(mix(back, min(col, vec3(40.)), smoothstep(.0008, .005, w.w)), 1.);
         }` });
     this.water = new THREE.Mesh(geo, this.waterM); this.water.frustumCulled = false; this.wScene = new THREE.Scene(); this.wScene.add(this.water);
@@ -184,21 +196,23 @@ export class Pipeline {
     ig.setAttribute('p', new THREE.InterleavedBufferAttribute(this.ib, 3, 0)); ig.setAttribute('v', new THREE.InterleavedBufferAttribute(this.ib, 3, 3)); ig.setAttribute('k', new THREE.InterleavedBufferAttribute(this.ib, 4, 6));
     this.ig = ig;
     const dropV = (mist) => /* glsl */`
-      attribute vec3 p, v; attribute vec4 k; varying vec2 q; varying float vz, vr, vl; varying vec3 vW;
-      void main(){
+      attribute vec3 p, v; attribute vec4 k; varying vec2 q; varying float vz, vr, vl; varying vec3 vW; flat varying int vK;
+      void main(){ float mist = mod(k.w, 2.); vK = int(k.w * .5);
         q = position.xy; vW = p; vec4 c = viewMatrix * vec4(p, 1.); vec3 vv = (viewMatrix * vec4(v, 0.)).xyz; float r = k.x * (.55 + .45 * smoothstep(.2, 1.4, -c.z)), s = length(vv.xy);
         vec2 a = s > .01 ? vv.xy / s : vec2(1., 0.); float st = ${mist ? '1. + min(s * .3, 2.)' : '1. + min(s * .75, 5.)'};
-        vr = r; vl = clamp(k.y * 3., 0., 1.); bool skip = ${mist ? 'k.w < .5' : 'k.w > .5'};
+        vr = r; vl = clamp(k.y * 3., 0., 1.); bool skip = ${mist ? 'mist < .5' : 'mist > .5'};
         c.xy += (a * q.x * st + vec2(-a.y, a.x) * q.y) * r; vz = c.z;
         gl_Position = skip || c.z > -.3 ? vec4(2., 2., 2., 1.) : projectionMatrix * c;
       }`;
     this.dropM = new THREE.ShaderMaterial({ vertexShader: dropV(false), fragmentShader: `varying vec2 q; varying float vz, vr, vl; void main(){ float d = dot(q, q); if (d > 1.) discard; gl_FragColor = vec4(-vz - vr * sqrt(1. - d), vr, 0., 1.); }` });
+    this.kindM = new THREE.ShaderMaterial({ vertexShader: dropV(false), fragmentShader: `varying vec2 q; flat varying int vK; void main(){ if (dot(q, q) > 1.) discard; gl_FragColor = vec4(float(vK) / 255., 0., 0., 1.); }` });
     this.mistM = new THREE.ShaderMaterial({
       uniforms: { ...U, ...cu, tD: { value: this.B.depthTexture } }, vertexShader: dropV(true), transparent: true, depthTest: false, depthWrite: false,
-      fragmentShader: COMMON + CAM + /* glsl */`uniform sampler2D tD; varying vec2 q; varying float vz, vr, vl; varying vec3 vW;
+      fragmentShader: COMMON + CAM + /* glsl */`uniform sampler2D tD; varying vec2 q; varying float vz, vr, vl; varying vec3 vW; flat varying int vK;
         void main(){ float d = dot(q, q); if (d > 1.) discard; vec2 uv = gl_FragCoord.xy / uRes; vec4 v = uProjInv * vec4(vec3(uv, texture2D(tD, uv).r) * 2. - 1., 1.);
           float soft = clamp((vz - v.z / v.w) / .05, 0., 1.), a = (1. - d) * (1. - d) * .34 * soft * vl;
-          gl_FragColor = vec4((vec3(.62, .64, .62) * SHADE * uAmb * .34 + uSunColor * sunWindow(vW) * .16) * WHITE, a); }` });
+          vec3 tone = WHITE; if (vK > 0) tone = mix(ofKind(uLiqF, vK).rgb, ofKind(uLiqB, vK).rgb * 1.2, .5 * smoothstep(.1, .4, ofKind(uLiqA, vK).a));
+          gl_FragColor = vec4((vec3(.62, .64, .62) * SHADE * uAmb * .34 + uSunColor * sunWindow(vW) * .16) * tone, a); }` });
     this.drops = new THREE.Mesh(ig, this.dropM); this.drops.frustumCulled = false; this.dScene = new THREE.Scene(); this.dScene.add(this.drops);
 
     this.blurM = fs({ ...tex({ tP: null }), uDir: { value: new THREE.Vector2() }, uProj: { value: camera.projectionMatrix } }, /* glsl */`
@@ -209,8 +223,8 @@ export class Pipeline {
           float dz = (d.r - c.r) / (c.g * 1.6), k = exp(-x * x * 2.5 - dz * dz); s += d.r * k; rs += d.g * k; w += k; }
         gl_FragColor = vec4(s / w, rs / w, 0., 1.); }`);
 
-    this.compM = fs(tex({ tB: this.B.texture, tD: this.B.depthTexture, tP: this.pd.texture, tEnv: null }), /* glsl */`
-      uniform sampler2D tB, tD, tP; uniform samplerCube tEnv;
+    this.compM = fs(tex({ tB: this.B.texture, tD: this.B.depthTexture, tP: this.pd.texture, tK: this.kinds.texture, tEnv: null, uTinted: 0 }), /* glsl */`
+      uniform sampler2D tB, tD, tP, tK; uniform float uTinted; uniform samplerCube tEnv;
       vec3 vp(vec2 uv, float z){ vec4 v = uProjInv * vec4(uv * 2. - 1., 0., 1.); v.xyz /= v.w; return v.xyz * (z / -v.z); }
       void main(){
         vec3 c = texture2D(tB, vUv).rgb; vec2 p = texture2D(tP, vUv).rg; vec4 s = uProjInv * vec4(vec3(vUv, texture2D(tD, vUv).r) * 2. - 1., 1.);
@@ -224,7 +238,11 @@ export class Pipeline {
           float nv = clamp(dot(n, V), 0., 1.), F = .05 + .95 * pow(1. - nv, 3.2); vec3 R = reflect(-vw, nw);
           vec3 bg = texture2D(tB, clamp(vUv - n.xy * .06 / max(.5, p.r), .001, .999)).rgb, env = textureLod(tEnv, R, 1.).rgb;
           float sun = sunWindow(W), nh = max(0., dot(nw, normalize(vw + SUN_L)));
-          vec3 d = mix(bg * TINT + BODY * uAmb, env, F) + (vec3(.66, .7, .7) * WHITE * SHADE * uAmb * (.035 + .05 * max(0., nw.y)) + uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
+          vec3 through = TINT, own = BODY * uAmb, pale = WHITE, glint = vec3(1.); int id = uTinted > .5 ? int(texture2D(tK, vUv).r * 255. + .5) : 0;
+          if (id > 0) {                                  // a stream is a few centimetres thick
+            vec4 A = ofKind(uLiqA, id); gSigma = A.rgb; gCloud = A.a; gBody = ofKind(uLiqB, id).rgb; through = waterT(.03); own = murk(.03, 0., nw, sun); pale = mix(gBody, through, exp(-gCloud * .03)) * .8; glint = pale;
+          }
+          vec3 d = mix(bg * through + own, env, F) + (vec3(.66, .7, .7) * pale * SHADE * uAmb * (.035 + .05 * max(0., nw.y)) + glint * uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
           c = mix(c, d, .94);
         }
         gl_FragColor = vec4(c, 1.);
@@ -259,7 +277,7 @@ export class Pipeline {
 
   resize(w, h) {
     this.w = w = Math.max(64, Math.round(w)); this.h = h = Math.max(64, Math.round(h));
-    for (const t of [this.A, this.lit, this.B, this.pd, this.pd2, this.C]) t.setSize(w, h);
+    for (const t of [this.A, this.lit, this.B, this.pd, this.pd2, this.kinds, this.C]) t.setSize(w, h);
     this.ao.setSize(w >> 1, h >> 1); this.refl.setSize(Math.round(w * MIRROR), Math.round(h * MIRROR));
     this.bloom.forEach((b, i) => b.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
     this.glass?.resize(w, h); this.cu.uRes.value.set(w, h);
@@ -298,10 +316,11 @@ export class Pipeline {
     if (n) {
       this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 10); this.ib.needsUpdate = true;
       this.drops.material = this.dropM; r.render(this.dScene, camera);
+      if (this.particles.tinted) { r.setRenderTarget(this.kinds); r.clear(); this.drops.material = this.kindM; r.render(this.dScene, camera); }
       const b = this.blurM.uniforms; b.tP.value = this.pd.texture; b.uDir.value.set(1, 0); this.pass(this.blurM, this.pd2);
       b.tP.value = this.pd2.texture; b.uDir.value.set(0, 1); this.pass(this.blurM, this.pd);
     }
-    this.pass(this.compM, this.C);
+    this.compM.uniforms.uTinted.value = n && this.particles.tinted ? 1 : 0; this.pass(this.compM, this.C);
     if (n) { this.drops.material = this.mistM; r.setRenderTarget(this.C); r.render(this.dScene, camera); }
     const d = this.downM.uniforms, u = this.upM.uniforms; let src = this.C;
     this.bloom.forEach((b, i) => { d.tS.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uKnee.value = i ? 0 : 0.9; this.pass(this.downM, b); src = b; });

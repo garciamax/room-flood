@@ -74,6 +74,7 @@ export default {
   ],
   // Lager: light goes far through it, blue does not.
   LIQUID: {
+    id: 'beer',
     tint: [1, 0.72, 0.28], body: [0.2, 0.085, 0.008], white: [1.12, 1, 0.84], shade: [3, 2.2, 1.5],
     cover: 0.94, grain: 0.9, fizz: 0.65, keep: 6,
   },

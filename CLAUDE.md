@@ -13,6 +13,7 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - Do not run two checks in the same checkout at once (`.check/.lock` guards against it); use a separate git worktree for parallel threads, or `--out <dir>` for isolated experiments.
 - A bug the check missed: first make a check that fails, then fix it.
 - `npm run asset <id>` (about 15 seconds) tries a prop on its own. Open `.check/assets.png`: does the green shape fit, is the size right against the 10 cm squares? Check `tools/prop-costs.json` before placing many props in one room.
+- `npm run liquids [id ...]` (about a minute for all) tries what the hose and bucket pour. Change numbers in `src/liquids.js`, run it, open `.check/liquids.png`.
 - `npm run shots -- <room> <x,y,z,yaw,pitch> ... --door 5` gives pictures from anywhere; `--plan <height>` renders a top-down diagram with axes and sizes. Do not write new browser scripts; extend `tools/`.
 
 ## Changing things
@@ -24,6 +25,8 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - `src/game.js` stays free of the page and the graphics card, so the check can run it without a browser.
 
 ## Easy to get wrong
+- With only water in the room nothing in `blend.js` may run, so that old rooms stay exactly as they were.
+- In shaders, call `soak`, `soakPath` or `clearWater` before `waterT` or `murk`.
 - The solver, the collisions and the visible room each build the floor on their own from the room's `layout.js`. New kinds of shape need all three.
 - Every `.webp` in models and textures needs a half-size `.s.webp` twin.
 - Props load by themselves when LAYOUT or TOSS names them. `K.load([...])` is only for furniture that stays put.

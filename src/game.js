@@ -1,7 +1,7 @@
 // The game without its picture: the switches, the player's hands, throwing, pipes and taps, and one step
 // of everything. It knows nothing of the page or the graphics card, so the checks can run it on their own.
 import * as THREE from 'three';
-import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, CELL, clamp, ceilingAt, inRock } from './config.js';
+import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, CELL, LIQUIDS, clamp, ceilingAt, inRock } from './config.js';
 import { U } from './shared.js';
 import { LITE } from './device.js';
 import { PROPS } from './props.js';
@@ -18,7 +18,7 @@ const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vec
 // changed: called when a switch or the tool changes.
 export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, changed = () => {} }) {
   const S = {
-    pipe: false, door: false, drain: false, slow: false, tool: 1,
+    pipe: false, door: false, drain: false, slow: false, tool: 1, liquid: 0,
     playing: false, lmb: false, look: false, noLock: false, touch: false,
     ...Object.fromEntries(FIXTURES.map((f) => [f.id, false])),
     ...(TRAIN && { train: true }),
@@ -41,6 +41,8 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
   const pick = (i) => { drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
+  // Hose and bucket pour the same liquid. It stays chosen through a reset.
+  const fill = (i) => { S.liquid = (i + LIQUIDS.length) % LIQUIDS.length; changed(); };
   const toggle = (k) => {
     if (k === 'bell') { sound.start(); bell.pull(); return; }   // no switch: every time is one pull
     S[k] = !S[k];
@@ -164,9 +166,10 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     at = null;
   };
   const useTool = (dt) => {
+    const { jet: Q } = LIQUIDS[S.liquid]; drops.liquid = S.liquid;
     if (S.tool === 1) {
       nozzle.localToWorld(tmp.set(0, 0, -0.16)); tmp2.copy(camera.position).addScaledVector(dir, 6).sub(tmp).normalize();
-      drops.jet(tmp, tmp2, 10.5, 0.14, 0.07, dt, 3000, 0.0085, 0, 0.3, 'hose');
+      drops.jet(tmp, tmp2, 10.5 * Q.speed, 0.14 * Q.spread, 0.07, dt, 3000, 0.0085 * Q.size, 0, 0.3 * Q.mist, 'hose');
     }
     if (S.tool === 2 && cool <= 0) { splashOnce(4); cool = 0.28; }
     if (S.tool === 3 && cool <= 0) { cool = 0.35; tossOnce(); }
@@ -178,8 +181,9 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
       tmp2.y += 0.18; tmp2.normalize();
       const m = camera.matrixWorld.elements;
       tmp3.set(m[0], m[1], m[2]).normalize();
-      drops.pour(tmp, tmp2, tmp3, 0.11, 2.8 * (0.7 + 0.3 * k), 0.22, 0.16 * k, dt, 2600 * k, 0.015, 0.14, 'bucket');
+      drops.pour(tmp, tmp2, tmp3, 0.11, 2.8 * (0.7 + 0.3 * k), 0.22 * Q.spread, 0.16 * k, dt, 2600 * k, 0.015 * Math.sqrt(Q.size), 0.14 * Q.mist, 'bucket');
     }
+    drops.liquid = 0;
   };
 
   // --- door and pipe
@@ -234,5 +238,5 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, cell, tick, toggle, pick, reset, drop, press, use, tap, aim, looked, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, cell, tick, toggle, pick, fill, reset, drop, press, use, tap, aim, looked, splashAt };
 }

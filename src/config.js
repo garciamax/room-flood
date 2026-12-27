@@ -1,6 +1,7 @@
 // The chosen room, unpacked. start.js puts ?room= in the address before anything here
 // loads, so the rest of the code can treat the layout as constant.
 import { layoutOf } from './layouts.js';
+import { liquidsOf } from './liquids.js';
 
 const asked = new URLSearchParams(location.search).get('room');
 export const ROOM_ID = layoutOf(asked) ? asked : 'living';
@@ -11,6 +12,7 @@ export const { dx: DX = 0.05, nx: NX = 192, nz: NZ = 120 } = GRID;   // 9.6 m x 
 export const DOMAIN = { x: GRID.x ?? -4, z: GRID.z ?? -3, w: NX * DX, d: NZ * DX };
 export const SPREAD = DOMAIN.w / (192 * 0.05);             // how much longer than usual it is
 // What the room floods with. Its colour is LIGHT.sigma and LIGHT.scatter; the rest is here, and says water unless LIQUID does.
+//   id      which of src/liquids.js it is
 //   tint    what shines through a drop or a falling sheet
 //   body    what a drop or a sheet adds of its own, lit by the room
 //   white   the colour of foam and spray, times that of water
@@ -18,6 +20,7 @@ export const SPREAD = DOMAIN.w / (192 * 0.05);             // how much longer th
 //   cover   how much foam hides what is under it. grain: how fine its bubbles are
 //   fizz    how much more easily it foams. keep: how much longer the foam stands
 export const LIQUID = { tint: [0.93, 0.97, 0.98], body: [0, 0, 0], white: [1, 1, 1], shade: [1, 1, 1], cover: 0.78, grain: 1, fizz: 1, keep: 1, ...poured };
+export const LIQUIDS = liquidsOf(LIQUID.id);                // the first is what the room floods with
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // The bare floor. A millimetre or two of unevenness gives puddles natural outlines; a mine has real hollows, but none under the drain.
 export const floorAt = (x, z) => 0.0015 * (Math.sin(x * 3.1 + z * 1.7) + Math.sin(z * 4.3 - x * 2.2) * 0.7)

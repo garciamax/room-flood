@@ -22,6 +22,7 @@ import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
+import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const allow = (take('--allow') ?? '').split(',').filter(Boolean), baseRef = take('--base'), outDir = take('--out');
@@ -108,7 +109,10 @@ const cores = os.availableParallelism(), totalWorkers = Math.max(2, Math.min(8, 
 // Longest-processing-time-first: start heavy rooms (many props / larger grids) early to avoid a long tail.
 const weight = (r) => (LAYOUTS[r].LAYOUT.length * 2) + (LAYOUTS[r].TOSS.length * 3) + (LAYOUTS[r].GRID ? 60 : 0) + (LAYOUTS[r].CELL ? 40 : 0) + (LAYOUTS[r].TRAIN ? 30 : 0);
 const heavy = [...good].sort((a, b) => weight(b) - weight(a));
-const cpuJobs = [...heavy.map(sim), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
+// The liquids belong to no room: tried when shared code changed, and before every deploy.
+const liquids = !browser || (what && what.shared.length) || toolsChanged(base) ? LIQUIDS.map((l) => l.id) : [];
+const cpuJobs = [...heavy.map(sim), ...liquids.map((n) => guard(`liquid ${n}`, async () => show(await liquidMoves(n)))),
+  ...(liquids.length ? OWN : []).map((r) => guard(`liquid water in ${r}`, async () => show(await liquidMoves('water', r)))), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
 if (browser) {
   // Unified worker pool with a browser cap (max 4 concurrent Chrome tabs) so sims take all cores once browser work finishes.
   const maxTabs = Math.max(2, Math.min(4, Math.floor(cores / 2))); let tabs = 0; const q = [];
@@ -127,6 +131,8 @@ if (browser) {
     withTab(guard('menu', async () => show(await menu(dist)))),
     ...heavy.map((r) => withTab(guard(`phone ${r}`, async () => show(await phoneRoom(dist, r))))),
     ...props.map((n) => withTab(lab(n))),
+    ...(liquids.length ? OWN : []).map((r) => withTab(guard(`looks water in ${r}`, async () => show(await ownLooks(dist, r))))),
+    ...liquids.map((n) => withTab(guard(`looks ${n}`, async () => show(await liquidLooks(dist, n))))),
   ];
   // Interleave browser and CPU jobs so both GPU and CPU saturate immediately from t = 0.
   const allJobs = [];
@@ -152,6 +158,7 @@ async function compare() {
         const now = `now/${r}-${v}.png`, rep = (report[r][v] = {}), view = still(v);
         const pair = (n) => diffs.push([[`${r} ${n}: before`, `before/${r}-${n}.png`], [`${r} ${n}: now`, `now/${r}-${n}.png`]]);
         if (odd[r]?.[v]) changed[r].push(`${v} (${odd[r][v]})`);
+        else if (d.has(`before/${r}-${view}.png`) && !d.has(`now/${r}-${view}.png`)) found[r].check(false, `the picture "${view}" was not taken: see play ${r}`);
         else if (d.has(`before/${r}-${view}.png`)) {
           rep.strict = round(await d.strict(`before/${r}-${view}.png`, `now/${r}-${view}.png`), 3);
           if (rep.strict > STRICT) { changed[r].push(`${v} ${round(rep.strict, 1)}%`); pair(view); } else found[r].check(true);
@@ -182,6 +189,7 @@ async function compare() {
       if (!d.has(`approved/${r}-start.webp`)) look(`${r} is new. Look at .check/sheet.png and show it to the user. Once they are happy: npm run approve ${r}`);
     }
     await assetSheet(d, props);
+    if (liquids.length) await liquidSheet(d, liquids);
     const fresh = props.filter((n) => base && !fs.existsSync(path.join(base.dir, `src/props/${n}.js`)));
     if (fresh.length) look(`new props: ${fresh.join(', ')}. Show the user .check/assets.png`);
     if (rows.length) await d.sheet('sheet.png', rows, 320, 200); if (diffs.length) await d.sheet('changes.png', diffs, 640, 400);

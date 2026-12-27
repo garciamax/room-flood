@@ -175,7 +175,7 @@
     const f = window.flood; T.fresh(s); const rest = f.sim.h.slice(), was = JSON.stringify(T.switches()), log = [], R = (trail.clear(), Math.random), view = document.querySelector('#view');
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code })), { mouse } = T;
     const acts = [['door', () => key('keydown', 'KeyF'), 2], ['pipe', () => key('keydown', 'KeyP'), 2], ['drain', () => key('keydown', 'KeyG'), 2], ['use', () => key('keydown', 'KeyE'), 2], ['slow', () => key('keydown', 'KeyT'), 1], ['reset', () => key('keydown', 'KeyR'), 0.4],
-      ['tool', () => key('keydown', `Digit${1 + ((R() * 5) | 0)}`), 4], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
+      ['tool', () => key('keydown', `Digit${1 + ((R() * 5) | 0)}`), 4], ['liquid', () => key('keydown', 'KeyQ'), 3], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
       ['turn', () => { f.player.yaw += (R() - 0.5) * 3; f.player.pitch = (R() - 0.6) * 1.6; f.player.look(); }, 8], ...['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft'].map((k) => [k, () => key(f.key[k] ? 'keyup' : 'keydown', k), 2])];
     const total = acts.reduce((a, b) => a + b[2], 0); f.S.touch = false;
     for (let i = 0, n = Math.round(seconds / DT); i < n; i++) {

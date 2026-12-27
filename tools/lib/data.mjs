@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ROOT, LAYOUTS, PROPS, Findings, round } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
+import { LIQUIDS } from '../../src/liquids.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
 const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'LIQUID', 'GRID'];
@@ -59,8 +60,9 @@ export function checkRoomData(id) {
     F.check(arm > 0 && nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3], `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1]`);
   }
   if (L.LIQUID) {
-    const { tint, body, white, shade, ...rest } = L.LIQUID, three = (v) => v === undefined || (nums(v, 3) && v.every((c) => c >= 0 && c <= 4));
+    const { id, tint, body, white, shade, ...rest } = L.LIQUID, three = (v) => v === undefined || (nums(v, 3) && v.every((c) => c >= 0 && c <= 4));
     F.check([tint, body, white, shade].every(three), `${where}: LIQUID.tint, body, white and shade are colours of three numbers from 0 to 4`);
+    F.check(LIQUIDS.some((l) => l.id === id), `${where}: LIQUID.id must name one of src/liquids.js`);
     const odd = Object.entries(rest).filter(([k, v]) => !['cover', 'grain', 'fizz', 'keep'].includes(k) || !(v > 0));
     F.check(!odd.length && (rest.cover ?? 0) <= 1, `${where}: LIQUID takes cover (up to 1), grain, fizz and keep, all above 0`);
   }

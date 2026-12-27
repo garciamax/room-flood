@@ -5,6 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { NX, NZ, DOMAIN, SPREAD, BASINS, LIQUID } from './config.js';
 import { U, COMMON } from './shared.js';
 import { LITE } from './device.js';
+import { LAYERS } from './blend.js';
 
 export const RES = [NX, NZ].map((n) => n * (LITE ? 4 : 6));       // 1152 x 720, on phones 768 x 480
 const long = (n) => Math.round((n * NX) / 192), deep = (n) => Math.round((n * NZ) / 120);
@@ -51,8 +52,14 @@ export class WaterGPU {
           s.g += uDt * c2 * lap / (dx * dx);
           float turb = clamp(length(f.xy) * .5 + a.z * ${(0.7 / LIQUID.keep).toFixed(3)}, 0., 2.);
           float n = vnoise(vUv * ${GRAIN} + uTime * vec2(2.1, -1.7)) - vnoise(vUv * ${GRAIN} + 40. - uTime * vec2(1.6, 2.3));
+          #ifdef MIXED                                 // what is thick has no fine ripples
+          vec2 q = PLAN(vUv); soak(vec3(q.x, 9., q.y));
+          s.g += n * uDt * (.006 + turb * .5) * (1. - gCalm);
+          s.g *= exp(-uDt * (1.1 + gCalm * 30.)); s.r = (s.r + s.g * uDt) * exp(-uDt * (.55 + gCalm * 12.));
+          #else
           s.g += n * uDt * (.006 + turb * .5);
           s.g *= exp(-uDt * 1.1); s.r = (s.r + s.g * uDt) * exp(-uDt * .55);
+          #endif
           gl_FragColor = vec4(clamp(s, -.05, .05), 0., 1.);
         }` });
 
@@ -116,7 +123,27 @@ export class WaterGPU {
 
   pass(m, target) { this.fsq.material = m; this.r.setRenderTarget(target); this.fsq.render(this.r); }
 
+  tint() {
+    const { blend } = this.sim, on = blend.live.length > 0; U.uMixed.value = on ? 1 : 0;
+    // Until something is poured, a single empty pixel stands in. Made here and not at the start: three.js draws a
+    // random number for every texture, and the rooms, built after this class, would get other patterns.
+    if (!on) {
+      if (!this.blank) { this.blank = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1); this.blank.needsUpdate = true; }
+      U.uMix.value = this.blank; return;
+    }
+    if (!this.mix) {
+      // The ripples get a shader of their own too. One with a switch will not do: the noise in it comes out different
+      // after the smallest change to it, and with it all the light under water.
+      const { vertexShader, fragmentShader, uniforms } = this.stepM;
+      this.stepMixed = new THREE.ShaderMaterial({ depthTest: false, vertexShader, fragmentShader, uniforms, defines: { MIXED: 1 } });
+      this.mix = new THREE.DataArrayTexture(blend.data, NX, NZ, LAYERS); this.mix.magFilter = this.mix.minFilter = THREE.LinearFilter;
+      this.mix.unpackAlignment = 4; this.mix.needsUpdate = true;
+    } else if (blend.dirty.size) { for (const l of blend.dirty) this.mix.addLayerUpdate(l); this.mix.needsUpdate = true; }
+    blend.dirty.clear(); U.uMix.value = this.mix;
+  }
+
   update(dt, splats) {
+    this.tint();
     const { r } = this, auto = r.autoClear;
     for (const t of this.maps) t.needsUpdate = true;
     r.autoClear = false;
@@ -130,7 +157,7 @@ export class WaterGPU {
     const k = Math.min(4, Math.max(1, Math.ceil(dt * (LITE ? 80 : 120))));
     for (let i = 0; i < k; i++) {
       this.stepM.uniforms.uDt.value = dt / k; this.stepM.uniforms.uState.value = this.ping.texture;
-      this.pass(this.stepM, this.pong); [this.ping, this.pong] = [this.pong, this.ping];
+      this.pass(U.uMixed.value ? this.stepMixed : this.stepM, this.pong); [this.ping, this.pong] = [this.pong, this.ping];
     }
     this.combineM.uniforms.uState.value = this.ping.texture; this.pass(this.combineM, this.combined); if (this.combine2) { this.combine2.uniforms.uState = this.combineM.uniforms.uState; this.pass(this.combine2, this.combined2); }
     this.causticM.uniforms.uD.value = Math.min(1.1, Math.max(0.12, this.sim.meanDepth));

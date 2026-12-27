@@ -81,14 +81,14 @@ export class Player {
     wish.set(0, 0, 0).addScaledVector(f, b).addScaledVector(r, a); if (wish.lengthSq() > 1) wish.normalize();
     const v = this.vel, fast = key.ShiftLeft ? 1.6 : 1;
     if (this.swim) {
-      wish.multiplyScalar(1.9 * fast);
+      wish.multiplyScalar((1.9 * fast) / (1 + W.grip * 0.3));
       if (key.Space) wish.y += 1.7; if (key.KeyC || key.ControlLeft) wish.y -= 1.7;
       const k = 1 - Math.exp(-dt * 3.2);
       v.x += (wish.x + W.vx * 0.5 - v.x) * k; v.y += (wish.y - v.y) * k; v.z += (wish.z + W.vz * 0.5 - v.z) * k;
       const above = eyeY - (W.eta + 0.1);        // float with eyes just above the surface
       if (above > 0) v.y -= Math.min(9.81, above * 40) * dt; else if (!key.KeyC && !key.ControlLeft && wish.y > -0.35) v.y += Math.min(3, -above * 7 + 0.2) * dt;
     } else {
-      const wade = 1 / (1 + imm * 0.9), k = 1 - Math.exp(-dt * (this.ground ? 12 : 3));
+      const wade = 1 / (1 + imm * 0.9 * (1 + W.grip)), k = 1 - Math.exp(-dt * (this.ground ? 12 : 3));
       wish.multiplyScalar(2.9 * fast * wade);
       v.x += (wish.x + W.vx * Math.min(0.5, imm * 0.6) - v.x) * k; v.z += (wish.z + W.vz * Math.min(0.5, imm * 0.6) - v.z) * k;
       v.y -= (9.81 - 6 * Math.min(1, imm / 1.4)) * dt; if (v.y < -8) v.y = -8;

@@ -108,24 +108,25 @@ export class Physics {
   step(dt) {
     const { sim } = this;
     for (const B of this.bodies) {
-      const lv = B.rb.linvel(), av = B.rb.angvel(), was = B.wet; let wet = 0; for (const s of B.samples) wet += this.soak(B, s) * s.f;
+      const lv = B.rb.linvel(), av = B.rb.angvel(), was = B.wet; let wet = 0, dens = 1;
+      for (const s of B.samples) { const f = this.soak(B, s); wet += f * s.f; if (f > 0) dens = Math.max(dens, W.dens); }
       // Added mass: a light body must also accelerate the water around it, so it bobs instead of launching. This goes
       // by the whole body: piece by piece, a sunken piece would lift too little and the body would float too deep.
-      const buoyancy = (9810 * 1.6) / (1 + (0.6 * wet * B.vol * 1000) / B.mass) * dt;
+      const buoyancy = (9810 * 1.6 * dens) / (1 + (0.6 * wet * B.vol * 1000 * dens) / B.mass) * dt;
       for (const s of B.samples) {
         const f = this.soak(B, s); if (f <= 0) continue;
         const rx = v.x, ry = v.y, rz = v.z, x = B.pos.x + rx, y = B.pos.y + ry, z = B.pos.z + rz;
         const V = B.vol * s.f * f, m = B.mass * s.f;
         const vx = lv.x + av.y * rz - av.z * ry - W.vx, vy = lv.y + av.z * rx - av.x * rz, vz = lv.z + av.x * ry - av.y * rx - W.vz;
-        const sp = Math.hypot(vx, vy, vz), kk = m * Math.min(0.45, dt * f * (2.6 + sp * 2.6));
+        const sp = Math.hypot(vx, vy, vz), kk = m * Math.min(0.45, dt * f * (2.6 + sp * 2.6) * (1 + W.grip));
         B.rb.applyImpulseAtPoint({ x: -vx * kk, y: V * buoyancy - vy * kk, z: -vz * kk }, { x, y, z }, true);
         sim.displace(x, z, s.foot + 0.12, V * 0.4);
         if (f < 1 && sp > 0.12 && this.splats.length < 800) this.splats.push(x + (Math.random() - 0.5) * s.foot, z + (Math.random() - 0.5) * s.foot, 0.03 + s.foot * 0.35, clamp(vy * 0.0015 - sp * 0.0004, -0.004, 0.004));
       }
-      B.wet = wet;
+      B.wet = wet; if (wet > 0 && sim.blend.live.length) sim.blend.dip(B, dt);
       // The wave gets a fifth of the energy it falls with. The rest goes into spray, or stays with it.
       if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad, energy: 0.1 * B.mass * (lv.x ** 2 + lv.y ** 2 + lv.z ** 2) });
-      B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6);
+      B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6 * (1 + W.grip));
     }
     for (const B of this.bodies) if (B.rail) { B.rb.setLinvel({ x: B.rb.linvel().x, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); }   // hands set a velocity outright, which a locked axis does not stop
     this.world.timestep = dt; this.world.step();
@@ -147,7 +148,7 @@ export class Physics {
       if (B.spawned) { this.remove(B); continue; }
       turn(B.home.rot);
       B.rb.setTranslation({ x: B.home.pos[0], y: B.home.pos[1], z: B.home.pos[2] }, true); B.rb.setRotation(q, true);
-      B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; this.sync(B);
+      B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; B.coat = null; this.sync(B);
     }
   }
 

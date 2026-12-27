@@ -15,6 +15,7 @@ There are fourteen rooms: a sunny living room, a kitchen where the tap has blown
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
+| What the hose and the bucket pour: water, slime, beer, mud, blue paint, cola, tea or milk | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
@@ -39,6 +40,9 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/main.js`: starts a room: graphics, buttons, keys, mouse, touch and the frame loop
 - `src/game.js`: the game without its picture: switches, hands, throwing, pipes, and one step of everything
 - `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid; a big room can ask for a larger area with coarser cells, GRID in its layout), the source of truth for depth and flow
+- `src/liquids.js`: the settings of every liquid: colour, cloudiness, foam, thickness, weight, stains
+- `src/blend.js`: which liquid is where, how they mix, and the stains they leave on floor, walls and things
+- `src/coat.js`: draws those stains on things
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)
 - `src/shared.js`: wetness and caustics added to every material
@@ -80,6 +84,7 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)
 - `tools/lib/moves.mjs`: does everything still move the same? `tools/lib/flood.mjs` plays eight random floods with the live version and eight with this one, and their numbers may differ no more than chance explains. Left out when nothing that moves things has changed
+- `tools/liquids-sim.mjs`, `tools/lib/liquids.mjs`: each liquid on its own in the lab: spreading, foam, mixing, floating, stains and washing off, pictures, buttons
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 
 | | |
@@ -89,6 +94,7 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 | `npm run shots -- jail --plan 2.4` | top-down plan cut at 2.4 m with axes and sizes, in `.check/plan.png` |
 | `npm run shots -- beerbar 1,1.6,0,1.2,-0.2 --pipe 4` | the same, with the pipe and every tap on for four seconds |
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
+| `npm run liquids slime beer` | try liquids on their own, in `.check/liquids.png`; without a name, all of them (`-- --no-browser` for the numbers only) |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
 | `npm run get search model lantern` | search Poly Haven models or textures by keyword |
