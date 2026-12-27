@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { DOMAIN, DOOR, LIGHT, BASINS, ROOM, PROBE, LIQUID } from './config.js';
 import { AIR_SHAFT } from './opening.js';
-import { U, COMMON } from './shared.js';
+import { U, COMMON, LATHER, lathered } from './shared.js';
 import { patch, cupUniforms, CUP_CLIP, curtain } from './basins.js';
 import { reflect, Glass } from './glass.js';
 import { LITE } from './device.js';
@@ -106,7 +106,7 @@ export class Pipeline {
       vertexShader: COMMON + /* glsl */`
         uniform mat4 uVP; varying vec3 vP;
         void main(){ vP = vec3(uv.x * ${DOMAIN.w.toFixed(3)} + ${DOMAIN.x.toFixed(3)}, texture2D(uWater, uv).z, uv.y * ${DOMAIN.d.toFixed(3)} + ${DOMAIN.z.toFixed(3)}); gl_Position = uVP * vec4(vP, 1.); }`,
-      fragmentShader: COMMON + CAM + /* glsl */`
+      fragmentShader: COMMON + LATHER + CAM + /* glsl */`
         uniform sampler2D tC, tD, tR; uniform samplerCube tEnv; uniform mat4 uMirror; uniform float uFrame, uMirrorY; varying vec3 vP;
         vec2 proj(mat4 m, vec3 p){ vec4 c = m * vec4(p, 1.); return c.xy / c.w * .5 + .5; }
         // Near the screen edge there is nothing further out to refract, so ease the offset off instead of smearing the last pixel.
@@ -131,6 +131,9 @@ export class Pipeline {
           #endif
           vec2 suv = gl_FragCoord.xy / uRes, fuv = floodUV(vP.xz); vec4 w = texture2D(uWater, fuv), ax = texture2D(uAux, fuv);
           if (w.w < .0006) discard;
+          #ifdef LATHER                                // its edge is ragged
+          if (w.w < .022 * min(uLather, 1.) * (vnoise(vP.xz * 9.) * .7 + vnoise(vP.xz * 31.) * .3)) discard;
+          #endif
           vec3 V = uCam - vP; float dist = length(V); V /= dist;
           vec2 g = w.xy / (1. + dist * .06); vec3 n = normalize(vec3(-g.x, 1., -g.y));
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uFrame * 5.588, vec2(.06711056, .00583715))));
@@ -181,6 +184,15 @@ export class Pipeline {
           fc *= gFroth;
           col = mix(col, below ? fc * .4 : fc, foam * mix(.92, ${LIQUID.cover.toFixed(3)}, gOwn));
           }
+          #ifdef LATHER
+          if (!below) {
+            vec3 ln = normalize(vec3(-w.x, 1., -w.y)), t = turns();
+            float cell = mix(foamTex((vP.xz - fl * t.x) * 3.5), foamTex((vP.xz - fl * t.y) * 3.5), t.z);
+            float fine = smoothstep(5., 1., dist), dent = heapsAt(vP.xz, fl);
+            vec3 lit = latherLit(ln, sun, uAmb) * mix(.84, 1.06, smoothstep(.25, .7, dent)) * (1. - .24 * fine * smoothstep(.2, .7, cell));
+            col = mix(col, lit, min(uLather, 1.) * smoothstep(.001, .02, w.w));
+          }
+          #endif
           col += gScatter * ax.z * .16 * uAmb;           // entrained bubbles
           ${DOOR.lift || DOOR.dark ? `col *= mix(1., .22, smoothstep(0., .5, vP.x - ${DOOR.x.toFixed(1)}));   // no light reaches the passage` : ''}
           if (below) { medium(); col = col * waterT(dist) + inscatter(uCam, vP, j, true) + murk(dist, vP.y - uCam.y, vec3(0., 1., 0.), sun); } else col += airShaft(uCam, vP);
@@ -189,8 +201,8 @@ export class Pipeline {
     this.water = new THREE.Mesh(geo, this.waterM); this.water.frustumCulled = false; this.wScene = new THREE.Scene(); this.wScene.add(this.water);
     this.cups = BASINS.map((B, i) => {
       const { side, vertexShader, fragmentShader, uniforms } = this.waterM, m = new THREE.ShaderMaterial({ side, vertexShader, fragmentShader, defines: { CUP: 1 }, uniforms: { ...uniforms, uWater: U.uWater2, uAux: U.uAux2, ...cupUniforms(B) } });
-      const top = new THREE.Mesh(patch(B, DOMAIN, 0.015), m), fall = curtain(B, { ...U, ...cu, tC: this.waterM.uniforms.tC, tEnv: this.waterM.uniforms.tEnv }, COMMON + CAM);
-      top.frustumCulled = false; top.renderOrder = 1; this.wScene.add(top, fall); return { cup: sim.cups[i], top, fall };
+      const top = new THREE.Mesh(patch(B, DOMAIN, 0.015), m), fall = curtain(B, { ...U, ...cu, tC: this.waterM.uniforms.tC, tEnv: this.waterM.uniforms.tEnv }, COMMON + LATHER + CAM);
+      top.frustumCulled = false; top.renderOrder = 1; this.wScene.add(top, fall); return { cup: sim.cups[i], top, fall, skin: m, sheet: fall.material };
     });
 
     // droplets
@@ -225,7 +237,7 @@ export class Pipeline {
           float dz = (d.r - c.r) / (c.g * 1.6), k = exp(-x * x * 2.5 - dz * dz); s += d.r * k; rs += d.g * k; w += k; }
         gl_FragColor = vec4(s / w, rs / w, 0., 1.); }`);
 
-    this.compM = fs(tex({ tB: this.B.texture, tD: this.B.depthTexture, tP: this.pd.texture, tEnv: null }), /* glsl */`
+    this.compM = fs(tex({ tB: this.B.texture, tD: this.B.depthTexture, tP: this.pd.texture, tEnv: null }), LATHER + /* glsl */`
       uniform sampler2D tB, tD, tP; uniform samplerCube tEnv;
       vec3 vp(vec2 uv, float z){ vec4 v = uProjInv * vec4(uv * 2. - 1., 0., 1.); v.xyz /= v.w; return v.xyz * (z / -v.z); }
       void main(){
@@ -246,6 +258,9 @@ export class Pipeline {
             through = mix(T, TINT, gOwn); own = own * gOwn + murk(.03, 0., nw, sun); pale = mix(tone, WHITE, gOwn); glint = mix(tone, glint, gOwn);
           }
           vec3 d = mix(bg * through + own, env, F) + (vec3(.66, .7, .7) * pale * SHADE * uAmb * (.035 + .05 * max(0., nw.y)) + glint * uSunColor * sun * (.004 + .05 * (1. - nv))) + uSunColor * sun * pow(nh, 160.) * .8;
+          #ifdef LATHER
+          d = mix(d, latherLit(nw, sun, uAmb), min(uLather, 1.));
+          #endif
           c = mix(c, d, .94);
         }
         gl_FragColor = vec4(c, 1.);
@@ -318,6 +333,8 @@ export class Pipeline {
     this.pass(this.aoM, this.ao); this.pass(this.litM, this.lit);
     r.setRenderTarget(this.B); r.clear(); this.pass(this.baseM, this.B);
     for (const { cup, top, fall } of this.cups) { top.visible = !cup.sunk; fall.visible = cup.spill > 0.001; }
+    const foamy = U.uLather.value > 0, as = (m) => (foamy ? lathered(m) : m);
+    this.water.material = as(this.waterM); for (const c of this.cups) { c.top.material = as(c.skin); c.fall.material = as(c.sheet); }
     this.water.visible = sim.hasWater; r.render(this.wScene, camera);
     const n = this.particles.n; this.ig.instanceCount = n;
     if (n) {
@@ -329,7 +346,7 @@ export class Pipeline {
     }
     // Without drops the picture so far is the finished one.
     const C = n ? this.C : this.B; this.finalM.uniforms.tC.value = C.texture;
-    if (n) { this.pass(this.compM, C); this.drops.material = this.mistM; r.setRenderTarget(this.C); r.render(this.dScene, camera); }
+    if (n) { this.pass(as(this.compM), C); this.drops.material = this.mistM; r.setRenderTarget(this.C); r.render(this.dScene, camera); }
     const d = this.downM.uniforms, u = this.upM.uniforms; let src = C;
     this.bloom.forEach((b, i) => { d.tS.value = src.texture; d.uPx.value.set(1 / src.width, 1 / src.height); d.uKnee.value = i ? 0 : 0.9; this.pass(this.downM, b); src = b; });
     for (let i = this.bloom.length - 1; i > 0; i--) { const s = this.bloom[i]; u.tS.value = s.texture; u.uPx.value.set(1 / s.width, 1 / s.height); this.pass(this.upM, this.bloom[i - 1]); }

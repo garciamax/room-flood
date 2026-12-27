@@ -131,10 +131,10 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     const w = clamp(h * 4, 0.25, 1); sim.impulse(x, z, 0.3 + power * 0.16, power * 1.1 * w, energy);
     drops.crown(x, y, z, power * (0.5 + w * 0.5), (power * 60 * w) | 0);
     for (let i = 0; i < 10; i++) phys.splats.push(x + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.4, 0.05, -0.003 * power);
-    sound.splash(power);
+    const { heft } = sim.filling; sound.splash(power * heft);
     for (const B of phys.bodies) {
       const dx = B.pos.x - x, dz = B.pos.z - z, d = Math.hypot(dx, dz), m = Math.min(B.mass, 9); if (d >= 1.1 || Math.abs(B.pos.y - y) >= 0.6) continue;
-      const k = (1.1 - d) * power * m * 0.8 / (d + 0.1); B.rb.applyImpulse({ x: dx * k, y: m * power * 0.5 * (1.1 - d), z: dz * k }, true);
+      const k = heft * (1.1 - d) * power * m * 0.8 / (d + 0.1); B.rb.applyImpulse({ x: dx * k, y: heft * m * power * 0.5 * (1.1 - d), z: dz * k }, true);
     }
   };
   const splashOnce = (reach) => { const p = surfacePoint(reach); if (p) splashAt(p.x, p.y, p.z, p.h, 2); };
@@ -228,7 +228,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     bucket?.pose(now.bucket);
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) useTool(dt);
-    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held);
+    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held, sim.filling.heft);
     cell?.push(dt, S.cell); phys.step(dt);
     if (cell) { const thud = cell.settle(S.cell); if (thud) phys.knocks.push(thud); room.cell?.(cell.angle); }
     if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet, bell.kind); }

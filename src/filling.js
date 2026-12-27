@@ -25,11 +25,11 @@ export function refresh() { LIQUIDS.forEach((l, k) => STAIN[k].set(stainOf(l)));
 // How a liquid looks. own: how much of it is the room's own, whose drops and foam have colours in LIQUID.
 export const OWN = {
   sigma: LIGHT.sigma ?? [0.42, 0.13, 0.11], scatter: LIGHT.scatter ?? [0.05, 0.115, 0.105],
-  cloud: 0, body: [0, 0, 0], calm: 0, froth: LIQUID.white, own: 1,
+  cloud: 0, body: [0, 0, 0], calm: 0, froth: LIQUID.white, lather: 0, own: 1,
 };
 const lookOf = (k) => {
-  if (!k) return OWN; const { absorb: sigma, cloud, body, calm, froth } = LIQUIDS[k];
-  return { sigma, cloud, body, calm, froth, scatter: [0, 0, 0], own: 0 };
+  if (!k) return OWN; const { absorb: sigma, cloud, body, calm, froth, lather } = LIQUIDS[k];
+  return { sigma, cloud, body, calm, froth, lather, scatter: [0, 0, 0], own: 0 };
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 // What spans a thousandfold goes by powers, or it would all happen in the first moment.
@@ -38,7 +38,7 @@ function between(a, b, t) {
   const p = a.cloud * (1 - t), q = b.cloud * t, each = (f, k) => a[k].map((v, i) => f(v, b[k][i], t));
   return {
     sigma: each(power, 'sigma'), scatter: each(lerp, 'scatter'), froth: each(lerp, 'froth'), cloud: power(a.cloud, b.cloud, t),
-    body: a.body.map((v, i) => (v * p + b.body[i] * q) / Math.max(1e-6, p + q)), calm: lerp(a.calm, b.calm, t), own: lerp(a.own, b.own, t),
+    body: a.body.map((v, i) => (v * p + b.body[i] * q) / Math.max(1e-6, p + q)), calm: lerp(a.calm, b.calm, t), lather: lerp(a.lather, b.lather, t), own: lerp(a.own, b.own, t),
   };
 }
 
@@ -56,6 +56,9 @@ export class Filling {
     this.other = !own; this.mark = STAIN[this.now]; this.jet = l.jet; this.splash = l.splash;
     this.vis = 3 * l.visc; this.hold = l.hold; this.fade = l.fade;
     this.fizz = own ? LIQUID.fizz : l.fizz; this.dens = own ? 1 : l.dens; this.grip = own ? 0 : l.grip;
+    this.lather = own ? 0 : l.lather;
+    // How hard it pushes, brakes and carries next to water: less if it is lighter, never more.
+    this.heft = Math.min(1, this.dens);
   }
 
   pick(k) {

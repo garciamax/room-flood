@@ -23,13 +23,14 @@ export class Train {
   get ready() { return this.cars[0].on; }          // is the engine on the rails?
 
   // Before the physics take a step. go: is it switched on? held: what the player has in hand.
-  step(dt, go, held) {
+  // heft: how well the liquid carries next to water.
+  step(dt, go, held, heft = 1) {
     let jam = false;
     for (const c of this.cars) {
       if (!c.on) continue;
       const { b } = c, p = this.path.on(this.s - c.back), v = b.rb.linvel();
       const gap = Math.hypot(p.x - b.pos.x, p.z - b.pos.z), hit = Math.hypot(v.x - c.vx, v.z - c.vz);
-      c.on = b !== held && gap < OFF && hit < KNOCK && b.wet < 0.9 * b.rel;
+      c.on = b !== held && gap < OFF && hit < KNOCK && b.wet * heft < 0.9 * b.rel;
       if (c.on && gap > JAM) jam = true;
     }
     // Water brakes it, and stops the motor once that is under.

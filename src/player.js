@@ -73,7 +73,8 @@ export class Player {
     const p = this.rb.translation();
     this.sim.sample(p.x, p.z, W);
     const wet = W.h > 0.005, stand = wet ? clamp(W.eta - (p.y - HALF - RAD), 0, 3) : 0;
-    this.setSwim(this.swim ? wet && W.h > 1.05 : stand > 1.25 && W.h > 1.2, p);
+    // Nobody floats in what is much lighter than they are: they walk on the floor through it.
+    this.setSwim(W.heft > 0.5 && (this.swim ? wet && W.h > 1.05 : stand > 1.25 && W.h > 1.2), p);
     const eyeH = this.swim ? 0.1 : EYE, eyeY = p.y + eyeH, imm = (this.immersion = this.swim ? 1.5 : stand);
     this.camera.getWorldDirection(f); r.set(-f.z, 0, f.x).normalize();
     if (!this.swim) { f.y = 0; f.normalize(); }
@@ -88,10 +89,10 @@ export class Player {
       const above = eyeY - (W.eta + 0.1);        // float with eyes just above the surface
       if (above > 0) v.y -= Math.min(9.81, above * 40) * dt; else if (!key.KeyC && !key.ControlLeft && wish.y > -0.35) v.y += Math.min(3, -above * 7 + 0.2) * dt;
     } else {
-      const wade = 1 / (1 + imm * 0.9 * (1 + W.grip)), k = 1 - Math.exp(-dt * (this.ground ? 12 : 3));
+      const wade = 1 / (1 + imm * 0.9 * (W.heft + W.grip)), k = 1 - Math.exp(-dt * (this.ground ? 12 : 3));
       wish.multiplyScalar(2.9 * fast * wade);
       v.x += (wish.x + W.vx * Math.min(0.5, imm * 0.6) - v.x) * k; v.z += (wish.z + W.vz * Math.min(0.5, imm * 0.6) - v.z) * k;
-      v.y -= (9.81 - 6 * Math.min(1, imm / 1.4)) * dt; if (v.y < -8) v.y = -8;
+      v.y -= (9.81 - 6 * W.heft * Math.min(1, imm / 1.4)) * dt; if (v.y < -8) v.y = -8;
       if (this.ground && key.Space) { v.y = 3.5 * (0.5 + 0.5 * wade); this.ground = false; }
     }
     const held = this.held?.rb.handle, near = this.nearby(p);

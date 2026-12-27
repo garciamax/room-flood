@@ -122,7 +122,7 @@ export class WaterSim {
       W += k; e += k * (this.b[c] + this.h[c]); d += k * this.h[c];
     }
     const c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
-    out.bed = this.b[c]; out.dens = this.filling.dens; out.grip = this.filling.grip;
+    out.bed = this.b[c]; out.dens = this.filling.dens; out.grip = this.filling.grip; out.heft = this.filling.heft;
     if (W < 0.01) { out.eta = -10; out.h = 0; out.vx = out.vz = 0; return out; }
     out.eta = e / W; out.h = d / W;
     out.vx = (this.u[ci + cj * (NX + 1)] + this.u[ci + 1 + cj * (NX + 1)]) / 2;
@@ -339,7 +339,7 @@ export class WaterSim {
     const { b, h, u, w, foam, wet } = this, S = NX + 1;
     this.fronts.length = 0;
     let vol = 0, volEta = 0, wetArea = 0, act = 0;
-    const { other, fade, fizz } = this.filling, gone = Math.exp(-dt * fade);
+    const { other, fade, fizz, lather } = this.filling, gone = Math.exp(-dt * fade);
     const decay = Math.exp((-dt * 1.1) / LIQUID.keep), thinDecay = Math.exp((-dt * 2.5) / LIQUID.keep);
     for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const c = i + j * NX, d = h[c];
@@ -350,7 +350,7 @@ export class WaterSim {
       const fall = (n) => (h[n] > 0.002 ? b[n] + h[n] : -1), drop = Math.max(fall(c - 1), fall(c + 1), fall(c - NX), fall(c + NX)) - e;   // only from wet ground: a dry table sheds nothing
       const conv = -(u[o + 1] - u[o] + w[c + NX] - w[c]) / DX;
       const src = Math.max(0, sp - 1.6) * 0.4 + Math.max(0, conv - 3) * 0.42 + (drop < 3 ? Math.max(0, drop - 0.05) * 16 * Math.min(1, sp) : 0);
-      if (other) foam[c] = Math.min(1.4, foam[c] * gone + src * fizz * dt * 1.5);
+      if (other) foam[c] = Math.max(lather, Math.min(1.4, foam[c] * gone + src * fizz * dt * 1.5));
       else foam[c] = Math.min(1.4, foam[c] * (d < 0.02 ? thinDecay : decay) + src * dt * 1.5 * LIQUID.fizz);
       if (d > 0.015 && src > 1.6) this.fronts.push(c);
       if (i < this.iDoor && b[c] < LOW && !this.apart(c)) { vol += d; volEta += d * e; if (d > 0.01) wetArea++; act += sp * d; }

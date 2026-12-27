@@ -89,6 +89,9 @@ export function curtain(B, uniforms, head) {
         lit *= gFroth; white *= uMixed > .5 ? .35 + .65 * exp(-gCloud * .01) : 1.;
         col = mix(col, lit, white) + uSunColor * sun * pow(max(0., dot(N, normalize(V + SUN_L))), 120.) * .5;
         gl_FragColor = vec4(min(col, vec3(30.)), cover * mix(mix(.35, .85, max(loose * .6 + white * .5, F)), .97, 1. - min(through.b, through.r)));
+        #ifdef LATHER
+        gl_FragColor = mix(gl_FragColor, vec4(latherLit(N, sun, uAmb) * mix(.82, 1.05, b), cover), min(uLather, 1.));
+        #endif
       }` }));
   m.frustumCulled = false; m.renderOrder = 2; return m;
 }

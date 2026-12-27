@@ -8,11 +8,12 @@
 //   water   plain water has it too. The rest of water is set by each room or fixed in the solver
 export const PARAMS = [
   { key: 'visc', group: 'Movement', name: 'Thickness', unit: 'm²/s', min: 1e-6, max: 0.3, log: true, hint: 'Kinematic viscosity. Water has 0.000004, slime 0.03' },
-  { key: 'hold', group: 'Movement', name: 'Stiffness', unit: 'm²/s²', min: 0, max: 0.03, hint: 'How steep it stands without flowing. 0.01 leaves mud 5 cm deep' },
-  { key: 'dens', group: 'Movement', name: 'Weight', unit: '× water', min: 0.5, max: 3, hint: 'Things float higher in what is heavier' },
+  { key: 'hold', group: 'Movement', name: 'Stiffness', unit: 'm²/s²', min: 0, max: 1, hint: 'How steep it stands without flowing. 0.01 leaves mud 5 cm deep, 0.5 a heap of foam' },
+  { key: 'dens', group: 'Movement', name: 'Weight', unit: '× water', min: 0.02, max: 3, hint: 'Things float higher in what is heavier, and sink in foam' },
   { key: 'grip', group: 'Movement', name: 'Drag on things', unit: '', min: 0, max: 20, hint: 'How much it slows things and people. 0 is like water' },
   { key: 'fizz', group: 'Foam and spray', name: 'Foam made', unit: '× water', min: 0, max: 6, hint: 'How easily it foams' },
   { key: 'fade', group: 'Foam and spray', name: 'Foam fading', unit: '1/s', min: 0.02, max: 5, log: true, hint: 'How fast the foam goes. Low keeps a head like beer' },
+  { key: 'lather', group: 'Foam and spray', name: 'Foam always there', unit: '', min: 0, max: 1.4, hint: 'How much of its surface is bubbles even when it lies still. 0 for all but foam itself' },
   { key: 'splash', group: 'Foam and spray', name: 'Splashing', unit: '× water', min: 0, max: 2, water: true, hint: 'How much it sprays' },
   { key: 'jet.speed', group: 'Hose and bucket', name: 'Stream speed', unit: '× water', min: 0.2, max: 1.5, water: true, hint: 'How fast it leaves the hose' },
   { key: 'jet.spread', group: 'Hose and bucket', name: 'Stream spread', unit: '× water', min: 0, max: 3, water: true, hint: 'How far the stream fans out' },

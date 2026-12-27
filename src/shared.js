@@ -23,6 +23,7 @@ export const U = {
   // colour and how calm it is, C: what it scatters and how much of it is the room's own, F: its foam.
   uMixed: { value: 0 }, uStained: { value: 0 }, uStain: { value: null },
   uLiqA: { value: new THREE.Vector4() }, uLiqB: { value: new THREE.Vector4() }, uLiqC: { value: new THREE.Vector4() }, uLiqF: { value: new THREE.Vector3() },
+  uLather: { value: 0 },                   // how much of the liquid is foam all through; see LATHER
 };
 const CLEAN = { colour: { value: new THREE.Vector4(0, 0, 0, 0) }, line: { value: new THREE.Vector4(0, 0, 0, 0) } };
 
@@ -67,6 +68,31 @@ float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 3
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(hash12(i), hash12(i+vec2(1,0)), f.x), mix(hash12(i+vec2(0,1)), hash12(i+vec2(1,1)), f.x), f.y); }
 `;
+
+// A liquid that is foam all through: heaped, dull and white. Only shaders made by lathered() have this in them.
+// The pattern goes with the flow, in two turns that fade into each other, and rests when the foam does.
+export const LATHER = /* glsl */`
+#ifdef LATHER
+uniform float uLather;
+float heaps(vec2 p){ return vnoise(p * 3.) * .62 + vnoise(p * 7. + 7.) * .3 + vnoise(p * 19. + 19.) * .08; }
+vec3 turns(){ vec2 t = fract(uTime * .8 + vec2(0., .5)); return vec3(t * .5, abs(t.x * 2. - 1.)); }
+float heapsAt(vec2 p, vec2 flow){ vec3 t = turns(); return mix(heaps(p - flow * t.x), heaps(p - flow * t.y), t.z); }
+// Light on it. It shines through a little, so what faces away from the sun is not black.
+vec3 latherLit(vec3 n, float sun, float amb){
+  vec3 sky = vec3(.68, .72, .72) * SHADE * amb * 1.15 * (.6 + .4 * n.y + .16 * n.x - .16 * n.z);
+  return uLiqF * (sky + uSunColor * sun * max(0., dot(n, SUN_L) * .8 + .2) * .12);
+}
+#endif
+`;
+const foamy = new WeakMap();
+export function lathered(m) {
+  if (foamy.has(m)) return foamy.get(m);
+  const { side, uniforms, vertexShader, fragmentShader, depthTest, depthWrite, transparent } = m;
+  const defines = { ...m.defines, LATHER: 1 };
+  const look = { side, transparent, depthTest, depthWrite };
+  const f = new THREE.ShaderMaterial({ ...look, uniforms, vertexShader, fragmentShader, defines });
+  foamy.set(m, f); return f;
+}
 
 // Teach a standard material about wetness, caustics, refracted sunlight and corners.
 // shell: the outside of a vessel, which has nothing to do with the water in it.

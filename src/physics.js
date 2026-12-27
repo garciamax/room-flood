@@ -123,7 +123,7 @@ export class Physics {
         const rx = v.x, ry = v.y, rz = v.z, x = B.pos.x + rx, y = B.pos.y + ry, z = B.pos.z + rz;
         const V = B.vol * s.f * f, m = B.mass * s.f;
         const vx = lv.x + av.y * rz - av.z * ry - W.vx, vy = lv.y + av.z * rx - av.x * rz, vz = lv.z + av.x * ry - av.y * rx - W.vz;
-        const sp = Math.hypot(vx, vy, vz), kk = m * Math.min(0.45, dt * f * (2.6 + sp * 2.6) * (1 + W.grip));
+        const sp = Math.hypot(vx, vy, vz), kk = m * Math.min(0.45, dt * f * (2.6 + sp * 2.6) * (W.heft + W.grip));
         B.rb.applyImpulseAtPoint({ x: -vx * kk, y: V * buoyancy - vy * kk, z: -vz * kk }, { x, y, z }, true);
         sim.displace(x, z, s.foot + 0.12, V * 0.4);
         if (f < 1 && sp > 0.12 && this.splats.length < 800) this.splats.push(x + (Math.random() - 0.5) * s.foot, z + (Math.random() - 0.5) * s.foot, 0.03 + s.foot * 0.35, clamp(vy * 0.0015 - sp * 0.0004, -0.004, 0.004));
@@ -131,7 +131,7 @@ export class Physics {
       B.wet = wet; if (wet > 0) sim.filling.dip(B, dt);
       // The wave gets a fifth of the energy it falls with. The rest goes into spray, or stays with it.
       if (wet > 0 && B.under !== true && lv.y < -1.1 && was < 0.05) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: W.eta > -5 ? W.eta : B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad, energy: 0.1 * B.mass * (lv.x ** 2 + lv.y ** 2 + lv.z ** 2) });
-      B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6 * (1 + W.grip));
+      B.rb.setAngularDamping((B.damp ?? 0.3) + wet * 1.6 * (sim.filling.heft + sim.filling.grip));
     }
     for (const B of this.bodies) if (B.rail) { B.rb.setLinvel({ x: B.rb.linvel().x, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); }   // hands set a velocity outright, which a locked axis does not stop
     this.world.timestep = dt; this.world.step();

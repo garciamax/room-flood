@@ -89,8 +89,9 @@ if (k) {
   game.fill(0); game.reset(); level(0.9); crate.rb.setTranslation({ x: 0, y: 1.2, z: 0 }, true); run(5);
   const before = water(), sunk = () => { let v = 0; for (let i = 0; i < 60; i++) { step(); v += crate.wet / 60; } return v; }, was = sunk();
   F.check(!filling.on && !filling.stained, 'water alone keeps the liquids busy');
-  game.fill(k); const o = {}, light = LIQUIDS[0].dens / L.dens; F.check(water() > 0.99 * before && [-3, 0, 3].every((x) => sim.sample(x, 1, o).dens === L.dens), `the water does not turn into ${L.name} everywhere`);
-  run(4); const now = sunk(); F.check(Math.abs(now - was * light) < 0.06, `the crate was ${Math.round(was * 100)} % under in water and is ${Math.round(now * 100)} % in ${L.name}, it should be ${Math.round(was * light * 100)} %`);
+  game.fill(k); const o = {}, deeper = LIQUIDS[0].dens / L.dens; F.check(water() > 0.99 * before && [-3, 0, 3].every((x) => sim.sample(x, 1, o).dens === L.dens), `the water does not turn into ${L.name} everywhere`);
+  run(4); const now = sunk(), due = Math.min(1, was * deeper);   // what is heavier than the liquid lies all the way under
+  F.check(Math.abs(now - due) < 0.06, `the crate was ${Math.round(was * 100)} % under in water and is ${Math.round(now * 100)} % in ${L.name}, it should be ${Math.round(due * 100)} %`);
   F.check(Math.abs(water() - before) < 0.01 * before, `${(before * 1000).toFixed(0)} l of water became ${(water() * 1000).toFixed(0)} l of ${L.name}`); sane('changed');
   game.fill(0); run(1); F.check(!filling.on && sim.sample(0, 1, o).dens === 1, 'it does not turn back into water');
 }
@@ -100,8 +101,18 @@ game.fill(k); game.reset();
 for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) sim.h[c] = 0.9;
 crate.rb.setTranslation({ x: 0, y: 1.2, z: 0 }, true); run(6);
 let under = 0; for (let i = 0; i < 60; i++) { step(); under += crate.wet / 60; }
-{ const want = PROPS.crate.rel / L.dens; F.note('crate under %', round(under * 100, 0)); F.check(Math.abs(under - want) < 0.12, `a crate floats ${Math.round(under * 100)}% under, with this weight it should be ${Math.round(want * 100)}%`); }
+{ const want = Math.min(1, PROPS.crate.rel / L.dens); F.note('crate under %', round(under * 100, 0)); F.check(Math.abs(under - want) < 0.12, `a crate floats ${Math.round(under * 100)}% under, with this weight it should be ${Math.round(want * 100)}%`); }
 if (k) F.check(crate.coat?.a[3] > L.stain.cover * 0.7, 'the crate that floated in it has no stain');
+
+// --- a person: swims in what carries them, and walks on the floor through foam
+{
+  const still = player.step; delete player.step; game.fill(k); game.reset();
+  for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) sim.h[c] = 1.7;
+  run(3); const { y } = player.rb.translation(), swims = L.dens > 0.5;
+  F.check(player.swim === swims, `in 1.7 m of ${L.name} a person should ${swims ? 'swim' : 'stand on the floor'}`);
+  if (!swims) F.check(y < 1, `in ${L.name} a person hangs ${(y - 0.86).toFixed(2)} m above the floor`);
+  player.step = still;
+}
 
 // --- a reset cleans everything up, but keeps the choice
 game.fill(k); pour(1, k, 4); F.check(filling.now === k && water() > 0.03, 'the bucket pours something else'); game.reset(); // before a step: the reservoir behind the door stains its own floor

@@ -125,7 +125,7 @@ export class Particles {
         if (dx * dx + dy * dy + dz * dz > near[k + 3]) continue;
         const B = bodies[k >> 2]; if (!B.contains(dx, dy, dz)) continue;
         filling.dab(B, x, y, z);
-        if (d[o + 8]) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6);
+        if (d[o + 8]) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6 * filling.heft);
         const l = Math.hypot(dx, dy, dz) || 1, s = Math.hypot(vx, vy, vz) * 0.22;
         vx = (dx / l) * s + rnd(0.6); vy = (dy / l) * s + rnd(0.6); vz = (dz / l) * s + rnd(0.6); x = px; y = py; z = pz; break;
       }

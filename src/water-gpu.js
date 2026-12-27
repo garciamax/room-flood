@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { NX, NZ, DOMAIN, SPREAD, BASINS, LIQUID } from './config.js';
-import { U, COMMON } from './shared.js';
+import { U, COMMON, LATHER, lathered } from './shared.js';
 import { LITE } from './device.js';
 import { LAYERS } from './filling.js';
 
@@ -65,7 +65,7 @@ export class WaterGPU {
 
     this.combineM = new THREE.ShaderMaterial({
       uniforms: { ...U, uExact: this.exact, uState: { value: null } }, depthTest: false, vertexShader: quadV,
-      fragmentShader: COMMON + /* glsl */`
+      fragmentShader: COMMON + LATHER + /* glsl */`
         varying vec2 vUv; uniform sampler2D uState, uExact;
         const vec2 px = 1. / vec2(${RES[0]}., ${RES[1]}.); const ivec2 N = ivec2(${NX}, ${NZ});
         vec4 W(float t){ float a = 1. - t; return vec4(a*a*a, 3.*t*t*t - 6.*t*t + 4., 3.*a*a*a - 6.*a*a + 4., t*t*t) / 6.; }
@@ -83,6 +83,11 @@ export class WaterGPU {
           float l = texture2D(uState, vUv - vec2(px.x,0.)).r, R = texture2D(uState, vUv + vec2(px.x,0.)).r;
           float d = texture2D(uState, vUv - vec2(0.,px.y)).r, t = texture2D(uState, vUv + vec2(0.,px.y)).r;
           g += vec2(R - l, t - d) / ${(2 * DOMAIN.w / RES[0]).toFixed(6)} * smoothstep(.001, .03, h);
+          #ifdef LATHER                                // it is never flat
+          vec2 q = PLAN(vUv), fl = texture2D(uFlow, vUv).xy; const vec2 e = vec2(.012, 0.);
+          float up = .09 * min(uLather, 1.) * smoothstep(0., .15, h), l0 = heapsAt(q, fl);
+          g += up * vec2(heapsAt(q + e.xy, fl) - l0, heapsAt(q + e.yx, fl) - l0) / e.x; r.x += up * l0;   // only up: below the level the walls look wet
+          #endif
           gl_FragColor = vec4(clamp(g, -6., 6.), r.x + texture2D(uState, vUv).r, h);
         }` });
 
@@ -124,9 +129,9 @@ export class WaterGPU {
   pass(m, target) { this.fsq.material = m; this.r.setRenderTarget(target); this.fsq.render(this.r); }
 
   tint() {
-    const { filling } = this.sim, { on, stained } = filling; U.uMixed.value = on ? 1 : 0; U.uStained.value = stained ? 1 : 0;
+    const { filling } = this.sim, { on, stained } = filling; U.uMixed.value = on ? 1 : 0; U.uStained.value = stained ? 1 : 0; U.uLather.value = 0;
     if (on) {
-      const { sigma, cloud, body, calm, scatter, own, froth } = filling.look();
+      const { sigma, cloud, body, calm, scatter, own, froth, lather } = filling.look(); U.uLather.value = lather;
       U.uLiqA.value.set(...sigma, cloud); U.uLiqB.value.set(...body, calm); U.uLiqC.value.set(...scatter, own); U.uLiqF.value.set(...froth);
       // The ripples get a shader of their own too. One with a switch will not do: the noise in it comes out different
       // after the smallest change to it, and with it all the light under water.
@@ -166,7 +171,7 @@ export class WaterGPU {
       this.stepM.uniforms.uDt.value = dt / k; this.stepM.uniforms.uState.value = this.ping.texture;
       this.pass(U.uMixed.value ? this.stepMixed : this.stepM, this.pong); [this.ping, this.pong] = [this.pong, this.ping];
     }
-    this.combineM.uniforms.uState.value = this.ping.texture; this.pass(this.combineM, this.combined); if (this.combine2) { this.combine2.uniforms.uState = this.combineM.uniforms.uState; this.pass(this.combine2, this.combined2); }
+    this.combineM.uniforms.uState.value = this.ping.texture; this.pass(U.uLather.value ? lathered(this.combineM) : this.combineM, this.combined); if (this.combine2) { this.combine2.uniforms.uState = this.combineM.uniforms.uState; this.pass(this.combine2, this.combined2); }
     this.causticM.uniforms.uD.value = Math.min(1.1, Math.max(0.12, this.sim.meanDepth));
     r.setRenderTarget(this.caustic); r.setClearColor(0, 0); r.clear(); r.render(this.cScene, this.cam);
     r.setRenderTarget(null); r.autoClear = auto;
