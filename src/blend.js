@@ -18,8 +18,8 @@ const [WX, WZ] = [ROOM.x1 - ROOM.x0, ROOM.z1 - ROOM.z0];
 
 // Stains fade into each other best halfway between linear light and what the screen shows: its square root.
 const tone = (css) => { const c = new THREE.Color(css); return [c.r, c.g, c.b].map(Math.sqrt); };
-const STAIN = LIQUIDS.map((l) => (l.stain ? [...tone(l.stain.color), l.stain.cover] : null));
-const THICK = LIQUIDS.map((l) => Math.log(3 * l.visc));
+const stainOf = (l) => (l.stain ? [...tone(l.stain.color), l.stain.cover] : null), STAIN = LIQUIDS.map(stainOf);
+const thickOf = (l) => Math.log(3 * l.visc), THICK = LIQUIDS.map(thickOf);
 const up = new THREE.Vector3(), at = new THREE.Vector3(), turn = new THREE.Quaternion();
 
 export class Blend {
@@ -279,8 +279,15 @@ export class Blend {
 // is, b: its colour and how calm it is, c: its colour times its cloudiness, f: its foam.
 const columns = (of) => [1, 5].map((first) => new THREE.Matrix4().fromArray(
   [0, 1, 2, 3].flatMap((i) => (LIQUIDS[first + i] ? of(LIQUIDS[first + i]) : [0, 0, 0, 0]))));
-export const TABLE = {
-  a: columns((l) => [...l.absorb, l.cloud]), b: columns((l) => [...l.body, l.calm]),
-  c: columns((l) => [...l.body.map((v) => v * l.cloud), 0]), f: columns((l) => [...l.froth, 0]),
+const SHOWN = {
+  a: (l) => [...l.absorb, l.cloud], b: (l) => [...l.body, l.calm],
+  c: (l) => [...l.body.map((v) => v * l.cloud), 0], f: (l) => [...l.froth, 0],
 };
+export const TABLE = Object.fromEntries(Object.entries(SHOWN).map(([k, of]) => [k, columns(of)]));
+
+// Works out again what follows from the settings. For the lab, where they change while the game runs.
+export function refresh() {
+  LIQUIDS.forEach((l, k) => { STAIN[k] = stainOf(l); THICK[k] = thickOf(l); });
+  for (const [k, of] of Object.entries(SHOWN)) columns(of).forEach((m, i) => TABLE[k][i].copy(m));
+}
 if (KINDS > 8) throw new Error('src/blend.js has room for seven liquids besides water');
