@@ -15,7 +15,7 @@ There are fifteen rooms: a sunny living room, a kitchen where the tap has blown 
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
-| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk or honey | Q for the next, Shift+Q for the one before | row under the top bar |
+| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey or foam | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
@@ -108,6 +108,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --door 5` | pictures from anywhere, in `.check/shots.png` |
 | `npm run shots -- kitchen 1,1.6,2,0.3,-0.1 --cost` | the same, and which things in the room have the most triangles |
 | `npm run shots -- jail --plan 2.4` | top-down plan cut at 2.4 m with axes and sizes, in `.check/plan.png` |
+| `npm run shots -- bathroom 2.85,1.6,1.5,0.62,-0.35 --pipe 14 --liquid foam` | the same, flooded with another liquid than the room's own |
 | `npm run shots -- beerbar 1,1.6,0,1.2,-0.2 --pipe 4` | the same, with the pipe and every tap on for four seconds |
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run liquids slime beer` | try liquids on their own, in `.check/liquids.png`; without a name, all of them (`-- --no-browser` for the numbers only) |

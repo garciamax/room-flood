@@ -78,6 +78,13 @@ export const LIQUIDS = [
     visc: 0.05, hold: 0, dens: 1.42, grip: 8, fizz: 0, fade: 3, lather: 0, splash: 0.03,
     jet: { speed: 0.55, spread: 0.15, size: 2, mist: 0 }, stain: { color: '#d8921f', cover: 0.4 },
   },
+  {
+    // Bath foam. Nearly all of it is air: it stands in heaps, and only what is lighter still stays on top.
+    id: 'foam', name: 'Foam', swatch: '#eef4f8',
+    absorb: [0.3, 0.2, 0.15], cloud: 90, body: [0.86, 0.9, 0.93], froth: [1.05, 1.06, 1.08], calm: 1,
+    visc: 0.004, hold: 0.4, dens: 0.08, grip: 0.6, fizz: 1, fade: 0.05, lather: 1.2, splash: 0.05,
+    jet: { speed: 0.6, spread: 0.6, size: 2.2, mist: 0.1 }, stain: { color: '#eef2f4', cover: 0.15 },
+  },
 ];
 
 // The same list for one room: first what the room itself floods with, which then changes places with water.
