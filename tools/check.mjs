@@ -22,6 +22,7 @@ import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
+import { partsOf, simPart, joinParts } from './lib/parts.mjs';
 import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
@@ -59,7 +60,14 @@ const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be
 
 if (browser) { dist = await build(); if (!dist) finish(1); }
 
-const sim = (r) => guard(`sim ${r}`, async () => { const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/sim.mjs'), r]), line = text.trim().split('\n').at(-1); let d; try { d = JSON.parse(line); } catch { d = { job: `sim ${r}`, passed: 0, notes: {}, fails: [`the simulation stopped (code ${code}): ${text.trim().slice(0, 500)}`] }; } return show(d); });
+// Each room's simulation in parts, side by side. The last one to end shows them all as one.
+const simJobs = (r) => {
+  const parts = partsOf(r), got = [];
+  return parts.map((p, i) => guard(`sim ${r}`, async () => {
+    got[i] = await simPart(r, p);
+    return Object.keys(got).length === parts.length ? show(joinParts(r, got)) : null;
+  }));
+};
 // Pictures of the version to compare with, kept until the commit, the tools or Chrome change.
 const stamp = createHash('sha1').update(['lib/inpage.js', 'lib/play.mjs', 'lib/chrome.mjs', 'lib/game.mjs'].map((f) => fs.readFileSync(path.join(ROOT, 'tools', f))).join()).update(chromeVersion()).digest('hex').slice(0, 10);
 const moments = {}, odd = {}, moved = {}, baseJobs = [], waitMoments = {};
@@ -111,7 +119,8 @@ const weight = (r) => (LAYOUTS[r].LAYOUT.length * 2) + (LAYOUTS[r].TOSS.length *
 const heavy = [...good].sort((a, b) => weight(b) - weight(a));
 // The liquids belong to no room: tried when shared code changed, and before every deploy.
 const liquids = !browser || (what && what.shared.length) || toolsChanged(base) ? LIQUIDS.map((l) => l.id) : [];
-const cpuJobs = [...heavy.map(sim), ...liquids.map((n) => guard(`liquid ${n}`, async () => show(await liquidMoves(n)))),
+// The long parts first, the short ones fill the gaps.
+const sims = heavy.map(simJobs), cpuJobs = [...sims.map((l) => l[0]), ...sims.flatMap((l) => l.slice(1)), ...liquids.map((n) => guard(`liquid ${n}`, async () => show(await liquidMoves(n)))),
   ...(liquids.length ? OWN : []).map((r) => guard(`liquid water in ${r}`, async () => show(await liquidMoves('water', r)))), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
 if (browser) {
   // Unified worker pool with a browser cap (max 4 concurrent Chrome tabs) so sims take all cores once browser work finishes.

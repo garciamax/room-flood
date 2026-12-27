@@ -1,10 +1,15 @@
 // Plays one room without a browser: the real game from src/game.js, only without its picture and sound.
 // Used by check.mjs, one process per room, because a room's layout is fixed when its modules load.
+//   node tools/sim.mjs <room>          everything, one after another
+//   node tools/sim.mjs <room> <part>   one part of it (tools/lib/parts.mjs), so that they can run side by side
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, Findings, round } from './lib/util.mjs';
+import { PARTS } from './lib/parts.mjs';
 
-const room = process.argv[2], F = new Findings(`sim ${room}`);
+const room = process.argv[2], part = process.argv[3], F = new Findings(`sim ${room}`);
+if (part && !PARTS.includes(part)) { console.error(`Unknown part: ${part}. Parts: ${PARTS.join(', ')}`); process.exit(2); }
+const does = (name) => !part || part === name;
 globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/?room=${room}` }; globalThis.matchMedia = () => ({ matches: true });
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -20,15 +25,15 @@ const place = (b) => `${b.name} at ${b.pos.toArray().map((v) => v.toFixed(2)).jo
 
 // The floor under the water and the floor under your feet are built separately and have to agree.
 phys.world.step(); const apart = [];
-for (let j = 0; j < NZ; j++) for (let i = 0; i < sim.iDoor; i++) {
+if (does('flood')) for (let j = 0; j < NZ; j++) for (let i = 0; i < sim.iDoor; i++) {
   const [x, z] = at(i, j), b = sim.b[i + j * NX]; if (b > 3 || BASINS.some((B) => inset(B, x, z) >= 0)) continue;
   if (ceilingAt(x, z) - b < 0.5) continue; const y = b + 0.35;   // nobody stands where the ceiling is that low
   const hit = phys.world.castRay(new phys.R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 8, true), top = hit ? y - hit.timeOfImpact : -9; if (Math.abs(top - b) > 0.05) apart.push(`x ${x.toFixed(2)} z ${z.toFixed(2)}: water stands on ${b.toFixed(2)}, feet on ${top.toFixed(2)}`);
 }
-F.check(!apart.length, `water and collisions disagree about the floor in ${apart.length} places, for example ${apart[0]}`);
+if (does('flood')) F.check(!apart.length, `water and collisions disagree about the floor in ${apart.length} places, for example ${apart[0]}`);
 
 // Water alone: whatever is poured in stays, to a tenth of a percent.
-{ for (let q = 0; q < 40; q++) sim.addWater(DRAIN.x, DRAIN.z, 0.02); const v = water(); for (let t = 0; t < 3; t += DT) sim.step(DT); F.check(Math.abs(water() - v) < v * 0.001, `water is not conserved: ${v.toFixed(3)} m3 became ${water().toFixed(3)} m3`); sim.reset(); }
+if (does('flood')) { for (let q = 0; q < 40; q++) sim.addWater(DRAIN.x, DRAIN.z, 0.02); const v = water(); for (let t = 0; t < 3; t += DT) sim.step(DT); F.check(Math.abs(water() - v) < v * 0.001, `water is not conserved: ${v.toFixed(3)} m3 became ${water().toFixed(3)} m3`); sim.reset(); }
 
 // The game, with plain boxes for looks. Everything starts turned off.
 const missing = [...new Set([...LAYOUT.map(([k]) => k), ...TOSS])].filter((k) => !SIZES[k]);
@@ -57,6 +62,8 @@ const run = (seconds, until = () => false) => { let t = 0; for (; t < seconds &&
 const dropVol = () => { let v = 0; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
 const begin = () => { run(0.3); return { dropVol: dropVol(), volume: sim.volume, valve: now.valve, taps: game.taps.open.reduce((a, b) => a + b, 0) }; }, opened = begin();
 game.reset(); off();
+
+if (does('flood')) {   // one long story: at rest, walking, taps, flood, drain, reset. Each needs what came before.
 
 // Does anything start out inside something else? Collision shapes are rough, so a few centimetres do not count.
 phys.world.step(); const parts = [], fixed = [];
@@ -120,9 +127,10 @@ S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15)
   const lost = phys.bodies.filter((b) => b.spawned || b.pos.distanceTo(new THREE.Vector3(...b.home.pos)) > 1e-3); F.check(!lost.length, `reset does not put back ${lost.map(place).join('; ')}`);
   const b = begin(), far = Object.keys(opened).filter((k) => Math.abs(opened[k] - b[k]) > Math.abs(opened[k]) * 0.05 + 0.003);
   F.check(!far.length, `0.3 s after a reset ${far.map((k) => `${k} is ${b[k].toFixed(3)}, in a room just opened ${opened[k].toFixed(3)}`).join(', ')}`); }
+}
 
 // The pipe and the taps: start off, pour when opened, stop when turned off, and stop at their level. Water in the air counts too.
-{ const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t, count = all) => { const v = count(); run(t); return count() - v; };
+if (does('use')) { const all = () => { let v = water(); for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; }, gain = (t, count = all) => { const v = count(); run(t); return count() - v; };
   // At the end only what is poured counts: things still rising through deep water push it aside, which looks like more water.
   let landed = 0; const add = sim.addWater, poured = () => { let v = landed; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
   sim.addWater = (x, z, v, ...more) => { landed += v; add.call(sim, x, z, v, ...more); };
@@ -134,7 +142,7 @@ S.door = false; S.drain = true; const drained = run(90, () => sim.volume < 0.15)
   sim.addWater = add; }
 
 // The toy train: it drives round, stops when switched off, floats off its rails, and a reset puts it back.
-if (game.train) { const { train } = game, on = () => train.cars.filter((c) => c.on).length, all = train.cars.length, gone = () => Math.max(...train.cars.map(({ b, back }) => { const p = train.path.on(train.s - back); return Math.hypot(p.x - b.pos.x, p.z - b.pos.z); }));
+if (does('moving') && game.train) { const { train } = game, on = () => train.cars.filter((c) => c.on).length, all = train.cars.length, gone = () => Math.max(...train.cars.map(({ b, back }) => { const p = train.path.on(train.s - back); return Math.hypot(p.x - b.pos.x, p.z - b.pos.z); }));
   game.reset(); off(); S.train = true; const lap = train.path.length / train.speed; run(lap * 1.1); F.check(train.s - train.lead > train.path.length, `the train does not get round its loop: ${(train.s - train.lead).toFixed(2)} m of ${train.path.length.toFixed(2)} m in ${lap.toFixed(0)} s`);
   F.check(on() === all && gone() < 0.03, `on dry rails ${all - on()} of ${all} cars came off, the worst is ${gone().toFixed(2)} m from its place`);
   S.train = false; run(2); const s = train.s; run(1); F.check(train.s === s, 'the train rolls on after it was switched off');
@@ -142,7 +150,7 @@ if (game.train) { const { train } = game, on = () => train.cars.filter((c) => c.
   game.reset(); F.check(on() === all && gone() < 1e-3, 'a reset does not put the train back on its rails'); F.note('train lap s', round(lap, 0)); }
 
 // The bell: hangs still, one pull makes it strike, more pulls never turn it over, a thrown crate sounds it, and it stays on its axle.
-if (game.bell) {
+if (does('moving') && game.bell) {
   const { bell } = game, { body, arm } = bell, [hx, hy, hz] = body.home.pos; let most = 0, slip = 0, rung = 0;
   const swing = (t) => run(t, () => {
     rung += bell.strikes.length; most = Math.max(most, Math.abs(bell.angle));
@@ -160,7 +168,7 @@ if (game.bell) {
 }
 
 // The barred door: stays shut, opens, shuts, stops against people, holds things back and lets water through.
-if (game.cell) {
+if (does('moving') && game.cell) {
   const { cell } = game, { inside: [a, b, c, d], hinge, leaf, swing } = CELL, away = -Math.sign(Math.sin(swing) * leaf);   // the side it does not open to
   const own = player.step, mid = hinge[1] + leaf / 2, inIt = (p) => p.x > a && p.x < b && p.z > c && p.z < d, side = Math.sign(hinge[0] - (a + b) / 2) || 1;
   game.reset(); off(); run(1); F.check(cell.locked && cell.angle === 0, 'left alone, the cell door does not stay shut');
@@ -190,7 +198,7 @@ if (game.cell) {
 }
 
 // Throw things right beside whatever nearly reaches the ceiling, and one of each kind into the open.
-{ const spots = [], bad = [], throwOne = (x, y, z, yaw) => {
+if (does('use')) { const spots = [], bad = [], throwOne = (x, y, z, yaw) => {
     game.reset(); off(); S.tool = 3; S.playing = S.lmb = true; player.step = () => { camera.position.set(x, y, z); camera.rotation.set(0, yaw, 0, 'YXZ'); }; player.step(); step(); S.lmb = false;
     const b = phys.bodies.find((c) => c.spawned), roof = b && ceilingAt(b.pos.x, b.pos.z); if (!b) bad.push(`nothing is thrown from ${[x, y, z].map((v) => v.toFixed(1))}`); else if (b.pos.y > roof || b.pos.y < 0) bad.push(`${place(b)}, thrown from ${[x, y, z].map((v) => v.toFixed(1))}, is above the ceiling or under the floor`); };
   for (let x = ROOM.x0 + 0.4; x < ROOM.x1 - 0.3; x += 0.3) for (let z = ROOM.z0 + 0.4; z < ROOM.z1 - 0.3; z += 0.3) {
@@ -201,7 +209,7 @@ if (game.cell) {
   F.check(!bad.length, `throwing: ${bad.slice(0, 3).join('; ')}`); }
 
 // The bucket: pours endlessly while held, adds water, stops when released, and resets upright.
-{ let landed = 0; const add = sim.addWater;
+if (does('use')) { let landed = 0; const add = sim.addWater;
   const poured = () => { let v = landed; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
   sim.addWater = (x, z, v, ...more) => { landed += v; add.call(sim, x, z, v, ...more); };
   game.reset(); off(); game.pick(4); S.playing = S.lmb = true;
@@ -214,7 +222,7 @@ if (game.cell) {
 
 // A swimmer whom the water leaves on, under or beside open steps and shelves.
 game.reset(); off(); run(0.2);
-{ const tight = () => {
+if (does('use')) { const tight = () => {
     let d = 0; phys.world.forEachCollider((c) => { if (!c.parent()) d = Math.min(d, player.col.contactCollider(c, 0)?.distance ?? 0); });
     return d < -0.02;
   };
@@ -229,12 +237,13 @@ game.reset(); off(); run(0.2);
     }
   }
   game.reset(); }
+// Watched during every step, so every part answers for its own.
 F.check(!wedged.size, `standing up from swimming, the player ends up inside the room, ${[...wedged].slice(0, 3).map(([p, d]) => `${Math.round(-d * 100)} cm deep at ${p}`).join('; ')}, ${wedged.size} times in all`);
 F.check(!frozen, `the physics gave up on the player's body at ${frozen}: they can never move again`);
 
 // Things wedged against the player: walking or swimming into one, nobody shoves it faster than they move themselves.
 game.reset(); off(); player.reset();
-{ let seed = 7, worst = 0, what = ''; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32, zero = { x: 0, y: 0, z: 0 };
+if (does('use')) { let seed = 7, worst = 0, what = ''; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32, zero = { x: 0, y: 0, z: 0 };
   const still = (b) => { b.rb.setLinvel(zero, true); b.rb.setAngvel(zero, true); };
   for (const name of [...new Set(TOSS)]) for (let i = 0; i < 60; i++) {
     player.reset(); if (i % 2) player.setSwim(true, player.rb.translation());
