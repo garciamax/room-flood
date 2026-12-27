@@ -19,7 +19,7 @@ export const LAMPS = [[-1.7, -1.15], [1.5, -1.15], [-0.6, 1.72]], LAMP = 2.36;
 const [front, back] = RAILS, S = SHELVES, C = COUNTER, OUT = Math.PI / 2;
 // Half the height of what stands on something here, and how far below its hook the middle of a thing hangs.
 const HALF = {
-  barstool: 0.3753, basket: 0.0594, beans: 0.0738, board: 0.0206, chopblock: 0.4, cleaver: 0.0121, crate: 0.1746, ham: 0.087, mat: 0.0135,
+  barstool: 0.3753, basket: 0.0594, beans: 0.0738, board: 0.0206, boxbot: 0.2195, chopblock: 0.4, cleaver: 0.0121, crate: 0.1746, ham: 0.087, mat: 0.0135,
   milkcrate: 0.1321, pig: 0.1607, salami: 0.0376, scales: 0.2, shopbasket: 0.108, spray: 0.1135, sprig: 0.1335, steak: 0.013, till: 0.205, tomatoes: 0.0593, towelroll: 0.172, wetsign: 0.315,
 };
 const HANG = { ham: 0.365, salami: 0.2286, sausages: 0.283 };
@@ -58,7 +58,7 @@ export default {
     ...hang(front, ['sausages'], ['salami', 0.7], ['salami', 2], ['sausages', 1], ['salami', 0.2], ['sausages', 2.2], ['salami', 1.4], ['salami', 2.8], ['sausages', 0.4]),
     ...hang(back, ['ham', Math.PI], ['ham', 2.9], ['ham', 3.3], ['salami', 0.4], ['sausages', 1.2], ['ham', Math.PI], ['ham', 2.7], ['sausages', 0.3], ['ham', 3.4]),
     // on the counter
-    ...on(C.top, ['scales', 0.42, 0.68], ['till', 1.12, 0.62], ['board', -0.35, 0.66, 0.06]), ...on(C.top + 0.042, ['steak', -0.42, 0.66, 0.4], ['cleaver', -0.2, 0.68, 1.9]),
+    ...on(C.top, ['scales', 0.42, 0.68], ['till', 1.12, 0.62], ['board', -0.35, 0.66, 0.06], ['boxbot', -1.1, 0.64, 2.65]), ...on(C.top + 0.042, ['steak', -0.42, 0.66, 0.4], ['cleaver', -0.2, 0.68, 1.9]),
     // the bench and the block
     ...on(BENCH.top, ['board', -2.3, 2.7, -0.05], ['spray', -0.55, 2.82, 0.4], ['towelroll', -0.8, 2.84], ['cleaver', -1.55, 2.66, 0.35], ['basket', -2.85, 2.72, 1.5]),
     ...on(BENCH.top + 0.042, ['steak', -2.38, 2.7, 0.2], ['steak', -2.17, 2.72, 2.4]),
