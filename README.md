@@ -15,7 +15,7 @@ There are fourteen rooms: a sunny living room, a kitchen where the tap has blown
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
-| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea or milk | Q for the next, Shift+Q for the one before | row under the top bar |
+| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk or honey | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |

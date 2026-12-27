@@ -70,6 +70,13 @@ export const LIQUIDS = [
     visc: 8e-6, hold: 0, dens: 1.03, grip: 0, fizz: 1.1, fade: 0.5, splash: 1,
     jet: WATER_JET, stain: { color: '#ece8da', cover: 0.35 },
   },
+  {
+    // Runs until it lies flat, however slowly: that is why it has no hold.
+    id: 'honey', name: 'Honey', swatch: '#d07c08',
+    absorb: [1.6, 8, 75], cloud: 5, body: [0.84, 0.39, 0.015], froth: [1, 0.8, 0.42], calm: 1,
+    visc: 0.05, hold: 0, dens: 1.42, grip: 8, fizz: 0, fade: 3, splash: 0.03,
+    jet: { speed: 0.55, spread: 0.15, size: 2, mist: 0 }, stain: { color: '#d8921f', cover: 0.4 },
+  },
 ];
 
 // The same list for one room: first what the room itself floods with, which then changes places with water.
