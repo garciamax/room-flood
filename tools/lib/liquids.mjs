@@ -15,7 +15,7 @@ export async function liquidMoves(id, own) {
 }
 
 // Runs in the page. Every picture starts where the one before it ended, unless it says fresh.
-const PAGE = `(() => {
+export const PAGE = `(() => {
   const f = window.flood, T = window.tool, at = (...a) => T.look(...a), L = (window.liq = {});
   L.pour = (s, tool, k) => { f.pick(tool); f.game.fill(k); f.S.lmb = true; T.go(s); f.S.lmb = false; };
   L.all = (k, h) => { const { sim } = f, { blend } = sim, NX = sim.h.length / (sim.u.length - sim.h.length); if (k) blend.start(k);

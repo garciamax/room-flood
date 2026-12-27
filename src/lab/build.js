@@ -1,8 +1,11 @@
 // How the lab looks: lines every 10 cm on the floor and the far wall, the thicker ones every metre.
-// V shows what the props collide as, and in red where their weight sits.
+// V shows what the props collide as, and in red where their weight sits. O opens the panel for the liquids.
 import * as THREE from 'three';
-import { ROOM, DOOR, WINDOW, LAYOUT } from '../config.js';
+import { ROOM, DOOR, WINDOW, LAYOUT, LIQUIDS } from '../config.js';
+import { refresh } from '../blend.js';
 import { makeKit } from '../kit.js';
+import { Tweaks } from './params.js';
+import { addPanel } from './panel.js';
 
 // Only what the tools need, each by name: handing out THREE itself, or taking it apart with const { } = THREE,
 // would put all of three.js into the download of every room.
@@ -40,8 +43,9 @@ export async function build(scene, renderer) {
     if (e.code !== 'KeyV' || e.repeat) return;
     for (const b of window.flood.phys.bodies) if (!hide(b)) shapes(b);
   });
-  // The tools in tools/lib/asset-page.js work with these.
-  return { sun, sky, bulb, door, valve, grate, prop, shapes, hide, THREE: PARTS };
+  const tweaks = new Tweaks(LIQUIDS, refresh), panel = addPanel(tweaks);
+  // The tools in tools/lib/asset-page.js and tools/lib/try.mjs work with these.
+  return { tweaks, panel, sun, sky, bulb, door, valve, grate, prop, shapes, hide, THREE: PARTS };
 }
 
 // Stand the props on the floor, side by side. The game reads LAYOUT after this.

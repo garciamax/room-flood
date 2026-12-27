@@ -15,6 +15,7 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - A bug the check missed: first make a check that fails, then fix it.
 - `npm run asset <id>` (about 15 seconds) tries a prop on its own. Open `.check/assets.png`: does the green shape fit, is the size right against the 10 cm squares? Check `tools/prop-costs.json` before placing many props in one room.
 - `npm run liquids [id ...]` (about a minute for all) tries what the hose and bucket pour. Change numbers in `src/liquids.js`, run it, open `.check/liquids.png`.
+- `npm run try <liquid> <setting>=<value> ...` (about 40 s, `--no-browser` for the numbers only) compares other settings with those in `src/liquids.js` without changing a file: how it spreads, foams, carries a thing, and what a step costs. CHANGED marks what chance does not explain. Open `.check/try.png`. A preset the user copied from the lab panel goes in with `--preset '<text>'`. Look for good numbers this way first, then write them into `src/liquids.js` and run `npm run liquids`.
 - `npm run shots -- <room> <x,y,z,yaw,pitch> ... --door 5` gives pictures from anywhere; `--plan <height>` renders a top-down diagram with axes and sizes. Do not write new browser scripts; extend `tools/`.
 
 ## Changing things
@@ -32,4 +33,6 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - Every `.webp` in models and textures needs a half-size `.s.webp` twin.
 - Props load by themselves when LAYOUT or TOSS names them. `K.load([...])` is only for furniture that stays put.
 - Prop files are read without a browser: they get everything from the page through `K` and must not import `config.js`, `device.js` or `kit.js`.
+- A new number in `src/liquids.js` also goes into `src/lab/params.js`. If something is worked out from it once at the start, `refresh` in `blend.js` has to do that again.
+- Speed of a thing: use where it went, not Rapier's `linvel()`, which says 0.06 m/s for one that floats dead still.
 - Keep lines short in new code; a comment at the end of a long line has swallowed code before.

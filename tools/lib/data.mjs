@@ -5,6 +5,7 @@ import { ROOT, LAYOUTS, PROPS, Findings, round } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 import { LIQUIDS } from '../../src/liquids.js';
+import { PARAMS, Tweaks, paramsOf, read, wrong } from '../../src/lab/params.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
 const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'LIQUID', 'GRID'];
@@ -110,6 +111,26 @@ export function checkFiles({ allowUnused = false } = {}) {
   for (const f of list) if (f.startsWith('props/')) { const k = path.basename(f, '.js'); F.check(PROPS[k], `src/${f} is not in the list in src/props.js`); textures(F, f); }
   textures(F, 'shapes.js');
   for (const [k, p] of Object.entries(PROPS)) checkProp(F, k, p);
+  return F;
+}
+
+// Can everything in src/liquids.js be changed in the lab, and do its values lie within the sliders?
+export function checkParams() {
+  const F = new Findings('data settings'), aside = ['id', 'name', 'swatch'], keys = PARAMS.map((p) => p.key);
+  F.check(new Set(keys).size === keys.length, 'src/lab/params.js: a setting is there twice');
+  for (const l of LIQUIDS) {
+    for (const p of paramsOf(l)) { const bad = wrong(l, p.key, read(l, p.key)); F.check(!bad, `src/lab/params.js: ${l.id}: ${bad}`); }
+    const deep = Object.entries(l).filter(([k, v]) => !aside.includes(k) && v !== null)
+      .flatMap(([k, v]) => (typeof v !== 'object' || keys.includes(k) ? [k] : Object.keys(v).map((q) => `${k}.${q}`)));
+    for (const k of deep) F.check(keys.includes(k), `src/liquids.js: ${l.id} has ${k}, which is not in src/lab/params.js`);
+  }
+  // There and back: a preset holds what differs, and a bad one changes nothing.
+  const t = new Tweaks(structuredClone(LIQUIDS)), one = { liquid: 'mud', set: { visc: 0.01, body: [0.1, 0.2, 0.3], 'jet.speed': 0.5, 'stain.color': '#112233' } };
+  t.apply(one); const got = t.preset('mud').set;
+  F.check(Object.keys(got).length === 4 && Object.entries(one.set).every(([k, v]) => JSON.stringify(got[k]) === JSON.stringify(v)), 'src/lab/params.js: a preset does not come back as it went in');
+  let threw = false; try { t.apply({ liquid: 'mud', set: { dens: 2, visc: -1 } }); } catch { threw = true; }
+  F.check(threw && t.liquid('mud').dens === 1.5, 'src/lab/params.js: a bad preset is taken, or half of it');
+  t.reset('mud'); F.check(JSON.stringify(t.liquids) === JSON.stringify(LIQUIDS), 'src/lab/params.js: a reset does not bring everything back');
   return F;
 }
 

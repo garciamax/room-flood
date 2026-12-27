@@ -63,6 +63,9 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/rooms/<id>/layout.js`: a room as data (walls, door, window, stairs, furniture, floating objects, water levels, and LIQUID if it is not water)
 - `src/rooms/<id>/build.js`: how that room looks, made from the shared parts in `src/kit.js`
 - `src/lab`: the lab, a plain room to try props in, not in the menu: `?room=lab&prop=duck,crate`. V shows what they collide as
+- `src/lab/params.js`: every setting of a liquid that can be changed while the game runs, with its range and unit. The sliders and `npm run try` both use it
+- `src/lab/panel.js`: the sliders of the lab, with presets and live curves. `O` opens them, or `?room=lab&prop=crate&tweak`
+- `src/lab/recorder.js`: measures a running game: milliseconds for each part of a step, liquid that gets lost, and how liquid and things move over time
 - `src/layouts.js`: the list of rooms; `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
@@ -72,6 +75,8 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/attic`, lists it in `src/layouts.js`, makes a menu picture, and already passes the check. Whatever only that room uses goes in its folder.
 
 To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm run prop-sizes`, then `npm run asset <id>`. That tries it on its own in the lab, before any room uses it: holes in its surface, cost, whether it stands on the floor without hovering, floats or sinks as its density says, can be picked up and survives being thrown, on desktop and phone. The pictures are in `.check/assets.png`.
+
+To find better numbers for a liquid: `npm run dev`, open `?room=lab&prop=crate&tweak`, move the sliders and press Pour again. Presets are saved in that browser, and their text can be copied. `npm run try -- --preset '<that text>'` measures one against the original, and `npm run try mud visc=0.01` does the same for settings typed by hand. It prints a link that opens the lab with them. A preset changes nothing in the game: for that, put its numbers into `src/liquids.js`. Only the liquids that are poured have all settings. The water of a room gets its look from the room and its flow from the solver.
 
 ### Checks
 
@@ -89,6 +94,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 - `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)
 - `tools/lib/moves.mjs`: does everything still move the same? `tools/lib/flood.mjs` plays eight random floods with the live version and eight with this one, and their numbers may differ no more than chance explains. Left out when nothing that moves things has changed
 - `tools/liquids-sim.mjs`, `tools/lib/liquids.mjs`: each liquid on its own in the lab: spreading, foam, mixing, floating, stains and washing off, pictures, buttons
+- `tools/try-sim.mjs`, `tools/lib/try.mjs`: experiments with one liquid for `npm run try`, and whether the panel works and measuring changes nothing
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 
 | | |
@@ -99,6 +105,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 | `npm run shots -- beerbar 1,1.6,0,1.2,-0.2 --pipe 4` | the same, with the pipe and every tap on for four seconds |
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run liquids slime beer` | try liquids on their own, in `.check/liquids.png`; without a name, all of them (`-- --no-browser` for the numbers only) |
+| `npm run try mud visc=0.01` | mud with another thickness next to mud as it is: poured on a dry floor and with a crate falling in, numbers and time per step, with pictures and curves in `.check/try.png` (`-- mud --list` for all settings, `--prop duck` for another thing) |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |
 | `npm run get search model lantern` | search Poly Haven models or textures by keyword |

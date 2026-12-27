@@ -14,7 +14,7 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { ROOT, OUT, setOut, LAYOUTS, ROOMS, Findings, pool, run, round, pickRooms, treeHash, acquireLock } from './lib/util.mjs';
-import { checkRoomData, checkFiles } from './lib/data.mjs';
+import { checkRoomData, checkFiles, checkParams } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
 import { CHROME } from './lib/chrome.mjs';
 import { VIEWS, pictures, stills, still, playRoom, phoneRoom, menu } from './lib/play.mjs';
@@ -23,6 +23,7 @@ import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
+import { panelWorks } from './lib/try.mjs';
 import { partsOf, simPart, joinParts } from './lib/parts.mjs';
 import { sceneBefore, openOnce, sceneDiff, mustSimulate } from './lib/quick.mjs';
 import { printNow, remember } from './lib/checked.mjs';
@@ -64,7 +65,7 @@ if (browser && !quick && !explicit && !forceAll && what && !what.shared.length &
 }
 
 // Always validate data across all rooms (takes <50 ms) so cross-room or prop issues are never missed.
-for (const r of (explicit ? rooms : ROOMS)) show(checkRoomData(r)); show(checkFiles());
+for (const r of (explicit ? rooms : ROOMS)) show(checkRoomData(r)); show(checkFiles()); show(checkParams());
 const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
 if (browser && !quick) { dist = await build(); if (!dist) finish(1); }
@@ -151,6 +152,7 @@ if (browser) {
     ...heavy.map((r) => withTab(guard(`phone ${r}`, async () => show(await phoneRoom(dist, r))))),
     ...props.map((n) => withTab(lab(n))),
     ...(liquids.length ? OWN : []).map((r) => withTab(guard(`looks water in ${r}`, async () => show(await ownLooks(dist, r))))),
+    ...(liquids.length ? [withTab(guard('tweak panel', async () => show(await panelWorks(dist))))] : []),
     ...liquids.map((n) => withTab(guard(`looks ${n}`, async () => show(await liquidLooks(dist, n))))),
   ];
   // Interleave browser and CPU jobs so both GPU and CPU saturate immediately from t = 0.

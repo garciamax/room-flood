@@ -12,6 +12,7 @@
     "asset": "node tools/asset.mjs",
     "shots": "node tools/shots.mjs",
     "liquids": "node tools/liquids.mjs",
+    "try": "node tools/try.mjs",
     "menu-picture": "node tools/menu-picture.mjs",
     "prop-sizes": "node tools/prop-sizes.mjs",
     "get": "node tools/get.mjs",
