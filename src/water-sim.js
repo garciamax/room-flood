@@ -126,10 +126,11 @@ export class WaterSim {
     const i = c % NX, j = (c / NX) | 0;
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const ii = i + di, jj = j + dj;
-      if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+      // What would go into a wall stays in front of it. Most walls stand where the grid ends.
+      const off = ii < 0 || jj < 0 || ii >= NX || jj >= NZ;
       const n = ii + jj * NX;
       const t = (di ? 0.25 : 0.5) * (dj ? 0.25 : 0.5);
-      const to = this.b[n] > this.b[c] + 0.1 ? c : n;
+      const to = off || this.b[n] > this.b[c] + 0.1 ? c : n;
       if (liquid || this.blend.live.length) this.blend.pour(to, this.h[to], (vol * t) / AREA, liquid);
       if (to !== n) { this.h[c] += (vol * t) / AREA; continue; }
       const add = (vol * t) / AREA, mix = add / (this.h[n] + add + 1e-6);

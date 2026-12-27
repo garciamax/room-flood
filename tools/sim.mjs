@@ -35,6 +35,17 @@ if (does('flood')) F.check(!apart.length, `water and collisions disagree about t
 // Water alone: whatever is poured in stays, to a tenth of a percent.
 if (does('flood')) { for (let q = 0; q < 40; q++) sim.addWater(DRAIN.x, DRAIN.z, 0.02); const v = water(); for (let t = 0; t < 3; t += DT) sim.step(DT); F.check(Math.abs(water() - v) < v * 0.001, `water is not conserved: ${v.toFixed(3)} m3 became ${water().toFixed(3)} m3`); sim.reset(); }
 
+// All of what lands somewhere arrives, also right at a wall, where the simulated area ends in most rooms.
+if (does('flood')) {
+  const w = new WaterSim(), all = () => w.h.reduce((a, v) => a + v, 0) * DX * DX, before = all(), each = 0.001; let n = 0;
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < w.iDoor; i++) {
+    const [x, z] = at(i, j), edge = Math.min(x - ROOM.x0, z - ROOM.z0, ROOM.z1 - z);
+    if (edge > 0 && edge < DX * 1.5) { w.addWater(x, z, each); n++; }
+  }
+  const came = (all() - before) / (n * each);
+  F.check(n > 0 && Math.abs(came - 1) < 0.001, `of what lands along the walls only ${(came * 100).toFixed(1)} % arrives`);
+}
+
 // The game, with plain boxes for looks. Everything starts turned off.
 const missing = [...new Set([...LAYOUT.map(([k]) => k), ...TOSS])].filter((k) => !SIZES[k]);
 if (!F.check(!missing.length, `the size of ${missing.join(', ')} is not known: npm run prop-sizes`)) { console.log(JSON.stringify(F)); process.exit(0); }
