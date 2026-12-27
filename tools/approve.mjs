@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUT, pickRooms, treeHash } from './lib/util.mjs';
+import { printNow, remember } from './lib/checked.mjs';
 import { VIEWS } from './lib/play.mjs';
 import { desk, APPROVED } from './lib/compare.mjs';
 
@@ -22,6 +23,8 @@ if (bad.length) {
 if (allow && report.tree && report.tree !== treeHash()) {
   console.error('Files changed since the last check. Run npm run check again before approving.'); process.exit(1);
 }
+// Nothing is left that failed: with what the user agreed to, a full check has passed after all.
+if (allow && report.print && report.print === printNow()) remember(report.print, true);
 const d = await desk(), file = path.join(APPROVED, 'numbers.json'); for (const r of rooms) for (const v of VIEWS) await d.small(`now/${r}-${v}.png`, path.join(APPROVED, `${r}-${v}.webp`));
 const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, now = JSON.parse(fs.readFileSync(numbers, 'utf8')); for (const r of rooms) old[r] = now[r]; fs.writeFileSync(file, `${JSON.stringify(old, null, 1)}\n`);
 await d.close(); console.log(`Approved: ${rooms.join(', ')}. Commit tools/approved together with the room.`); process.exit(0);

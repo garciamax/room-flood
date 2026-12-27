@@ -25,6 +25,7 @@ import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
 import { partsOf, simPart, joinParts } from './lib/parts.mjs';
 import { sceneBefore, openOnce, sceneDiff, mustSimulate } from './lib/quick.mjs';
+import { printNow, remember } from './lib/checked.mjs';
 import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
@@ -41,6 +42,8 @@ if (browser) {
   for (const name of fs.readdirSync(OUT)) if (name !== '.lock') fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 }
 
+// What is checked here, to see at the end that it is still the same.
+const print = browser && !quick && !baseRef ? printNow() : null;
 const all = [], looks = [], allowable = [], show = (f) => { all.push(f); console.log(`${f.fails.length ? 'FAIL' : 'PASS'}  ${f.job.padEnd(18)} ${String(f.passed).padStart(3)} ok${Object.entries(f.notes).map(([k, v]) => `, ${k} ${v}`).join('')}`); for (const m of f.fails) console.log(`      - ${m}`); return f; };
 const look = (m) => { looks.push(m); console.log(`LOOK  ${m}`); };
 const guard = (job, fn) => async () => { try { return await fn(); } catch (e) { const f = new Findings(job); f.check(false, e.message); return show(f); } };
@@ -271,7 +274,10 @@ function numbers() {
 
 function finish(code) {
   const bad = all.filter((f) => f.fails.length);
-  if (browser) fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, tree: treeHash(), findings: all, looks, allowable }, null, 1));
+  // Only every room, against the live version, on files that nobody changed meanwhile, counts for npm run ship.
+  const full = !!print && rooms.length === ROOMS.length && printNow() === print;
+  if (print && (bad.length || code)) remember(print, false); else if (full) remember(print, true);
+  if (browser) fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, tree: treeHash(), print: full ? print : null, findings: all, looks, allowable }, null, 1));
   console.log(`\n${bad.length || code ? 'FAILED' : looks.length ? 'PASSED, but a person has to look' : 'PASSED'}: ${all.reduce((n, f) => n + f.passed, 0)} ok, ${bad.reduce((n, f) => n + f.fails.length, code ? 1 : 0)} failed, ${looks.length} to look at, ${Math.round((Date.now() - began) / 1000)} s.${browser && fs.existsSync(path.join(OUT, 'sheet.png')) ? ` Pictures: ${path.relative(ROOT, OUT)}/sheet.png` : ''}`);
   if (quick) console.log('This was the quick check: no pictures were compared. Before publishing: npm run check -- --all');
   process.exit(code ?? (bad.length ? 1 : 0));

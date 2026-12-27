@@ -83,6 +83,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to. The check runs it in parts side by side (`tools/lib/parts.mjs`); `node tools/sim.mjs kitchen use` runs one part
 - `tools/lib/play.mjs`: the real game: errors, eight pictures, the same eight moments drawn by the live version and by this one, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
 - `tools/lib/quick.mjs`, `tools/lib/scene.js`: the quick check, and the list of all that decides how a room looks
+- `tools/lib/checked.mjs`: remembers which files passed a full check, for `npm run ship`
 - `tools/lib/asset.mjs`: props that were added or changed, on their own in the lab
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)
@@ -105,7 +106,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 | `npm run prop-sizes` | measure every prop's size (`tools/prop-sizes.json`) and triangle/mesh budget (`tools/prop-costs.json`) |
 | `npm run approve kitchen` | accept how a room looks now (add `-- --allow` to accept verified visual/drift diffs without rerunning the check) |
 | `npm run live` | after a push: wait for the deploy and open every room on the site (with 1 automatic retry for transient errors) |
-| `npm run ship` | verify clean `main`, push to `origin/main`, and run `npm run live` |
+| `npm run ship` | verify clean `main` and that exactly these files passed a full check (`npm run check -- --all`), push to `origin/main`, and run `npm run live` |
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.
 

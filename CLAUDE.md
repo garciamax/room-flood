@@ -20,7 +20,7 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 ## Changing things
 - Engine changes (anything not owned by one room) come first, in their own commit, with all older rooms unchanged in the check.
 - Adding a room: use the `add-room` skill. Use `npm run get search <model|texture> <query>` to find Poly Haven assets instead of ad-hoc API scripts.
-- Pushing to `main` publishes the site. Push only when the user asks, then run `npm run live` (or `npm run ship` once commits are ready on `main`). When the user says "commit and push" for approved or tool-only work, commit and push straight to `main` rather than a side branch.
+- Pushing to `main` publishes the site. Push only when the user asks, then run `npm run live` (or, better, `npm run ship` once commits are ready on `main`: it refuses files that have not passed `npm run check -- --all`; do not push by hand to get past that). When the user says "commit and push" for approved or tool-only work, commit and push straight to `main` rather than a side branch.
 - What only one room uses lives in its folder, `src/rooms/<id>`. Rooms do not import from each other; what two of them need moves to `src`.
 - Everything that floats or can be thrown is a prop: one file in `src/props`, listed in `src/props.js`. After adding one or changing its shape: `npm run prop-sizes`, then `npm run asset <id>` until it passes, and only then use it in a room.
 - `src/game.js` stays free of the page and the graphics card, so the check can run it without a browser.
