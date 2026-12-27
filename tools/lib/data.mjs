@@ -5,10 +5,11 @@ import { ROOT, LAYOUTS, PROPS, Findings, round } from './util.mjs';
 import { files, roomOf } from './owned.mjs';
 import { rails } from '../../src/rails.js';
 import { LIQUIDS } from '../../src/liquids.js';
+import { KINDS } from '../../src/bell.js';
 import { PARAMS, Tweaks, paramsOf, read, wrong } from '../../src/lab/params.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'CELL', 'LIQUID', 'GRID'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'HOOKS', 'CELL', 'LIQUID', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -56,9 +57,21 @@ export function checkRoomData(id) {
     F.check([-1, 1].every((s) => inside(T.at[0] + s * T.half[0], T.at[1] + s * T.half[1], 0.1)), `${where}: TRAIN runs into a wall`);
   }
   if (L.BELL) {
-    const { prop, arm, rope } = L.BELL, hung = L.LAYOUT.filter(([k]) => k === prop);
+    const { prop, arm, rope, kind = 'church' } = L.BELL, hung = L.LAYOUT.filter(([k]) => k === prop);
     F.check(hung.length === 1 && hung[0][2] === 0 && !L.TOSS.includes(prop), `${where}: BELL.prop must be in LAYOUT once, with 0 as its turn, and not in TOSS`);
-    F.check(arm > 0 && nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3], `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1]`);
+    F.check(KINDS[kind], `${where}: BELL.kind must be one of ${Object.keys(KINDS).join(', ')}`);
+    const pulled = rope ? nums(rope, 4) && inside(rope[0], rope[1]) && rope[2] < rope[3] : kind === 'door';
+    F.check(arm > 0 && pulled, `${where}: BELL needs arm, the height of the axle above the middle of the bell, and rope [x,z,y0,y1], which only a door bell can do without`);
+  }
+  // Every hook holds one thing, and that hangs straight down from it.
+  for (const [i, p] of (L.HOOKS ?? []).entries()) {
+    if (!F.check(nums(p, 3) && inside(p[0], p[2]) && p[1] < R.h, `${where}: HOOKS[${i}] must be a point [x,y,z] in the room`)) continue;
+    const on = L.LAYOUT.filter(([k, [x, y, z], r]) => {
+      const l = PROPS[k]?.loop; if (!l || !Number.isFinite(r)) return false;
+      const u = x + l[0] * Math.cos(r) + l[2] * Math.sin(r), w = z - l[0] * Math.sin(r) + l[2] * Math.cos(r);
+      return Math.hypot(u - p[0], y + l[1] - p[1], w - p[2]) < 0.01;
+    });
+    F.check(on.length === 1, `${where}: ${on.length} things of LAYOUT hang from HOOKS[${i}] at ${p.join(', ')}, it should be one`);
   }
   if (L.LIQUID) {
     const { id, tint, body, white, shade, ...rest } = L.LIQUID, three = (v) => v === undefined || (nums(v, 3) && v.every((c) => c >= 0 && c <= 4));
@@ -134,12 +147,13 @@ export function checkParams() {
   return F;
 }
 
-const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides'];
+const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides', 'loop'];
 function checkProp(F, k, p) {
   const at = `src/props/${k}.js`;
   F.check(p.mass > 0 && p.rel > 0 && (p.low ?? 0) >= 0 && (p.low ?? 0) < 1, `${at}: needs a mass, a rel above 0 and low from 0 to below 1`);
   for (const f of Object.keys(p)) F.check(FIELDS.includes(f), `${at}: ${f} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
   F.check(!p.shape || ['ball', 'cylinder'].includes(p.shape), `${at}: shape is 'ball' or 'cylinder', or left out for a box`);
+  F.check(!p.loop || nums(p.loop, 3), `${at}: loop is a place [x,y,z] on it, from its middle`);
   F.check(!p.parts || (p.parts.length && p.parts.every((r) => nums(r, 6) && r.slice(3).every((v) => v > 0))), `${at}: every row of parts needs x, y, z and three half sizes above 0`);
   F.check(!p.make !== !p.model, `${at}: needs either a model or make(K)`);
   if (p.make) F.check(!model(k), `${at} is built in code, but public/assets/models/${k} has the same name`);

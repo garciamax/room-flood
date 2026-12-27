@@ -14,7 +14,7 @@ globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const THREE = await import('three');
-const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, ceilingAt } = await import('../src/config.js');
+const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, HOOKS, ceilingAt } = await import('../src/config.js');
 const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { createGame } = await import('../src/game.js');
 const { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
@@ -128,7 +128,8 @@ const pinned = (b) => {
   }
   return yes;
 };
-const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (rel < 0.9 && b.wet > 0.98 && above(b) < 0.08 && !pinned(b)) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15); });
+const hung = new Set(game.hooks?.list.filter((h) => h.joint).map((h) => h.B));   // still on its hook, and neither floats nor lies
+const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return !hung.has(b) && ((rel < 0.9 && b.wet > 0.98 && above(b) < 0.08 && !pinned(b)) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15)); });
 F.check(!odd.length, `should float but lies on the floor, or the other way round: ${odd.map(place).join('; ')}`);
 
 // Floating props under a deep hung shelf (>= 0.7 m deep) must fit their 3D diagonal in the clearance, or a flood wedges them floor-to-shelf.
@@ -184,10 +185,33 @@ if (does('moving') && game.bell) {
   for (let i = 0; i < 12; i++) { game.toggle('bell'); swing(0.7); } F.check(most > 0.7 && most < 1.25, `pulled 12 times, the bell swings to ${most.toFixed(2)} rad, it should be about 1`);
   F.check(slip < 0.03, `the bell comes ${(slip * 100).toFixed(1)} cm off its axle`);
   game.reset(); off(); run(1); F.check(Math.abs(bell.angle) < 0.02, 'the bell still swings after a reset');
-  rung = 0; phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [hx - 1.15, hy, hz], name: 'crate', spawned: true, vel: { x: 6, y: 0.5, z: 0 } }); swing(1); F.check(rung > 0, 'a crate thrown at the bell makes no sound');
+  const from = hx - 1.6 > ROOM.x0 ? -1 : 1;       // the side on which there is room to throw from
+  rung = 0; phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [hx + from * 1.15, hy, hz], name: 'crate', spawned: true, vel: { x: from * -6, y: 0.5, z: 0 } }); swing(1); F.check(rung > 0, 'a crate thrown at the bell makes no sound');
   // Hand it about by its lip: it may swing, but it stays up there.
   game.reset(); off(); player.held = body; body.rb.setGravityScale(0, true); slip = 0; const own = player.step; player.step = () => { camera.position.set(hx + 1.3, hy, hz + 0.9); camera.rotation.set(0, 0.6, 0, 'YXZ'); }; swing(3); game.drop(); player.step = own; swing(3);
   F.check(slip < 0.12, `pulled by hand, the bell comes ${(slip * 100).toFixed(0)} cm off its axle`); game.reset();
+}
+
+// Things on hooks: they hang still, swing when hit and stay on, come off in the hand and when the water carries them.
+if (does('moving') && game.hooks) {
+  const { hooks } = game, { loopOf } = await import('../src/hooks.js'), { list } = hooks, on = () => list.filter((h) => h.joint).length;
+  const slip = () => Math.max(...list.filter((h) => h.joint).map((h) => loopOf(h.B).distanceTo(h.at)));
+  const moved = () => Math.max(...list.map((h) => h.B.pos.distanceTo(new THREE.Vector3(...h.B.home.pos))));
+  game.reset(); off(); F.check(list.length === HOOKS.length, `only ${list.length} of ${HOOKS.length} hooks hold something`);
+  run(3); F.check(on() === list.length && moved() < 0.02, `left alone, ${list.length - on()} things fall off their hooks, and one moves ${moved().toFixed(2)} m`);
+  const { B } = list[0], push = 0.8 * B.mass; B.rb.applyImpulse({ x: push * 0.6, y: 0, z: push }, true); let far = 0, worst = 0;
+  run(2, () => { far = Math.max(far, moved()); worst = Math.max(worst, slip()); return false; });
+  F.check(far > 0.05 && on() === list.length, `a push moves what hangs there by ${far.toFixed(2)} m, and ${list.length - on()} things come off`);
+  F.check(worst < 0.03, `a thing comes ${(worst * 100).toFixed(1)} cm off its hook while it still hangs there`);
+  game.reset(); off(); const own = player.step, { x: hx, y: hy, z: hz } = B.pos.clone();
+  player.step = () => { camera.position.set(hx, hy, hz - 1); camera.rotation.set(0, Math.PI, 0, 'YXZ'); }; player.step(); player.held = B; run(0.1);
+  F.check(!list[0].joint, 'a thing taken in the hand stays on its hook'); game.drop(); player.step = own;
+  game.reset(); F.check(on() === list.length && moved() < 1e-3, 'a reset does not hang everything back up');
+  // Under water those that float are gone from their hooks, and the heavy ones still hang.
+  const deep = Math.max(...HOOKS.map((p) => p[1])) + 0.1; for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(0, deep - sim.b[c]);
+  run(4); const wrong = list.filter((h) => (h.B.rel < 0.98 ? h.joint : h.B.rel > 1.02 && !h.joint)).map((h) => h.B.name);
+  F.check(!wrong.length, `under water these stay on their hooks or leave them, against their density: ${[...new Set(wrong)].join(', ')}`);
+  game.reset();
 }
 
 // The barred door: stays shut, opens, shuts, stops against people, holds things back and lets water through.

@@ -1,12 +1,12 @@
 // The simulation of a room in parts that do not need each other, so that they can run side by side.
 //   flood    at rest, where one can walk, taps, flood, drain, reset: one long story, and most of the time
 //   use      pipe, throwing, bucket, standing up from swimming, shoving
-//   moving   train, bell and barred door, only in rooms that have one
+//   moving   train, bell, hooks and barred door, only in rooms that have one
 import path from 'node:path';
 import { ROOT, LAYOUTS, run } from './util.mjs';
 
 export const PARTS = ['flood', 'use', 'moving'];
-export const partsOf = (r) => PARTS.filter((p) => p !== 'moving' || ['TRAIN', 'BELL', 'CELL'].some((k) => LAYOUTS[r][k]));
+export const partsOf = (r) => PARTS.filter((p) => p !== 'moving' || ['TRAIN', 'BELL', 'HOOKS', 'CELL'].some((k) => LAYOUTS[r][k]));
 
 export async function simPart(r, part) {
   const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/sim.mjs'), r, part]);

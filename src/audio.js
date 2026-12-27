@@ -1,9 +1,12 @@
 // Everything you hear is filtered noise, except the bell.
-// The tones of a bell of half a ton: pitch, loudness, and seconds until it has died away.
-const TONES = [
-  [208, 0.5, 9], [415, 0.55, 5.5], [496, 0.5, 4.5], [622, 0.22, 3], [830, 0.6, 2.6],
-  [1245, 0.28, 1.5], [1690, 0.16, 0.9], [2230, 0.1, 0.5],
-];
+// The tones of a bell by its kind, see bell.js: pitch, loudness, and seconds until it has died away.
+const TONES = {
+  church: [
+    [208, 0.5, 9], [415, 0.55, 5.5], [496, 0.5, 4.5], [622, 0.22, 3], [830, 0.6, 2.6],
+    [1245, 0.28, 1.5], [1690, 0.16, 0.9], [2230, 0.1, 0.5],
+  ],
+  door: [[2093, 0.5, 1.7], [2512, 0.1, 1.1], [4270, 0.34, 0.9], [5610, 0.2, 0.5], [7920, 0.12, 0.25]],
+};
 export class Sound {
   start() {
     if (this.c) { this.c.resume(); return; }
@@ -24,9 +27,9 @@ export class Sound {
     }
   }
   // power: 0 to 1. wet: how much of it is in the water, which makes it lower, softer and short.
-  bell(power, wet = 0) {
+  bell(power, wet = 0, kind = 'church') {
     if (!this.c) return; const c = this.c, t = c.currentTime, dull = Math.min(1, wet * 3);
-    for (const [f, loud, last] of TONES) {
+    for (const [f, loud, last] of TONES[kind]) {
       const long = last * (1 - 0.85 * dull), bright = (f > 1000 ? power : 1) * (1 - 0.5 * dull);
       const g = c.createGain(); g.connect(this.lp);
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3 * power * loud * bright, t + 0.004);

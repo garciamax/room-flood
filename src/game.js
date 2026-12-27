@@ -1,7 +1,7 @@
 // The game without its picture: the switches, the player's hands, throwing, pipes and taps, and one step
 // of everything. It knows nothing of the page or the graphics card, so the checks can run it on their own.
 import * as THREE from 'three';
-import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, CELL, LIQUIDS, clamp, ceilingAt, inRock } from './config.js';
+import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, HOOKS, CELL, LIQUIDS, clamp, ceilingAt, inRock } from './config.js';
 import { U } from './shared.js';
 import { LITE } from './device.js';
 import { PROPS } from './props.js';
@@ -10,6 +10,7 @@ import { Player } from './player.js';
 import { Fixtures } from './fixtures.js';
 import { Train } from './train.js';
 import { Bell } from './bell.js';
+import { Hooks } from './hooks.js';
 import { Cell } from './cell.js';
 
 const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
@@ -36,6 +37,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   const player = new Player(phys, sim, camera);
   const train = TRAIN && new Train(TRAIN, phys.bodies.filter((b) => PROPS[b.name].rides));
   const bell = BELL && new Bell(BELL, phys.bodies.find((b) => b.name === BELL.prop), phys);
+  const hooks = HOOKS.length ? new Hooks(HOOKS, phys) : null;
   const cell = CELL && new Cell(CELL, phys);
 
   // --- switches
@@ -56,7 +58,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     now.door = now.drain = now.valve = now.bucket = tossed = cool = 0; bucket?.pose(0);
     sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
-    bell?.reset();
+    bell?.reset(); hooks?.reset();
     if (cell) { S.cell = false; cell.reset(); room.cell?.(0); }
     changed();
   };
@@ -78,7 +80,9 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     tmp.set(x, y, z).sub(camera.position); const t = tmp.dot(dir);
     return t > 0 && t < reach && tmp.addScaledVector(dir, -t).length() < r;
   };
+  const hangs = bell && bell.kind === 'door';      // too small to be led about by hand: whoever reaches for it rings it
   const onRope = () => {                          // where the view passes a rope that hangs straight down
+    if (!BELL.rope) return false;
     const [x, z, y0, y1] = BELL.rope, o = camera.position, flat = dir.x ** 2 + dir.z ** 2 + 1e-6;
     const t = ((x - o.x) * dir.x + (z - o.z) * dir.z) / flat;
     return near(x, clamp(o.y + dir.y * t, y0, y1), z, 0.16, 2.6);
@@ -88,7 +92,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     if (WHEEL && near(...WHEEL, 0.2, 2.6)) return 'pipe';
     for (const f of FIXTURES) for (const s of f.spots) if (near(...s, 2.6)) return f.id;
     if (train?.ready && near(...train.engine.pos.toArray(), 0.2, 2.6)) return 'train';
-    if (bell && (onRope() || near(...bell.body.pos.toArray(), 0.5, 2.6))) return 'bell';
+    if (bell && (onRope() || near(...bell.body.pos.toArray(), hangs ? 0.18 : 0.5, 2.6))) return 'bell';
     if (near(DRAIN.x, 0, DRAIN.z, 0.3, 2.8)) return 'drain';
     if (cell && near(...cell.spot(camera.position.y), 0.4, 2.6)) return 'cell';
     if (near(DOOR.x, clamp(camera.position.y, DOOR.y0 + 1, DOOR.y1 - 0.4), (DOOR.z0 + DOOR.z1) / 2, 0.55, 2.6)) return 'door';
@@ -112,7 +116,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     const v = h.rb.linvel(), s = fling / Math.max(1, Math.sqrt(h.mass / 8));
     h.rb.setLinvel({ x: v.x + dir.x * s, y: v.y + dir.y * s + 1, z: v.z + dir.z * s }, true);
   };
-  const grab = () => { const h = aim(); if (h?.body) { player.held = h.body; h.body.rb.setGravityScale(0, true); } return !!h?.body; };
+  const grab = () => { const h = aim(); if (hangs && h?.body === bell.body) return false; if (h?.body) { player.held = h.body; h.body.rb.setGravityScale(0, true); } return !!h?.body; };
   const carry = () => {
     const h = player.held; if (!h) return;
     tmp.copy(camera.position).addScaledVector(dir, 0.75 + h.rad).sub(h.pos); if (tmp.length() > 2.6) { drop(); return; }
@@ -158,7 +162,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   };
   const use = (on) => {
     S.lmb = on && S.tool > 0; if (!on) return; sound.start(); cool = 0; if (S.tool !== 0) return;
-    if (player.held) { facing(); drop(8); } else grab();
+    if (player.held) { facing(); drop(8); } else if (!grab() && hangs && looked() === 'bell') toggle('bell');
   };
   const tap = (x, y) => {                          // from -1 to 1 across the screen, y up
     sound.start(); at = { x, y }; const it = looked();
@@ -227,7 +231,8 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held);
     cell?.push(dt, S.cell); phys.step(dt);
     if (cell) { const thud = cell.settle(S.cell); if (thud) phys.knocks.push(thud); room.cell?.(cell.angle); }
-    if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet); }
+    if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet, bell.kind); }
+    hooks?.step(dt, player.held);
     for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)), s.energy);
     for (const v of phys.knocks) sound.knock(v);
     phys.splashes.length = phys.knocks.length = 0;
@@ -236,5 +241,5 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, cell, tick, toggle, pick, fill, reset, drop, press, use, tap, aim, looked, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, hooks, cell, tick, toggle, pick, fill, reset, drop, press, use, tap, aim, looked, splashAt };
 }

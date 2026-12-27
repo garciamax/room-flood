@@ -53,11 +53,14 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
     for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS)})`)) F.check(half, `throwing "${n}" would fail: ${why}`);
     if (L.BELL) {                                  // someone at the rope presses E: it swings, strikes, and makes its sound without errors
-      const [rx, rz] = L.BELL.rope, [at, swing, rung] = await page.evaluate(`(() => {
-        tool.fresh(); tool.look(${rx}, 1.6, ${rz - 1.5}, Math.PI, 0); tool.go(0.1); const at = flood.game.looked(), { bell } = flood.game; let swing = 0, rung = 0;
+      // A bell over a door has no rope: there they look up at it from the room.
+      const { rope, prop } = L.BELL, [hx, hy, hz] = L.LAYOUT.find(([k]) => k === prop)[1];
+      const eye = rope ? [rope[0], 1.6, rope[1] - 1.5, Math.PI, 0] : [hx, 1.6, hz + 1.5, 0, Math.atan2(hy - 1.6, 1.5)];
+      const [at, swing, rung] = await page.evaluate(`(() => {
+        tool.fresh(); tool.look(${eye}); tool.go(0.1); const at = flood.game.looked(), { bell } = flood.game; let swing = 0, rung = 0;
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
         for (let i = 0; i < 180; i++) { tool.go(1 / 45); swing = Math.max(swing, Math.abs(bell.angle)); rung += bell.strikes.length; } return [at, swing, rung]; })()`);
-      F.check(at === 'bell', `looking at the bell rope, the game sees ${at}`); F.check(swing > 0.4 && rung > 1, `E at the rope swings the bell to ${swing.toFixed(2)} rad and strikes ${rung} times`);
+      F.check(at === 'bell', `looking at the bell, the game sees ${at}`); F.check(swing > 0.4 && rung > 1, `E at the bell swings the bell to ${swing.toFixed(2)} rad and strikes ${rung} times`);
     }
     if (L.CELL) {                                  // someone in front of the barred door presses E: it opens, and E shuts it again
       const { hinge: [hx, hz], leaf, swing } = L.CELL, s = Math.sign(Math.sin(swing) * leaf), [at, open, shut] = await page.evaluate(`(() => {

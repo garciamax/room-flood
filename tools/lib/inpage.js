@@ -60,7 +60,7 @@
     return [...new Set(out)];
   };
   T.freeze = () => {
-    const { sim, drops, phys, game, S, gpu } = window.flood, { train, bell, cell, taps, now } = game;
+    const { sim, drops, phys, game, S, gpu } = window.flood, { train, bell, hooks, cell, taps, now } = game;
     return {
       time: gpu.stepM.uniforms.uTime.value, now: { ...now }, on: T.switches(), open: [...taps.open],
       eye: T.eye(),
@@ -68,12 +68,12 @@
       cups: sim.cups.map((u) => pick(u, ['sunk', 'spill', 'wet'])),
       drops: text(drops.d.slice(0, drops.n * 10)),
       bodies: phys.bodies.map((b) => [b.name, b.pos.toArray(), b.quat.toArray(), b.wet]),
-      train: train && { s: train.s, on: train.cars.map((c) => c.on) }, lean: bell?.lean, cell: cell?.angle, tool: S.tool,
+      train: train && { s: train.s, on: train.cars.map((c) => c.on) }, lean: bell?.lean, hooks: hooks?.list.map((h) => !!h.joint), cell: cell?.angle, tool: S.tool,
     };
   };
   // Returns why it cannot be done: a room with other things in it, or of another size, has no place for this moment.
   T.thaw = (m) => {
-    T.fresh(); const f = window.flood, { sim, drops, phys, game, gpu, S } = f, { train, bell, cell, taps, now } = game;
+    T.fresh(); const f = window.flood, { sim, drops, phys, game, gpu, S } = f, { train, bell, hooks, cell, taps, now } = game;
     const layers = Object.entries(m.layers).map(([k, t]) => [k, floats(t)]), clock = gpu.stepM.uniforms.uTime;
     if (layers.some(([k, a]) => a.length !== sim[k].length) || m.cups.length !== sim.cups.length) return 'the room has another size';
     if (m.bodies.map((b) => b[0]).join() !== phys.bodies.map((b) => b.name).join()) return 'there are other things in the room';
@@ -90,6 +90,7 @@
     Object.assign(S, m.on, { tool: m.tool }); Object.assign(now, m.now); taps.open = [...m.open]; clock.value = m.time;
     if (train) { train.s = m.train.s; train.cars.forEach((c, i) => { c.on = m.train.on[i]; }); }
     if (bell) bell.lean = m.lean;
+    if (hooks) m.hooks?.forEach((on, i) => { if (!on) hooks.off(hooks.list[i]); });
     if (cell && m.cell) { cell.locked = false; cell.angle = m.cell; }
     // A step of next to no time puts gates, taps and wheels where they belong. Then everything goes back in its place.
     put(); T.look(...m.eye); game.tick(1e-6); put(); drops.splats.length = phys.splats.length = 0; sim.pack();
