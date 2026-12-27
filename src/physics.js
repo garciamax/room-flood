@@ -74,20 +74,25 @@ export class Physics {
       },
       // A drop only passes on the speed it has over the spot it hits, and one already flying away passes on nothing.
       push(x, y, z, vx, vy, vz, m) {
-        const lv = rb.linvel(), av = rb.angvel(), rx = x - B.pos.x, ry = y - B.pos.y, rz = z - B.pos.z;
+        const lv = rb.linvel(), av = rb.angvel(), c = rb.worldCom();
+        const rx = x - c.x, ry = y - c.y, rz = z - c.z;       // from the centre of mass
         vx -= lv.x + av.y * rz - av.z * ry; vy -= lv.y + av.z * rx - av.x * rz; vz -= lv.z + av.x * ry - av.y * rx;
-        v.set(rx, ry, rz).applyQuaternion(B.inv);
-        const a = Math.abs(v.x) / half.x, b = Math.abs(v.y) / half.y, c = Math.abs(v.z) / half.z;      // the face of the box it came in through
-        if (a > b && a > c) v.set(v.x, 0, 0); else if (b > c) v.set(0, v.y, 0); else v.set(0, 0, v.z);
+        v.set(x - B.pos.x, y - B.pos.y, z - B.pos.z).applyQuaternion(B.inv);
+        const a = Math.abs(v.x) / half.x, b = Math.abs(v.y) / half.y, e = Math.abs(v.z) / half.z;      // the face of the box it came in through
+        if (a > b && a > e) v.set(v.x, 0, 0); else if (b > e) v.set(0, v.y, 0); else v.set(0, 0, v.z);
         v.applyQuaternion(B.quat); if (vx * v.x + vy * v.y + vz * v.z >= 0) return;
-        // Off centre the body gives way by turning, so a drop has less to push against there.
-        const d2 = vx * vx + vy * vy + vz * vz, k = (rx * vx + ry * vy + rz * vz) / d2, l = v.set(rx - vx * k, ry - vy * k, rz - vz * k).length();
-        v.set(ry * vz - rz * vy, rz * vx - rx * vz, rx * vy - ry * vx).applyQuaternion(B.inv).normalize();       // the axis it turns about
-        const gyr = ((1 - v.x * v.x) * half.x ** 2 + (1 - v.y * v.y) * half.y ** 2 + (1 - v.z * v.z) * half.z ** 2) / 6;
-        m /= 1 + (m / mass) * (1 + (l * l) / gyr);
+        // Off centre the body gives way by turning, so a drop has less to push against there. How easily it turns
+        // goes by where its weight is: in a boat most of it is down in the keel.
+        const sp = Math.hypot(vx, vy, vz);
+        v.set(ry * vz - rz * vy, rz * vx - rx * vz, rx * vy - ry * vx).divideScalar(sp);
+        v.applyQuaternion(B.inv).applyQuaternion(B.main);
+        const { x: ix, y: iy, z: iz } = B.inertia;
+        m /= 1 + m * (1 / mass + (rail ? 0 : v.x * v.x / ix + v.y * v.y / iy + v.z * v.z / iz));
         rb.applyImpulseAtPoint({ x: vx * m, y: vy * m, z: vz * m }, { x, y, z }, true);
       },
     };
+    rb.recomputeMassPropertiesFromColliders(); const f = rb.principalInertiaLocalFrame();
+    B.inertia = rb.principalInertia(); B.main = new THREE.Quaternion(f.x, f.y, f.z, f.w).invert();
     mesh.userData.body = B; this.bodies.push(B); this.sync(B); return B;
   }
 

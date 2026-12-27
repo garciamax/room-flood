@@ -116,7 +116,19 @@ F.check(!phys.escaped, `${phys.escaped} times something fell out of the world an
 F.check(!out.length, `left the room: ${out.map(place).join('; ')}`);
 // How far the lowest corner of a thing is above the floor.
 const turn = new THREE.Vector3(), above = (b) => { let low = 9; for (let k = 0; k < 8; k++) low = Math.min(low, turn.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1).multiply(b.half).applyQuaternion(b.quat).y); return b.pos.y + low - sim.b[sim.cell(b.pos.x, b.pos.z)]; };
-const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (rel < 0.9 && b.wet > 0.98 && above(b) < 0.08) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15); });
+// Afloat, but held down by a shelf or the like: it touches a fixed part of the room that is above its middle.
+const pinned = (b) => {
+  let yes = false;
+  for (let i = 0; i < b.rb.numColliders(); i++) {
+    const own = b.rb.collider(i);
+    phys.world.contactPairsWith(own, (o) => {
+      const h = o.halfExtents?.(); if (o.parent() || !h || o.translation().y - h.y < b.pos.y) return;
+      phys.world.contactPair(own, o, (m) => { if (m.numContacts() && Math.abs(m.normal().y) > 0.7) yes = true; });
+    });
+  }
+  return yes;
+};
+const odd = phys.bodies.filter((b) => { const { rel } = PROPS[b.name]; return (rel < 0.9 && b.wet > 0.98 && above(b) < 0.08 && !pinned(b)) || (rel > 1.1 && b.wet > 0.9 && b.pos.y > sim.level - 0.15); });
 F.check(!odd.length, `should float but lies on the floor, or the other way round: ${odd.map(place).join('; ')}`);
 
 // Floating props under a deep hung shelf (>= 0.7 m deep) must fit their 3D diagonal in the clearance, or a flood wedges them floor-to-shelf.
@@ -268,4 +280,27 @@ if (does('use')) { let seed = 7, worst = 0, what = ''; const rnd = () => (seed =
   }
   F.check(worst < 1, `the player shoves a ${what} wedged against them to ${worst.toPrecision(2)} m/s more than they move themselves`);
   game.reset(); }
+// A drop shares its speed with the spot it hits. It never knocks that spot away faster than it came:
+// then the next drop would hit harder, and a boat under the hose would end up in the ceiling.
+if (does('use')) {
+  let seed = 11; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32 - 0.5;
+  const hit = new THREE.Vector3(), dir = new THREE.Vector3(), arm = new THREE.Vector3(), over = new Map();
+  for (const name of new Set([...LAYOUT.map(([k]) => k), ...TOSS])) {
+    const b = phys.add(new THREE.Group(), { ...PROPS[name], half: half.get(name), name, pos: [0, 1, 0] });
+    b.rb.recomputeMassPropertiesFromColliders(); let most = 0;
+    for (let k = 0; k < 200; k++) {
+      b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); b.rb.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      hit.set(rnd() * 2, rnd() * 2, rnd() * 2).multiply(b.half).applyQuaternion(b.quat).add(b.pos);
+      dir.set(rnd(), rnd(), rnd()).normalize(); arm.copy(hit).sub(b.rb.worldCom());
+      b.push(...hit, dir.x * 6, dir.y * 6, dir.z * 6, 0.05);
+      const speed = new THREE.Vector3().copy(b.rb.angvel()).cross(arm).add(b.rb.linvel()).dot(dir);
+      most = Math.max(most, speed / 6);
+    }
+    if (most > 1.001) over.set(name, most);
+    phys.remove(b);
+  }
+  const far = [...over].sort((p, q) => q[1] - p[1]).map(([n, v]) => `${n} ${v.toFixed(1)}x`);
+  F.check(!far.length, `a drop knocks these away faster than it came: ${far.join(', ')}`);
+}
+
 console.log(JSON.stringify(F));
