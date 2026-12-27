@@ -77,9 +77,12 @@ To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm ru
 
 `npm run check` checks only changed rooms when no shared code changed, or all rooms when shared code changed (pass `-- --all` to force every room, `-- --out <dir>` for a separate output folder, or name rooms to check only those). It needs Google Chrome, prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
 
+While working, `npm run check -- --quick` is enough: about 5 s for a change in how one room looks, 40 s for a shared one, up to 2 minutes when the water or the physics changed. It opens every room that could be affected, simulates those that could move differently, and prints a DIFF line for whatever is drawn from other numbers than before: colours, lights, places, shapes, textures, shader code. It compares no pictures and leaves out random play, phones, the menu, the prop lab and the liquids, so it does not replace the full check. Its results are in `.check/quick` and cannot be approved.
+
 - `tools/lib/data.mjs`: are the layouts and props complete, and are all files there?
 - `tools/sim.mjs`: plays each room without a browser: levels, times, pipes and taps, throwing, reset, overlapping or lost objects, places a person cannot walk to. The check runs it in parts side by side (`tools/lib/parts.mjs`); `node tools/sim.mjs kitchen use` runs one part
 - `tools/lib/play.mjs`: the real game: errors, eight pictures, the same eight moments drawn by the live version and by this one, cost, the frame loop, random play, touch controls on a phone, the menu with room to grow
+- `tools/lib/quick.mjs`, `tools/lib/scene.js`: the quick check, and the list of all that decides how a room looks
 - `tools/lib/asset.mjs`: props that were added or changed, on their own in the lab
 - `tools/lib/owned.mjs`: which changes belong to one room and which are shared. A prop only one room uses belongs to that room. Only a room's own changes may alter how it looks
 - `tools/lib/compare.mjs`: pictures against the live version (strict: both draw the same frozen moments, so a change in how things move cannot show up here) and against the approved ones in `tools/approved` (drift)

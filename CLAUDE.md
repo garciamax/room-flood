@@ -4,6 +4,7 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 
 ## Checking work
 - `npm run check` skips untouched rooms automatically when no shared engine/tool files changed (~30 s for one room), and checks all rooms when shared code changed or with `npm run check -- --all` (~2.5 min). Or name rooms: `npm run check mine sewer`. Read its output, not the code, to know whether something works.
+- While working, use `npm run check -- --quick` (5 s to 2 min) after each change. DIFF lines say what is drawn differently: every one should be something you meant to change. It compares no pictures, so run the full check before saying a task is done and before publishing.
 - Skip a baseline check when `git status` is clean and `HEAD` matches `origin/main` (already verified). A passing full check already covers `--no-browser`; no need to rerun `--no-browser` right before pushing.
 - FAIL says what is wrong and which command helps. Fix the cause; do not loosen a check or a limit to get past it. If the check itself is wrong, say so to the user.
 - LOOK means a person decides: open the picture it names, then show it to the user.

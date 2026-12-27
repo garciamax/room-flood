@@ -1,6 +1,7 @@
 // npm run check              changed rooms when no shared code changed, otherwise every room
 // npm run check -- --all     every room regardless of what changed
 // npm run check mine sewer   only these rooms
+//   --quick                  while working: no picture comparison, random play, phone, menu, prop lab or liquids
 //   --no-browser             data and simulation only (what runs before a deploy)
 //   --base <commit>          compare with this instead of the live version, origin/main
 //   --allow <room,room|all>  the user agreed that these rooms look different
@@ -23,15 +24,20 @@ import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
 import { partsOf, simPart, joinParts } from './lib/parts.mjs';
+import { sceneBefore, openOnce, sceneDiff, mustSimulate } from './lib/quick.mjs';
 import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const allow = (take('--allow') ?? '').split(',').filter(Boolean), baseRef = take('--base'), outDir = take('--out');
-const browser = !flag('--no-browser'), forceAll = flag('--all'), explicit = args.length > 0;
+const quick = flag('--quick'), browser = !flag('--no-browser'), forceAll = flag('--all'), explicit = args.length > 0;
 let rooms = pickRooms(args); const began = Date.now();
+if (quick && !browser) { console.error('Choose one: --quick or --no-browser.'); process.exit(2); }
+// Quick results stay apart, so that they can never be approved. The lock is the same: one check at a time.
+if (quick && !outDir) { acquireLock(OUT); setOut(path.join(OUT, 'quick')); }
 if (outDir) setOut(outDir);
 if (browser) {
-  acquireLock(OUT);
+  if (quick) fs.mkdirSync(OUT, { recursive: true });
+  if (!quick || outDir) acquireLock(OUT);
   for (const name of fs.readdirSync(OUT)) if (name !== '.lock') fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 }
 
@@ -46,7 +52,7 @@ base = await buildBase(ref, { files: !browser });
 if (base.error) { const f = new Findings('compare'); f.check(false, base.error); show(f); base = null; } else { base.ref = ref; what = changes(base); }
 
 // When only room-owned files changed (no shared engine/prop/tool changes), skip untouched rooms unless --all was asked.
-if (browser && !explicit && !forceAll && what && !what.shared.length && !toolsChanged(base)) {
+if (browser && !quick && !explicit && !forceAll && what && !what.shared.length && !toolsChanged(base)) {
   const touched = ROOMS.filter((r) => what.own[r].length > 0);
   if (touched.length && touched.length < ROOMS.length) {
     console.log(`SKIP  ${ROOMS.length - touched.length} untouched rooms (no shared code changed; pass --all to check every room)`);
@@ -58,7 +64,7 @@ if (browser && !explicit && !forceAll && what && !what.shared.length && !toolsCh
 for (const r of (explicit ? rooms : ROOMS)) show(checkRoomData(r)); show(checkFiles());
 const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
-if (browser) { dist = await build(); if (!dist) finish(1); }
+if (browser && !quick) { dist = await build(); if (!dist) finish(1); }
 
 // Each room's simulation in parts, side by side. The last one to end shows them all as one.
 const simJobs = (r) => {
@@ -68,6 +74,7 @@ const simJobs = (r) => {
     return Object.keys(got).length === parts.length ? show(joinParts(r, got)) : null;
   }));
 };
+if (quick) await quickly();
 // Pictures of the version to compare with, kept until the commit, the tools or Chrome change.
 const stamp = createHash('sha1').update(['lib/inpage.js', 'lib/play.mjs', 'lib/chrome.mjs', 'lib/game.mjs'].map((f) => fs.readFileSync(path.join(ROOT, 'tools', f))).join()).update(chromeVersion()).digest('hex').slice(0, 10);
 const moments = {}, odd = {}, moved = {}, baseJobs = [], waitMoments = {};
@@ -156,6 +163,31 @@ if (browser) {
 }
 numbers(); finish();
 
+// While working: does it still run, and what is different? What this leaves out, the full check does before publishing.
+async function quickly() {
+  if (!base) finish(1);
+  const touched = explicit || forceAll || what.shared.length || toolsChanged(base) ? good : good.filter((r) => what.own[r].length);
+  const moving = explicit || forceAll ? touched : mustSimulate(base, what, movers, touched), diffs = {}, building = build();
+  if (!touched.length && !broken.size) console.log(`SKIP  every room: nothing changed since ${ref}`);
+  else if (moving.length < touched.length) console.log(`SKIP  the simulation of ${touched.length - moving.length} of ${touched.length} rooms: nothing that moves them changed`);
+  const sims = moving.map(simJobs), open = touched.map((r) => guard(`open ${r}`, async () => {
+    const at = await building; if (!at) return;
+    const [was, { F, scene }] = await Promise.all([base.layouts[r] ? sceneBefore(base, r) : null, openOnce(at, r)]);
+    if (was && scene) diffs[r] = sceneDiff(was, scene); show(F);
+  }));
+  // Two rooms at a time in the browser, each up to two tabs, beside the simulations.
+  const wide = Math.max(2, Math.min(8, os.availableParallelism() - 2)), tabs = sims.length ? 2 : 3;
+  await Promise.all([pool(open, tabs), pool([...sims.map((l) => l[0]), ...sims.flatMap((l) => l.slice(1))], Math.max(1, wide - tabs))]);
+  if (!await building) finish(1);
+  const where = new Map(); for (const [r, list] of Object.entries(diffs)) for (const t of new Set(list)) where.set(t, [...(where.get(t) ?? []), r]);
+  const told = [...where].sort((a, b) => b[1].length - a[1].length);
+  for (const [t, at] of told.slice(0, 15)) console.log(`DIFF  ${at.length > 3 ? `${at.length} rooms` : at.join(', ')}: ${t}`);
+  if (told.length > 15) console.log(`DIFF  and ${told.length - 15} more: ${path.relative(ROOT, OUT)}/scene.json`);
+  if (touched.length && !told.length) console.log(`SAME  nothing about how ${touched.length === 1 ? touched[0] : 'these rooms'} is drawn changed`);
+  fs.writeFileSync(path.join(OUT, 'scene.json'), JSON.stringify(diffs, null, 1));
+  numbers(); finish();
+}
+
 async function compare() {
   const d = await desk(), rows = [], diffs = [], report = {}, changed = {}, gone = {}, found = {};
   try {
@@ -241,6 +273,7 @@ function finish(code) {
   const bad = all.filter((f) => f.fails.length);
   if (browser) fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, tree: treeHash(), findings: all, looks, allowable }, null, 1));
   console.log(`\n${bad.length || code ? 'FAILED' : looks.length ? 'PASSED, but a person has to look' : 'PASSED'}: ${all.reduce((n, f) => n + f.passed, 0)} ok, ${bad.reduce((n, f) => n + f.fails.length, code ? 1 : 0)} failed, ${looks.length} to look at, ${Math.round((Date.now() - began) / 1000)} s.${browser && fs.existsSync(path.join(OUT, 'sheet.png')) ? ` Pictures: ${path.relative(ROOT, OUT)}/sheet.png` : ''}`);
+  if (quick) console.log('This was the quick check: no pictures were compared. Before publishing: npm run check -- --all');
   process.exit(code ?? (bad.length ? 1 : 0));
 }
 
