@@ -2,7 +2,7 @@
 // npm run check -- --all     every room regardless of what changed
 // npm run check mine sewer   only these rooms
 //   --quick                  while working: no picture comparison, random play, phone, menu, prop lab or liquids
-//   --no-browser             data and simulation only (what runs before a deploy)
+//   --no-browser             data and simulation only
 //   --base <commit>          compare with this instead of the live version, origin/main
 //   --allow <room,room|all>  the user agreed that these rooms look different
 //   --out <dir>              write pictures and report here instead of .check
@@ -135,7 +135,7 @@ tell({ workers: totalWorkers });
 // Longest-processing-time-first: start heavy rooms (many props / larger grids) early to avoid a long tail.
 const weight = (r) => (LAYOUTS[r].LAYOUT.length * 2) + (LAYOUTS[r].TOSS.length * 3) + (LAYOUTS[r].GRID ? 60 : 0) + (LAYOUTS[r].CELL ? 40 : 0) + (LAYOUTS[r].TRAIN ? 30 : 0);
 const heavy = [...good].sort((a, b) => weight(b) - weight(a));
-// The liquids belong to no room: tried when shared code changed, and before every deploy.
+// The liquids belong to no room: tried when shared code changed, and without a browser.
 const liquids = !browser || (what && what.shared.length) || toolsChanged(base) ? LIQUIDS.map((l) => l.id) : [];
 // The long parts first, the short ones fill the gaps.
 const sims = heavy.map(simJobs), cpuJobs = [...sims.map((l) => l[0]), ...sims.flatMap((l) => l.slice(1)), ...liquids.map((n) => guard(`liquid ${n}`, async () => show(await liquidMoves(n)))),
@@ -289,10 +289,11 @@ function finish(code) {
     passed: all.reduce((n, f) => n + f.passed, 0), failed: bad.reduce((n, f) => n + f.fails.length, 0),
   });
   // Only every room, against the live version, on files that nobody changed meanwhile, counts for npm run ship.
-  const full = !!print && rooms.length === ROOMS.length && printNow() === print;
+  const changed = !!print && printNow() !== print, full = !!print && rooms.length === ROOMS.length && !changed;
   if (print && (bad.length || code)) remember(print, false); else if (full) remember(print, true);
   if (browser) fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ rooms, tree: step('hash files', treeHash, 'tree'), print: full ? print : null, findings: all, looks, allowable }, null, 1));
   console.log(`\n${bad.length || code ? 'FAILED' : looks.length ? 'PASSED, but a person has to look' : 'PASSED'}: ${all.reduce((n, f) => n + f.passed, 0)} ok, ${bad.reduce((n, f) => n + f.fails.length, code ? 1 : 0)} failed, ${looks.length} to look at, ${Math.round((Date.now() - began) / 1000)} s.${browser && fs.existsSync(path.join(OUT, 'sheet.png')) ? ` Pictures: ${path.relative(ROOT, OUT)}/sheet.png` : ''}`);
+  if (changed) console.log('Files in the project changed while this ran, so it does not count for npm run ship. Run it again and leave them alone meanwhile.');
   if (quick) console.log('This was the quick check: no pictures were compared. Before publishing: npm run check -- --all');
   process.exit(code ?? (bad.length ? 1 : 0));
 }

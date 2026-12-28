@@ -1,4 +1,6 @@
 node_modules
 dist
 .DS_Store
-.check
+# also logs of a check: a file that appears while it runs would make it not count
+.check*
+*.log
