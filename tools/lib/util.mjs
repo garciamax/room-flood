@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import './metrics.mjs';                                          // measures the tool that is running
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export let OUT = path.resolve(ROOT, process.env.CHECK_OUT || '.check');   // pictures and the report

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { build, buildBase } from './lib/build.mjs';
 import { openRoom } from './lib/game.mjs';
+import { step } from './lib/metrics.mjs';
 import { ROOT, layoutOf, pickRooms } from './lib/util.mjs';
 
 const args = process.argv.slice(2);
@@ -34,12 +35,12 @@ for (const [name, dir] of versions) {
   const page = await openRoom(dir, room, { props: room === 'lab' ? props : [], width: size[0], height: size[1], lite, limit: 600000 });
   await page.evaluate(inpage); pages.push([name, page]);
 }
-for (const [moment, js] of Object.entries(MOMENTS)) for (const [name, page] of pages) await page.evaluate(js).then(async () => {
-  (found[moment] ??= {})[name] = { rounds: [], monitor: await page.evaluate('perf.monitor()') };
-});
+for (const [moment, js] of Object.entries(MOMENTS)) for (const [name, page] of pages) await step('monitor', async () => {
+  await page.evaluate(js); (found[moment] ??= {})[name] = { rounds: [], monitor: await page.evaluate('perf.monitor()') };
+}, moment, { side: name });
 for (const [moment, js] of Object.entries(MOMENTS)) {
   for (const [, page] of pages) { if (moment === 'under') await page.evaluate(MOMENTS.flooded); await page.evaluate(js); }
-  for (let i = 0; i < 4; i++) for (const [name, page] of pages) found[moment][name].rounds.push(await page.evaluate('perf.stages(12)'));
+  for (let i = 0; i < 4; i++) for (const [name, page] of pages) found[moment][name].rounds.push(await step('stages', () => page.evaluate('perf.stages(12)'), moment, { side: name }));
 }
 let bad = [];
 for (const [, page] of pages) { bad.push(...page.errors); await page.close(); }

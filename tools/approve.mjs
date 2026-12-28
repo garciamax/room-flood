@@ -6,6 +6,7 @@ import { OUT, pickRooms, treeHash } from './lib/util.mjs';
 import { printNow, remember } from './lib/checked.mjs';
 import { VIEWS } from './lib/play.mjs';
 import { desk, APPROVED } from './lib/compare.mjs';
+import { step } from './lib/metrics.mjs';
 
 const args = process.argv.slice(2), ai = args.indexOf('--allow'), allow = ai >= 0; if (allow) args.splice(ai, 1);
 if (!args.length) { console.error('Name the rooms the user approved, or "all".'); process.exit(2); }
@@ -25,6 +26,6 @@ if (allow && report.tree && report.tree !== treeHash()) {
 }
 // Nothing is left that failed: with what the user agreed to, a full check has passed after all.
 if (allow && report.print && report.print === printNow()) remember(report.print, true);
-const d = await desk(), file = path.join(APPROVED, 'numbers.json'); for (const r of rooms) for (const v of VIEWS) await d.small(`now/${r}-${v}.png`, path.join(APPROVED, `${r}-${v}.webp`));
+const d = await desk(), file = path.join(APPROVED, 'numbers.json'); for (const r of rooms) await step('save pictures', async () => { for (const v of VIEWS) await d.small(`now/${r}-${v}.png`, path.join(APPROVED, `${r}-${v}.webp`)); }, r);
 const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, now = JSON.parse(fs.readFileSync(numbers, 'utf8')); for (const r of rooms) old[r] = now[r]; fs.writeFileSync(file, `${JSON.stringify(old, null, 1)}\n`);
 await d.close(); console.log(`Approved: ${rooms.join(', ')}. Commit tools/approved together with the room.`); process.exit(0);

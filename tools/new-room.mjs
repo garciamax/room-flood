@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, ROOMS, run } from './lib/util.mjs';
+import { step } from './lib/metrics.mjs';
 
 const [id, name] = process.argv.slice(2); if (!/^[a-z][a-z0-9]*$/.test(id ?? '') || !name || /['`\\]/.test(name)) { console.error('npm run new-room <id> "<Name>", the id in small letters'); process.exit(2); }
 const home = path.join(ROOT, 'src/rooms', id); if (ROOMS.includes(id) || fs.existsSync(home)) { console.error(`${id} exists already`); process.exit(2); }
@@ -62,5 +63,5 @@ edit('src/layouts.js', '};\n', `  ${id},\n};\n`);
 edit('README.md', ' to the address to go straight to one.', `, or \`?room=${id}\` to the address to go straight to one.`);
 for (const [p, s] of texts) fs.writeFileSync(p, s);
 fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, 'layout.js'), layout); fs.writeFileSync(path.join(home, 'build.js'), builder);
-const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/menu-picture.mjs'), id]); console.log(text.trim()); if (code) process.exit(1);
+const { code, text } = await step('menu picture', () => run(process.execPath, [path.join(ROOT, 'tools/menu-picture.mjs'), id]), id); console.log(text.trim()); if (code) process.exit(1);
 console.log(`Added src/rooms/${id} with layout.js and build.js, and listed it in src/layouts.js. Shape them, reword the README, then: npm run check`); process.exit(0);

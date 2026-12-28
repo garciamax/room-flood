@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT, run } from './lib/util.mjs';
+import { step } from './lib/metrics.mjs';
 
 const [kind, ...names] = process.argv.slice(2);
 const usage = 'npm run get search <model|texture> <query...>, npm run get <model|texture> <name...>, or npm run get gltf <name> <folder>';
@@ -23,7 +24,7 @@ const get = async (url) => {
 };
 if (kind === 'search') {
   const [what, ...words] = names, terms = words.map((w) => w.toLowerCase());
-  const list = JSON.parse(await get(`https://api.polyhaven.com/assets?t=${what}s`));
+  const list = JSON.parse(await step('search', () => get(`https://api.polyhaven.com/assets?t=${what}s`), what));
   const hits = Object.entries(list).filter(([id, a]) => {
     const hay = `${id} ${a.name ?? ''} ${(a.categories ?? []).join(' ')} ${(a.tags ?? []).join(' ')}`.toLowerCase();
     return terms.every((t) => hay.includes(t));
@@ -130,7 +131,7 @@ let bad = false;
 const store = async (name, home, make) => {
   if (fs.existsSync(home)) { console.log(`${name} is here already`); return; }
   try {
-    const res = await make(), parts = Array.isArray(res) ? res : res?.parts, dims = res?.dims;
+    const res = await step('get', make, name, { kind }), parts = Array.isArray(res) ? res : res?.parts, dims = res?.dims;
     const kb = fs.readdirSync(home, { recursive: true }).reduce((s, f) => s + fs.statSync(path.join(home, f)).size, 0) / 1000;
     console.log(`PASS  ${kind} ${name}, ${Math.round(kb)} kB${dims ? `, size: ${dims}` : ''}${parts ? `, pieces: ${parts.join(', ')}` : ''}`);
   } catch (e) { bad = true; fs.rmSync(home, { recursive: true, force: true }); console.log(`FAIL  ${name}: ${e.message}`); }

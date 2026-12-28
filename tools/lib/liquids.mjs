@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { ROOT, OUT, LAYOUTS, Findings, run } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
+import { step } from './metrics.mjs';
 
 export const { LIQUIDS } = await import(path.join(ROOT, 'src/liquids.js'));
 export const SHOTS = ['hose', 'puddle', 'bucket', 'change', 'deep', 'under', 'stain', 'wall', 'washed'];
@@ -41,8 +42,8 @@ export async function ownLooks(dist, room) {
     const k = await page.evaluate("[...document.querySelector('#liquids').children].findIndex((b) => b.getAttribute('aria-pressed') === 'true')");
     F.check(LIQUIDS[k]?.id === LAYOUTS[room].LIQUID.id, `the menu starts with ${LIQUIDS[k]?.id}, the room floods with ${LAYOUTS[room].LIQUID.id}`);
     for (const [name, b] of [['own', k], ...['water', 'mud', 'milk'].map((id) => [id, LIQUIDS.findIndex((l) => l.id === id)])]) {
-      const p = await page.evaluate(`(() => { const T = tool, f = flood, [x, , z] = ${JSON.stringify(LAYOUTS[room].START.pos)}; T.fresh(); T.fill(0.3, 0.6); T.go(1);
-        T.look(x, 1.6, z, ${LAYOUTS[room].START.yaw}, -0.6); f.pick(1); document.querySelector('#liquids').children[${b}].click(); f.S.lmb = true; T.go(2.5); const p = T.picture(); f.S.lmb = false; return p; })()`);
+      const p = await step('picture', () => page.evaluate(`(() => { const T = tool, f = flood, [x, , z] = ${JSON.stringify(LAYOUTS[room].START.pos)}; T.fresh(); T.fill(0.3, 0.6); T.go(1);
+        T.look(x, 1.6, z, ${LAYOUTS[room].START.yaw}, -0.6); f.pick(1); document.querySelector('#liquids').children[${b}].click(); f.S.lmb = true; T.go(2.5); const p = T.picture(); f.S.lmb = false; return p; })()`), name);
       savePicture(path.join(OUT, 'liquids', `${room}-${name}.png`), p.url);
     }
     trouble(F, page);
@@ -55,7 +56,7 @@ export async function liquidLooks(dist, id) {
   try {
     page = await openRoom(dist, 'lab', { props: ['duck', 'crate'], width: 720, height: 450 }); await page.evaluate(PAGE);
     for (const name of SHOTS) {
-      const p = await page.evaluate(`liq.shot('${name}', ${k})`); savePicture(path.join(OUT, 'liquids', `${id}-${name}.png`), p.url);
+      const p = await step('picture', () => page.evaluate(`liq.shot('${name}', ${k})`), name); savePicture(path.join(OUT, 'liquids', `${id}-${name}.png`), p.url);
       F.check(p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)})`);
     }
     // The buttons: there whatever the hands hold, and Q goes on to the next.
@@ -69,7 +70,7 @@ export async function liquidLooks(dist, id) {
     }
     trouble(F, page); await page.close();
     page = await openRoom(dist, 'lab', { props: ['duck', 'crate'], lite: 1, width: 390, height: 780, mobile: true }); await page.evaluate(PAGE);
-    const p = await page.evaluate(`(() => { liq.shot('hose', ${k}); return tool.picture(); })()`); savePicture(path.join(OUT, 'liquids', `${id}-phone.png`), p.url);
+    const p = await step('picture', () => page.evaluate(`(() => { liq.shot('hose', ${k}); return tool.picture(); })()`), 'phone'); savePicture(path.join(OUT, 'liquids', `${id}-phone.png`), p.url);
     await page.evaluate(`document.querySelector('#hud').hidden = document.querySelector('#touch').hidden = false; flood.pick(1); flood.game.fill(${k})`);
     for (const [x, y] of [[390, 780], [360, 640], [780, 390]]) { await page.resize(x, y); const bad = await page.evaluate('tool.screen()'); F.check(!bad, bad); }
     trouble(F, page);

@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, layoutOf } from './util.mjs';
 import { serve, openPage } from './chrome.mjs';
+import { step } from './metrics.mjs';
 
 const INJECT = fs.readFileSync(path.join(ROOT, 'tools/lib/inpage.js'), 'utf8');
 
-export async function openRoom(dist, room, { lite = 0, layouts, props = [], ...size } = {}) {
+export const openRoom = (dist, room, how) => step('load', () => load(dist, room, how), room);
+async function load(dist, room, { lite = 0, layouts, props = [], ...size } = {}) {
   const L = layouts ? layouts[room] : layoutOf(room), extra = props.length ? `&prop=${props.join()}` : '', server = await serve(dist);
   let page; try { page = await openPage(`${server.url}?room=${room}&lite=${lite}${extra}`, { inject: INJECT, ...size }); } catch (e) { server.close(); throw e; }
   const close = async () => { await page.close(); server.close(); };
@@ -15,7 +17,7 @@ export async function openRoom(dist, room, { lite = 0, layouts, props = [], ...s
   const rules = { room: L.ROOM, end: L.DOOR.end, top: Math.max(L.ROOM.h, L.WELL?.h ?? 0, L.WINDOW.top ?? 0), max: L.FLOOD.max, pipe: L.FLOOD.pipe, door: [L.DOOR.z0, L.DOOR.z1], well: L.WELL ?? null, taps: (L.FIXTURES ?? []).map((f) => f.id) };
   const know = () => page.evaluate(`Object.assign(tool, ${JSON.stringify({ rules, start: L.START })})`); await know();
   // The same room, loaded again: the only way back to exactly the same start.
-  const again = async () => { await page.evaluate('window.flood = null'); await page.reload(); if (!await opened()) throw new Error('the room did not load a second time'); await know(); };
+  const again = () => step('reload', async () => { await page.evaluate('window.flood = null'); await page.reload(); if (!await opened()) throw new Error('the room did not load a second time'); await know(); }, room);
   return { ...page, stats: server.stats, again, close };
 }
 

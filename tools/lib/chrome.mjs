@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { step } from './metrics.mjs';
 
 export const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', json: 'application/json', gltf: 'model/gltf+json', wasm: 'application/wasm' };
@@ -26,7 +27,7 @@ async function getBrowser() {
   if (shared?.ready) return shared.ready;
   if (!CHROME) throw new Error('Google Chrome was not found. Set CHROME to its path.');
   const state = { chrome: null, profile: '', ws: null, ready: null }; shared = state;
-  state.ready = (async () => {
+  state.ready = step('start chrome', async () => {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'room-flood-')); state.profile = profile;
     const chrome = spawn(CHROME, [
       '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -51,7 +52,7 @@ async function getBrowser() {
       waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params }));
     });
     return { port, send };
-  })();
+  });
   try { return await state.ready; } catch (e) { if (shared === state) stopAll(); throw e; }
 }
 

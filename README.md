@@ -106,6 +106,7 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 - `tools/lib/moves.mjs`: does everything still move the same? `tools/lib/flood.mjs` plays eight random floods with the live version and eight with this one, and their numbers may differ no more than chance explains. Left out when nothing that moves things has changed
 - `tools/liquids-sim.mjs`, `tools/lib/liquids.mjs`: each liquid on its own in the lab: spreading, foam, turning into each other, floating, stains and washing off, pictures, buttons
 - `tools/try-sim.mjs`, `tools/lib/try.mjs`: experiments with one liquid for `npm run try`, and whether the panel works and measuring changes nothing
+- `tools/lib/metrics.mjs`, `tools/lib/deploys.mjs`: how long every run and each step in it took, see Measurements
 - `tools/limits.json`: the most a room may cost, and how far its numbers may drift
 
 | | |
@@ -127,6 +128,15 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 | `npm run approve kitchen` | accept how a room looks now (add `-- --allow` to accept verified visual/drift diffs without rerunning the check) |
 | `npm run live` | after a push: wait for the deploy and open every room on the site (with 1 automatic retry for transient errors) |
 | `npm run ship` | verify clean `main` and that exactly these files passed a full check (`npm run check -- --all`), push to `origin/main`, and run `npm run live` |
+
+### Measurements
+
+Every run of every tool above (not `dev`, `build` and `preview`) leaves one JSON file in `.metrics`, also when it failed or was stopped with Ctrl-C. All worktrees write to the folder of the main checkout. It is not in git, and nothing is ever deleted from it. `npm run live`, and so `npm run ship`, also fetches the latest 20 deploys from GitHub that are not there yet, with what the check measured during each.
+
+- The run: `tool`, `args`, `started`, `ms`, `code` (exit code), `ok`, `commit`, `branch`, `dirty` (uncommitted changes), `checkout`, `ci`, `machine`. `parent` is the `id` of the run that started this one: `ship` starts `live`, a deploy starts a `check`. A check adds `mode`, `rooms`, `base`, `workers`, `passed`, `failed` and `looks`. A deploy has the tool `deploy` and no `code`.
+- `steps`: `name` is the kind of step, `of` which room, liquid, prop or picture. `at` and `ms` are milliseconds, counted from the start of the run. `parent` is the `id` of the step it is part of. Steps run side by side, so their times add up to more than the run.
+- `ok` is `true`, `false`, or `null` when nobody knows: skipped, cancelled, or `unfinished` because the run ended first. `cached` means that the result was there already, so do not compare its time with others.
+- `version` goes up when the meaning of a field changes.
 
 Models, textures and the garden panorama are CC0 from [Poly Haven](https://polyhaven.com), recompressed to WebP. Each texture has a half-size `.s.webp` twin for phones.
 

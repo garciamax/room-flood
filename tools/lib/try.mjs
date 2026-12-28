@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ROOT, OUT, Findings, run } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 import { LIQUIDS, PAGE } from './liquids.mjs';
+import { step } from './metrics.mjs';
 
 export async function trySim(job) {
   const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/try-sim.mjs'), JSON.stringify(job)], { timeout: 300000 });
@@ -39,7 +40,7 @@ export async function tryPictures(dist, { liquid, set, prop }, both) {
     for (const [name, s] of both ? [['before', {}], ['now', set]] : [['now', set]]) {
       await page.evaluate(`flood.room.tweaks.apply(${JSON.stringify({ liquid, set: s })})`); const row = [];
       for (const shot of SHOTS) {
-        const p = await page.evaluate(`liq.shot('${shot}', ${k})`), file = `try/${name}-${shot}.png`;
+        const p = await step('picture', () => page.evaluate(`liq.shot('${shot}', ${k})`), shot, { side: name }), file = `try/${name}-${shot}.png`;
         savePicture(path.join(OUT, file), p.url); row.push([`${liquid}, ${shot}: ${name}`, file]);
       }
       rows.push(row);

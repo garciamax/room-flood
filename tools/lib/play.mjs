@@ -5,6 +5,7 @@ import { LAYOUTS, OUT, Findings, round } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 import { openPage, serve } from './chrome.mjs';
 import { readSizes } from './build.mjs';
+import { step } from './metrics.mjs';
 
 export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
 export const still = (view) => `${view}-still`;                   // the same moment, drawn by two versions
@@ -19,7 +20,7 @@ export async function pictures(page, L, save, F, moments) {
   const most = { triangles: 0, calls: 0 }; if (moments) moments.plan = await page.evaluate('tool.plan()');
   for (const [name, js] of Object.entries(shots)) {
     if (name === 'flood') await page.again();                      // so the picture does not depend on how well reset works
-    const p = await page.evaluate(`(() => { ${js} return tool.picture(); })()`); save(name, p.url);
+    const p = await step('picture', () => page.evaluate(`(() => { ${js} return tool.picture(); })()`), name); save(name, p.url);
     if (moments) moments[name] = await page.evaluate(SIDES.includes(name) ? '({ eye: tool.eye() })' : 'tool.freeze()');
     F?.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)}, contrast ${p.spread.toFixed(3)})`);
     for (const k in most) most[k] = Math.max(most[k], p.cost[k]);
@@ -28,7 +29,7 @@ export async function pictures(page, L, save, F, moments) {
 }
 
 // Draws moments from another version, in a room just opened. Returns those that do not fit into this one: { view: why }.
-export async function stills(page, moments, save) {
+export const stills = (page, moments, save) => step('stills', async () => {
   const odd = {}; let why = null;
   const { plan, ...views } = moments, put = await page.evaluate(`tool.replaced(${JSON.stringify(plan)})`);
   if (put.length) odd.plan = put.slice(0, 4).join(', ');
@@ -37,7 +38,7 @@ export async function stills(page, moments, save) {
     if (why) odd[view] = why; else save(still(view), (await page.evaluate('tool.picture()')).url);
   }
   return odd;
-}
+});
 
 const brief = (e) => e.message.split('\n    at ')[0];                // the stack points into the bundle, which helps nobody
 const trouble = (F, page) => { F.check(!page.errors.length, `errors in the browser: ${[...new Set(page.errors.map((m) => m.split('\n    at ')[0]))].slice(0, 3).join(' | ')}`); F.check(!page.stats?.missing.length, `files that could not be loaded: ${[...new Set(page.stats?.missing)].join(', ')}`); };
@@ -49,29 +50,29 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
     page = await openRoom(dist, room); const mb = page.stats.bytes / 1e6;
     const cost = await pictures(page, L, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url), F);
     F.note('triangles', cost.triangles); F.note('draw calls', cost.calls); F.note('download MB', round(mb, 1));
-    const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await page.evaluate('tool.sizes()')).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
+    const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await step('sizes', () => page.evaluate('tool.sizes()'))).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
-    for (const [n, half, why] of await page.evaluate(`tool.toss(${JSON.stringify(L.TOSS)})`)) F.check(half, `throwing "${n}" would fail: ${why}`);
+    for (const [n, half, why] of await step('toss', () => page.evaluate(`tool.toss(${JSON.stringify(L.TOSS)})`))) F.check(half, `throwing "${n}" would fail: ${why}`);
     if (L.BELL) {                                  // someone at the rope presses E: it swings, strikes, and makes its sound without errors
       // A bell over a door has no rope: there they look up at it from the room.
       const { rope, prop } = L.BELL, [hx, hy, hz] = L.LAYOUT.find(([k]) => k === prop)[1];
       const eye = rope ? [rope[0], 1.6, rope[1] - 1.5, Math.PI, 0] : [hx, 1.6, hz + 1.5, 0, Math.atan2(hy - 1.6, 1.5)];
-      const [at, swing, rung] = await page.evaluate(`(() => {
+      const [at, swing, rung] = await step('bell', () => page.evaluate(`(() => {
         tool.fresh(); tool.look(${eye}); tool.go(0.1); const at = flood.game.looked(), { bell } = flood.game; let swing = 0, rung = 0;
         window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
-        for (let i = 0; i < 180; i++) { tool.go(1 / 45); swing = Math.max(swing, Math.abs(bell.angle)); rung += bell.strikes.length; } return [at, swing, rung]; })()`);
+        for (let i = 0; i < 180; i++) { tool.go(1 / 45); swing = Math.max(swing, Math.abs(bell.angle)); rung += bell.strikes.length; } return [at, swing, rung]; })()`));
       F.check(at === 'bell', `looking at the bell, the game sees ${at}`); F.check(swing > 0.4 && rung > 1, `E at the bell swings the bell to ${swing.toFixed(2)} rad and strikes ${rung} times`);
     }
     if (L.CELL) {                                  // someone in front of the barred door presses E: it opens, and E shuts it again
-      const { hinge: [hx, hz], leaf, swing } = L.CELL, s = Math.sign(Math.sin(swing) * leaf), [at, open, shut] = await page.evaluate(`(() => {
+      const { hinge: [hx, hz], leaf, swing } = L.CELL, s = Math.sign(Math.sin(swing) * leaf), [at, open, shut] = await step('cell', () => page.evaluate(`(() => {
         tool.fresh(); tool.look(${hx + s * 1.8}, 1.6, ${hz + leaf / 2}, ${s < 0 ? -Math.PI / 2 : Math.PI / 2}, 0); tool.go(0.1); const at = flood.game.looked(), { cell } = flood.game;
         const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); press(); tool.go(3); const open = cell.angle;
-        flood.toggle('cell'); tool.go(3); return [at, open, cell.locked]; })()`);
+        flood.toggle('cell'); tool.go(3); return [at, open, cell.locked]; })()`));
       F.check(at === 'cell', `looking at the cell door, the game sees ${at}`); F.check(Math.abs(open - swing) < 0.1 && shut, `E opens the cell door to ${open.toFixed(2)} of ${swing}, and then it is ${shut ? 'shut' : 'not shut'} again`);
     }
-    { const w = await page.evaluate('tool.frames()'); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
-    for (const s of seeds) { await page.again(); const w = await page.evaluate(`tool.play(${s}, ${seconds})`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
-    const m = getMoments ? await getMoments() : null;
+    { const w = await step('frames', () => page.evaluate('tool.frames()')); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
+    for (const s of seeds) { await page.again(); const w = await step('random play', () => page.evaluate(`tool.play(${s}, ${seconds})`), `seed ${s}`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
+    const m = getMoments ? await step('wait for before', getMoments) : null;
     if (m) { await page.again(); F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url)); }
     trouble(F, page);
   } catch (e) { F.check(false, brief(e)); } finally { await page?.close(); }
@@ -83,8 +84,8 @@ export async function phoneRoom(dist, room) {
   const F = new Findings(`phone ${room}`); let page;
   try {
     page = await openRoom(dist, room, { lite: 1, width: 390, height: 780, mobile: true });
-    const p = await page.evaluate('(() => { tool.fresh(); flood.S.door = true; tool.go(4); return tool.picture(); })()'); savePicture(path.join(OUT, 'now', `${room}-phone.png`), p.url);
-    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await thumbs(page, F, room); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
+    const p = await step('picture', () => page.evaluate('(() => { tool.fresh(); flood.S.door = true; tool.go(4); return tool.picture(); })()'), 'phone'); savePicture(path.join(OUT, 'now', `${room}-phone.png`), p.url);
+    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await step('touch', () => thumbs(page, F, room)); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
   } catch (e) { F.check(false, e.message); } finally { await page?.close(); }
   return F;
 }

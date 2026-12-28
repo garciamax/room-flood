@@ -9,6 +9,7 @@ import path from 'node:path';
 import { build } from './lib/build.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk } from './lib/compare.mjs';
+import { step } from './lib/metrics.mjs';
 import { LIQUIDS, liquidsOf } from '../src/liquids.js';
 import { OUT, PROPS, ROOT, layoutOf, pickRooms } from './lib/util.mjs';
 
@@ -23,7 +24,7 @@ if (room !== 'lab' || !props.length) pickRooms([room]);
 const file = path.join(OUT, 'shots.png'); fs.rmSync(file, { force: true }); const dist = await build(); if (!dist) process.exit(1);
 const page = await openRoom(dist, room, { props, width: 1200, height: 750, lite: li >= 0 ? 1 : 0 }), rows = [], cost = [];
 const pour = liquid ? liquidsOf(layoutOf(room).LIQUID?.id).findIndex((l) => l.id === liquid) : 0;
-await page.evaluate(`tool.fresh(); flood.game.fill(${pour}); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} ${pipe ? `flood.toggle('pipe'); tool.go(${pipe});` : ''} tool.go(${wait});`);
+await step('prepare', () => page.evaluate(`tool.fresh(); flood.game.fill(${pour}); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} ${pipe ? `flood.toggle('pipe'); tool.go(${pipe});` : ''} tool.go(${wait});`), room);
 if (cut) {
   const L = layoutOf(room), R = L.ROOM;
   // Derive axis splits from the room's own features (cell partition, stairwell) rather than hardcoding one room.
@@ -38,11 +39,11 @@ if (cut) {
   }
   const what = { room: R, end: L.DOOR.end, cut, splits: { 0: x, 1: z, last } };
   await page.evaluate(fs.readFileSync(path.join(ROOT, 'tools/lib/plan.js'), 'utf8'));
-  const p = await page.evaluate(`tool.plan(${JSON.stringify(what)})`);
+  const p = await step('plan', () => page.evaluate(`tool.plan(${JSON.stringify(what)})`), room);
   savePicture(path.join(OUT, 'plan.png'), p.url); console.log(`.check/plan.png: ${room} from above`);
   if (!views.length) { const bad = page.errors; await page.close(); if (bad.length) console.log(`FAIL  ${bad.join(' | ')}`); process.exit(bad.length ? 1 : 0); }
 }
-for (const [i, v] of views.entries()) { const p = await page.evaluate(`(() => { tool.look(${v}); ${toolId ? `flood.pick(${toolId});` : ''} ${hold ? `flood.S.lmb = true; tool.go(${hold});` : 'tool.go(0.03);'} const r = tool.picture(); flood.S.lmb = false; return r; })()`); cost.push(p.cost); savePicture(path.join(OUT, `shot-${i}.png`), p.url); if (i % 2) rows.at(-1).push([v, `shot-${i}.png`]); else rows.push([[v, `shot-${i}.png`]]); }
+for (const [i, v] of views.entries()) { const p = await step('picture', () => page.evaluate(`(() => { tool.look(${v}); ${toolId ? `flood.pick(${toolId});` : ''} ${hold ? `flood.S.lmb = true; tool.go(${hold});` : 'tool.go(0.03);'} const r = tool.picture(); flood.S.lmb = false; return r; })()`), v); cost.push(p.cost); savePicture(path.join(OUT, `shot-${i}.png`), p.url); if (i % 2) rows.at(-1).push([v, `shot-${i}.png`]); else rows.push([[v, `shot-${i}.png`]]); }
 if (list) {
   const heavy = await page.evaluate(`(() => {
     const all = [], at = (o) => { const e = o.matrixWorld.elements; return [e[12], e[13], e[14]].map((v) => v.toFixed(1)).join(' '); };

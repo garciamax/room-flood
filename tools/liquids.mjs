@@ -8,6 +8,7 @@ import path from 'node:path';
 import { OUT, pool } from './lib/util.mjs';
 import { build } from './lib/build.mjs';
 import { desk } from './lib/compare.mjs';
+import { step } from './lib/metrics.mjs';
 import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
 
 const args = process.argv.slice(2), i = args.indexOf('--no-browser'), browser = i < 0; if (!browser) args.splice(i, 1);
@@ -18,11 +19,11 @@ let bad = 0; const show = (f) => {
   for (const m of f.fails) console.log(`      - ${m}`); bad += f.fails.length;
 };
 const own = ids.includes('water') ? OWN : [];        // rooms where plain water is not what they flood with
-const moves = pool([...ids.map((n) => async () => show(await liquidMoves(n))), ...own.map((r) => async () => show(await liquidMoves('water', r)))], 4);
+const moves = pool([...ids.map((n) => async () => show(await step('liquid', () => liquidMoves(n), n))), ...own.map((r) => async () => show(await step('liquid', () => liquidMoves('water', r), `water in ${r}`)))], 4);
 if (browser) {
   fs.rmSync(path.join(OUT, 'liquids'), { recursive: true, force: true }); fs.rmSync(path.join(OUT, 'liquids.png'), { force: true });
   const dist = await build(); if (!dist) process.exit(1);
-  await pool([...ids.map((n) => async () => show(await liquidLooks(dist, n))), ...own.map((r) => async () => show(await ownLooks(dist, r)))], 4);
+  await pool([...ids.map((n) => async () => show(await step('looks', () => liquidLooks(dist, n), n))), ...own.map((r) => async () => show(await step('looks', () => ownLooks(dist, r), `water in ${r}`)))], 4);
 }
 await moves; if (browser) { const d = await desk(); await liquidSheet(d, ids); await d.close(); }
 console.log(`\n${bad ? 'FAILED' : 'PASSED'}: ${ids.length} liquids, ${bad} failed, ${Math.round((Date.now() - began) / 1000)} s.${browser ? ' Pictures: .check/liquids.png' : ''}`);

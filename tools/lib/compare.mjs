@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OUT, ROOT } from './util.mjs';
 import { serve, openPage } from './chrome.mjs';
+import { step } from './metrics.mjs';
 
 export const APPROVED = path.join(ROOT, 'tools/approved');
 export const STRICT = 0.1;                                        // percent of pixels that may differ by more than 2 of 255 steps in some colour
@@ -29,14 +30,14 @@ const PAGE = `
     for (const [j, row] of rows.entries()) for (const [i, [text, src]] of row.entries()) { const m = src && await load(src).catch(() => null); if (m) { const k = Math.min(w / m.width, h / m.height); g.drawImage(m, i * w + (w - m.width * k) / 2, j * (h + 18) + 18, m.width * k, m.height * k); } g.fillText(m ? text : text + ': MISSING', i * w + 4, j * (h + 18) + 13); } return c.toDataURL('image/png'); };`;
 
 // A page that can see everything in .check and the approved pictures (copied to .check/approved).
-export async function desk() {
+export const desk = () => step('open desk', async () => {
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'desk.html'), '<!doctype html><title>desk</title>'); if (fs.existsSync(APPROVED)) fs.cpSync(APPROVED, path.join(OUT, 'approved'), { recursive: true });
   const server = await serve(OUT), page = await openPage(`${server.url}desk.html`, { inject: PAGE }); await page.until(`document.title === 'desk'`);
   const call = (f, ...a) => page.evaluate(`${f}(${a.map((v) => JSON.stringify(v)).join(',')})`), has = (f) => fs.existsSync(path.join(OUT, f));
   return {
     strict: (a, b) => call('strict', a, b), drift: (a, b) => call('drift', a, b), has,
     small: async (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, Buffer.from((await call('small', from)).split(',')[1], 'base64')); },
-    sheet: async (file, rows, w = 400, h = 250) => { fs.writeFileSync(path.join(OUT, file), Buffer.from((await call('sheet', rows, w, h)).split(',')[1], 'base64')); },
+    sheet: (file, rows, w = 400, h = 250) => step('sheet', async () => { fs.writeFileSync(path.join(OUT, file), Buffer.from((await call('sheet', rows, w, h)).split(',')[1], 'base64')); }, file),
     close: async () => { await page.close(); server.close(); fs.rmSync(path.join(OUT, 'desk.html'), { force: true }); },
   };
-}
+});

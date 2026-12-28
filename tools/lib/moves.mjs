@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { ROOT, run } from './util.mjs';
+import { step } from './metrics.mjs';
 
 export const RUNS = 8;
 // Measured on 24 runs of every room, dealt out at random into two halves of 8: in 400 such checks of all rooms, no gap
@@ -13,14 +14,15 @@ const tool = path.join(ROOT, 'tools/lib/flood.mjs');
 const stamp = createHash('sha1').update(fs.readFileSync(tool)).digest('hex').slice(0, 10);
 
 // keep: this version does not change any more, so once is enough.
-export async function floods(dir, room, runs, { keep = false } = {}) {
+export const floods = (dir, room, runs, { keep = false } = {}) => step('floods', async (s) => {
   const file = path.join(dir, `floods-${stamp}-${runs}`, `${room}.json`);
-  if (keep && fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  s.cached = keep && fs.existsSync(file);
+  if (s.cached) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const { code, text } = await run(process.execPath, [tool, room, dir, String(runs)], { timeout: 400000 });
   let found; try { found = JSON.parse(text.trim().split('\n').at(-1)); } catch { throw new Error(`the random floods stopped (code ${code}): ${text.trim().slice(0, 400)}`); }
   if (keep) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(found)); }
   return found;
-}
+}, room, { version: keep ? 'base' : 'now', runs });
 
 const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
 const spread = (a) => { const m = mean(a); return a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1); };

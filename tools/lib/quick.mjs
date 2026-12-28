@@ -6,29 +6,31 @@ import { createHash } from 'node:crypto';
 import { ROOT, OUT, LAYOUTS, Findings } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 import { readSizes } from './build.mjs';
+import { step } from './metrics.mjs';
 
 const SCENE = fs.readFileSync(path.join(ROOT, 'tools/lib/scene.js'), 'utf8');
 const stamp = createHash('sha1').update(SCENE).update(fs.readFileSync(path.join(ROOT, 'tools/lib/inpage.js'))).digest('hex').slice(0, 10);
 const list = async (page) => { await page.evaluate(`${SCENE}; null`); return page.evaluate('tool.scene()'); };
 
 // The scene of the version to compare with, kept with that version.
-export async function sceneBefore(base, room) {
+export const sceneBefore = (base, room) => step('scene before', async (s) => {
   const file = path.join(base.dir, `scene-${stamp}`, `${room}.json`);
-  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  s.cached = fs.existsSync(file);
+  if (s.cached) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const page = await openRoom(base.dist, room, { layouts: base.layouts });
   try {
     const found = await list(page); fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(found)); return found;
   } finally { await page.close(); }
-}
+}, room);
 
 // Loads, draws dry and flooded, and builds all that can be thrown, without errors.
 export async function openOnce(dist, room) {
   const F = new Findings(`open ${room}`); let page, scene = null;
   try {
-    page = await openRoom(dist, room); scene = await list(page);
+    page = await openRoom(dist, room); scene = await step('scene', () => list(page), room);
     for (const [name, js] of [['start', 'tool.fresh(); tool.go(0.5);'], ['flood', 'tool.fresh(); flood.S.door = true; tool.go(4);']]) {
-      const p = await page.evaluate(`(() => { ${js} return tool.picture(); })()`); savePicture(path.join(OUT, 'now', `${room}-${name}.png`), p.url);
+      const p = await step('picture', () => page.evaluate(`(() => { ${js} return tool.picture(); })()`), name); savePicture(path.join(OUT, 'now', `${room}-${name}.png`), p.url);
       F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank`);
     }
     const wrong = await page.evaluate('tool.wrong()'); F.check(!wrong, `after 4 s of flood: ${wrong}`);

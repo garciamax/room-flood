@@ -4,6 +4,7 @@ import path from 'node:path';
 import { ROOT, OUT, PROPS, Findings } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
 import { readSizes } from './build.mjs';
+import { step } from './metrics.mjs';
 
 const PAGE = fs.readFileSync(path.join(ROOT, 'tools/lib/asset-page.js'), 'utf8');
 const { prop: LIMITS } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/limits.json'), 'utf8'));
@@ -15,7 +16,7 @@ export async function tryAsset(dist, name) {
   const F = new Findings(`asset ${name}`), p = PROPS[name], at = `src/props/${name}.js`; F.looks = []; let page;
   try {
     page = await openRoom(dist, 'lab', { props: [name], width: 640, height: 480 }); await page.evaluate(PAGE);
-    const run = (k) => page.evaluate(`asset.${k}()`), save = (k, url) => savePicture(path.join(OUT, 'assets', `${name}-${k}.png`), url);
+    const run = (k) => step(k, () => page.evaluate(`asset.${k}()`), name), save = (k, url) => savePicture(path.join(OUT, 'assets', `${name}-${k}.png`), url);
 
     const cost = await run('cost'), [x, y, z] = cost.half, big = Math.max(x, y, z) * 2;
     F.note('cm', [x, y, z].map((v) => cm(v * 2)).join('x')); F.note('kg', p.mass); F.note('triangles', cost.triangles); F.note('texture MB', cost['texture MB']);

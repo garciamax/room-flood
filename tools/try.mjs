@@ -15,6 +15,7 @@ import { OUT, ROOT, PROPS, setOut, pool, acquireLock } from './lib/util.mjs';
 import { build } from './lib/build.mjs';
 import { desk } from './lib/compare.mjs';
 import { LIQUIDS } from './lib/liquids.mjs';
+import { step } from './lib/metrics.mjs';
 import { trySim, table, tryPictures, curves, tidy } from './lib/try.mjs';
 import { Tweaks, paramsOf, read } from '../src/lab/params.js';
 
@@ -47,7 +48,7 @@ for (const n of ['try', 'try.png', 'try.json']) fs.rmSync(path.join(OUT, n), { r
 const changed = tweaks.preset(liquid).set, both = Object.keys(changed).length > 0, sides = both ? { before: {}, now: changed } : { now: changed };
 const found = Object.fromEntries(scenes.map((s) => [s, { before: [], now: [] }])), jobs = [];
 for (let seed = 1; seed <= runs; seed++) for (const scene of scenes) for (const [side, s] of Object.entries(sides)) {
-  jobs.push(async () => { found[scene][side][seed - 1] = await trySim({ scene, liquid, set: s, prop, seconds, seed }); });
+  jobs.push(async () => { found[scene][side][seed - 1] = await step('run', () => trySim({ scene, liquid, set: s, prop, seconds, seed }), scene, { side, seed }); });
 }
 // The pictures at the same time as the runs, but nothing beside the ones that are timed.
 const pictures = (async () => {
@@ -57,7 +58,9 @@ const pictures = (async () => {
 const cores = Math.max(1, Math.min(8, os.availableParallelism() - (browser ? 4 : 2)));
 let rows; try { [rows] = await Promise.all([pictures, pool(jobs, cores)]); } catch (e) { stop(e.message); }
 const speed = { before: [], now: [] };
-for (let i = 0; i < 2; i++) for (const [side, s] of Object.entries(sides)) speed[side].push((await trySim({ scene: scenes.at(-1), liquid, set: s, prop, seconds: 5, seed: 1 })).pace);
+for (let i = 0; i < 2; i++) for (const [side, s] of Object.entries(sides)) {
+  const at = scenes.at(-1); speed[side].push((await step('time', () => trySim({ scene: at, liquid, set: s, prop, seconds: 5, seed: 1 }), at, { side })).pace);
+}
 
 // --- the report
 const say = (v) => (v === undefined ? '' : v === null ? 'never' : tidy(v)), line = (k, a, b, more = '') => console.log(`  ${k.padEnd(30)}${both ? say(a).padStart(10) : ''}${say(b).padStart(10)}  ${more}`.trimEnd());
