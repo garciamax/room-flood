@@ -15,7 +15,7 @@ There are fifteen rooms: a sunny living room, a kitchen where the tap has blown 
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
 | Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
-| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey or foam | Q for the next, Shift+Q for the one before | row under the top bar |
+| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey, foam, earth or snow | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
@@ -28,6 +28,8 @@ There are fifteen rooms: a sunny living room, a kitchen where the tap has blown 
 | In the butcher's shop: ring the bell over the street door | E while looking at the bell, or click it with the hands | tap it |
 | Performance monitor: frame rate, time per frame, what is drawn | I | Stats, beside the depth |
 | Back to the rooms | M | top bar |
+
+Earth and snow are poured from the bucket only: hose and splash are off, and pipes, taps, door and drain stay shut. Nothing floats in them. What they bury stays where it is and can be pulled out by hand; what falls on them lies on top, and you walk on them. To get rid of them, choose water and open the drain, or reset.
 
 Phones get half-size textures and lighter effects, and so do computers with slow graphics. Add `?lite=1` or `?lite=0` to the address to force either version.
 

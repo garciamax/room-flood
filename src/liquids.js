@@ -88,6 +88,20 @@ export const LIQUIDS = [
     visc: 0.004, hold: 0.4, dens: 0.08, grip: 0.6, loose: 0, fizz: 1, fade: 0.05, lather: 1.2, splash: 0.05,
     jet: { speed: 0.6, spread: 0.6, size: 2.2, mist: 0.1 }, stain: { color: '#eef2f4', cover: 0.15 },
   },
+  {
+    // Loose garden soil. Dull like foam, in brown: it lies where it lands, and people walk on top of it.
+    id: 'earth', name: 'Earth', swatch: '#4a3524',
+    absorb: [30, 45, 70], cloud: 900, body: [0.07, 0.046, 0.028], froth: [0.125, 0.082, 0.05], calm: 1,
+    visc: 0.004, hold: 0.8, dens: 1.4, grip: 12, loose: 0.04, fizz: 0, fade: 0.05, lather: 1.2, splash: 0.15,
+    jet: { speed: 0.7, spread: 1.3, size: 1.1, mist: 0.2 }, stain: { color: '#3a2b1e', cover: 0.8 },
+  },
+  {
+    // Settled snow, a third of the weight of water: people sink in to the knee.
+    id: 'snow', name: 'Snow', swatch: '#dfeaf6',
+    absorb: [0.6, 0.25, 0.12], cloud: 300, body: [0.86, 0.92, 1], froth: [1.04, 1.08, 1.1], calm: 1,
+    visc: 0.003, hold: 0.55, dens: 0.3, grip: 1.5, loose: 0.25, fizz: 0, fade: 0.05, lather: 1.2, splash: 0.15,
+    jet: { speed: 0.7, spread: 1.5, size: 1, mist: 1.5 }, stain: { color: '#f2f6fa', cover: 0.5 },
+  },
 ];
 
 // The same list for one room: first what the room itself floods with, which then changes places with water.
