@@ -15,14 +15,17 @@ export const PORTS = [['w', 1.25], ['e', 1.6], ['e', -1.15]];        // round wi
 export const PORT = { y: 1.62, r: 0.17 };
 
 const HALF = {
-  anchor: 0.65, barrel: 0.4356, binoculars: 0.0342, boxbot: 0.2195, bucket: 0.2749, captaincap: 0.0665, casebook: 0.0338, chest: 0.272,
+  anchor: 0.649, barrel: 0.4356, binoculars: 0.0342, boxbot: 0.2195, bucket: 0.2749, captaincap: 0.0665, casebook: 0.0338, chest: 0.272,
   crate: 0.1748, hawser: 0.0925, cup: 0.0337, lantern: 0.1471, ledger: 0.0277, spyglass: 0.029, tugboat: 0.1,
 };
 const on = (y, ...rows) => rows.map(([k, x, z, r = 0]) => [k, [x, y + HALF[k] + 0.001, z], r]);
 
-// The anchor leans into the corner by the window: its crown on the floor, one end of the stock where the walls meet.
-const LEAN = 0.1, OUT = 0.6, OFF = OUT - Math.sin(LEAN) * HALF.anchor;   // how far the crown and the middle are from the corner
-const anchor = ['anchor', [-2.6 + OFF * Math.SQRT1_2, Math.cos(LEAN) * HALF.anchor + 0.005, -2.3 + OFF * Math.SQRT1_2], [-LEAN, Math.PI / 4, 0]];
+// The anchor leans against the wall beside the window. It stands on one side of its pointed crown: TILT is the
+// slope of that, LEAN is towards the wall, and FOOT is where the point of the crown touches the floor.
+const TILT = 0.394, LEAN = 0.2, FOOT = [-2.2, -2.3 + 1.207 * Math.sin(LEAN) + 0.024], UP = HALF.anchor * Math.cos(TILT);
+const anchor = ['anchor', [
+  FOOT[0] + HALF.anchor * Math.sin(TILT), UP * Math.cos(LEAN) + 0.023 * Math.sin(LEAN) + 0.004, FOOT[1] - UP * Math.sin(LEAN),
+], [-LEAN, 0, -TILT]];
 
 const box = ({ x, z, top }) => [...x, ...z, top], round = ({ x, z, r, top }) => [x, z, r, top];
 export default {
@@ -61,7 +64,7 @@ export default {
   LAYOUT: [
     ['helm', [WHEEL.x, WHEEL.y, WHEEL.z], 0],
     anchor,
-    ...on(0, ['hawser', -1.3, -1.92, 0.4], ['chest', 2.05, -1.96, 0.03], ['crate', 3.4, -1.98, -0.05], ['barrel', 3.55, 1.82, 0.7], ['bucket', 2.8, 1.98, 0.5]),
+    ...on(0, ['hawser', -1.13, -1.92, 0.4], ['chest', 2.05, -1.96, 0.03], ['crate', 3.4, -1.98, -0.05], ['barrel', 3.55, 1.82, 0.7], ['bucket', 2.8, 1.98, 0.5]),
     // the chart table: the cardboard robot keeps the watch
     ...on(TABLE.top, ['boxbot', -2.27, -0.66, 1.25], ['captaincap', -2.02, 0.68, 0.9], ['binoculars', -2.05, -0.3, 0.5], ['spyglass', -1.98, 0.32, 1.35], ['lantern', -2.46, 0.7, 0.3], ['cup', -2.4, 0.4, 2]),
     ...on(SHELF.top, ['casebook', -2.47, -0.5, Math.PI / 2], ['ledger', -2.47, 0.45, Math.PI / 2 + 0.05], ['tugboat', -2.47, -0.02, Math.PI / 2]),

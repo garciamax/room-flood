@@ -159,13 +159,13 @@
   "phone MB": 12.9
  },
  "wheelhouse": {
-  "triangles": 767260,
-  "draw calls": 269,
-  "download MB": 15.1,
   "walkable m2": 22.8,
   "flooded s": 23,
   "drained s": 34,
   "pipe l/s": 188,
-  "phone MB": 12.6
+  "triangles": 770230,
+  "draw calls": 269,
+  "download MB": 15.6,
+  "phone MB": 12.7
  }
 }
