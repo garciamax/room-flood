@@ -1,5 +1,6 @@
 // npm run ship   after commits are ready on main: verifies a clean tree on main and that exactly these files
-//                passed a full check, pushes to origin/main, and runs npm run live to confirm every room loads on the published site.
+//                passed a full check, pushes to origin/main, and waits for the deploy.
+//                It does not open the rooms on the published site: that is npm run live, when the user asks.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { ROOT } from './lib/util.mjs';
@@ -14,7 +15,7 @@ if (branch !== 'main') { console.error(`FAIL  on branch "${branch}", switch to o
 const dirty = sh('git', 'status', '--porcelain');
 if (dirty) { console.error(`FAIL  working tree is not clean. Commit first (or run npm run approve if needed):\n${dirty}`); process.exit(1); }
 const ahead = Number(sh('git', 'rev-list', '--count', 'origin/main..HEAD'));
-if (!ahead) { console.log('Nothing ahead of origin/main to push. Running live check anyway.'); }
+if (!ahead) { console.log('Nothing ahead of origin/main to push. Looking at the deploy anyway.'); }
 else {
   const [now, live] = step('hash files', () => [printOf('HEAD'), printOf('origin/main')]);
   if (now === live) console.log('Only texts or approved pictures changed: no check needed.');
@@ -24,4 +25,4 @@ else {
   }
   console.log(`Pushing ${ahead} commit${ahead > 1 ? 's' : ''} to origin/main...`); step('push', (s) => passthrough(s, 'git', 'push', 'origin', 'main'), undefined, { commits: ahead });
 }
-step('live', (s) => passthrough(s, process.execPath, path.join(ROOT, 'tools/live.mjs')));
+step('deploy', (s) => passthrough(s, process.execPath, path.join(ROOT, 'tools/live.mjs'), '--deploy-only'));

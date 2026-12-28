@@ -130,7 +130,7 @@ The full check stops within seconds if a layout, a prop, a file or the build is 
 | `npm run prop-sizes` | measure every prop's size (`tools/prop-sizes.json`) and triangle/mesh budget (`tools/prop-costs.json`) |
 | `npm run approve kitchen` | accept how a room looks now (add `-- --allow` to accept verified visual/drift diffs without rerunning the check) |
 | `npm run live` | after a push: wait for the deploy and open every room on the site (with 1 automatic retry for transient errors) |
-| `npm run ship` | verify clean `main` and that exactly these files passed a full check (`npm run check -- --all`), push to `origin/main`, and run `npm run live` |
+| `npm run ship` | verify clean `main` and that exactly these files passed a full check (`npm run check -- --all`), push to `origin/main`, and wait for the deploy |
 
 ### Measurements
 

@@ -1,4 +1,5 @@
 // npm run live   after a push: waits for the deploy of this commit, then opens every room on the public site.
+//   --deploy-only   only waits for the deploy (npm run ship)
 import { execFileSync } from 'node:child_process';
 import { ROOT, LAYOUTS, ROOMS, pool } from './lib/util.mjs';
 import { openPage } from './lib/chrome.mjs';
@@ -12,6 +13,7 @@ let state; await step('wait for deploy', async () => { for (let i = 0; i < 120; 
 try { step('save deploys', () => saveDeploys()); } catch (e) { console.log(`The times of the deploy could not be fetched: ${e.message.split('\n')[0]}`); }
 if (state?.conclusion !== 'success') { console.log(`FAIL  ${state ? `the deploy of ${sha.slice(0, 7)} ended as ${state.conclusion || state.status}: ${state.url}` : `there is no deploy for ${sha.slice(0, 7)}. Was it pushed?`}`); process.exit(1); }
 console.log(`PASS  ${sha.slice(0, 7)} is deployed`);
+if (process.argv.includes('--deploy-only')) process.exit(0);
 const checkOne = async (r) => {
   let page;
   try {
