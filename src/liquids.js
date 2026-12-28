@@ -82,6 +82,13 @@ export const LIQUIDS = [
     jet: { speed: 0.55, spread: 0.15, size: 2, mist: 0 }, stain: { color: '#d8921f', cover: 0.4 },
   },
   {
+    // Crude oil. Black, brown only where it is a film; lighter than water, so things lie deeper in it.
+    id: 'oil', name: 'Oil', swatch: '#17110c',
+    absorb: [40, 75, 150], cloud: 200, body: [0.034, 0.018, 0.008], froth: [0.16, 0.09, 0.04], calm: 0.6,
+    visc: 6e-5, hold: 0, dens: 0.87, grip: 0.5, loose: 0, fizz: 0.25, fade: 1.8, lather: 0, splash: 0.65,
+    jet: { speed: 0.92, spread: 0.7, size: 1.3, mist: 0.2 }, stain: { color: '#1a120b', cover: 0.93 },
+  },
+  {
     // Bath foam. Nearly all of it is air: it stands in heaps, and only what is lighter still stays on top.
     id: 'foam', name: 'Foam', swatch: '#eef4f8',
     absorb: [0.3, 0.2, 0.15], cloud: 90, body: [0.86, 0.9, 0.93], froth: [1.05, 1.06, 1.08], calm: 1,
