@@ -23,6 +23,28 @@ const stopAll = () => {
 process.on('exit', stopAll); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGALRM']) process.on(s, () => process.exit(130));
 export const closeBrowser = stopAll;
 
+const CRASH = /browser or its tab crashed|non-101 status code|Chrome exited|Chrome did not open a tab|ECONNRESET|ECONNREFUSED|socket hang up/i;
+export const isChromeCrash = (msg) => CRASH.test(String(msg ?? ''));
+const isCrashResult = (r) => Array.isArray(r?.fails) && r.fails.some(isChromeCrash) && !r.fails.some((m) => /gave up after/i.test(m));
+
+// Retries a browser job once when Chrome or its tab crashes, restarting Chrome if its socket wedged.
+export async function retryBrowser(fn, onRetry = () => {}) {
+  try {
+    const r = await fn();
+    if (!isCrashResult(r)) return r;
+  } catch (e) {
+    if (!isChromeCrash(e?.message)) throw e;
+  }
+  onRetry();
+  await sleep(500);
+  if (shared?.ready) {
+    const b = await shared.ready.catch(() => null);
+    const ok = b && !(await b.send('Browser.getVersion')).error;
+    if (!ok) stopAll();
+  }
+  return fn();
+}
+
 async function getBrowser() {
   if (shared?.ready) return shared.ready;
   if (!CHROME) throw new Error('Google Chrome was not found. Set CHROME to its path.');

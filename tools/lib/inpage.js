@@ -9,9 +9,12 @@
   // A clean start, the same whatever ran before.
   T.fresh = (s = 7) => {
     const f = window.flood; document.querySelector('#cover').style.display = 'none';
-    delete f.player.step; Object.assign(f.S, { playing: true, noLock: true, lmb: false, look: false }); for (const k in f.key) f.key[k] = false;
+    delete f.player.step; Object.assign(f.S, { playing: true, noLock: true, lmb: false, look: false, touch: false }); for (const k in f.key) f.key[k] = false;
     Object.assign(f.player, { yaw: T.start.yaw, pitch: T.start.pitch }); f.player.look(); f.gpu.stepM.uniforms.uTime.value = 0; f.pick(0); window.seed(s); f.game.fill(0); f.reset();
     if (f.sim.filling) f.sim.filling.t = 1;         // not still fading from what was there before
+    for (const b of f.phys.bodies) b.skin?.colour.value.set(0, 0, 0, 0);
+    f.gpu.tint(); f.gpu.dry = false; f.room.ring?.(0); if (f.room.valve) f.room.valve.rotation.z = 0;
+    f.pipe.was = f.pipe.under = false; f.pipe.mirrorY = 0; f.pipe.finalM.uniforms.uDrip.value = 0;
   };
   T.go = (seconds) => { for (let i = Math.round(seconds / DT); i > 0; i--) window.flood.tick(DT); };
   T.look = (x, y, z, yaw, pitch) => { const f = window.flood; f.player.step = () => { f.camera.position.set(x, y, z); f.camera.rotation.set(pitch, yaw, 0, 'YXZ'); }; f.player.step(); };

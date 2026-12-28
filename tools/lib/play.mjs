@@ -1,11 +1,13 @@
 // What check.mjs does with one room in the browser.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { LAYOUTS, OUT, Findings, round } from './util.mjs';
+import { ROOT, LAYOUTS, OUT, Findings, round } from './util.mjs';
 import { openRoom, savePicture } from './game.mjs';
-import { openPage, serve } from './chrome.mjs';
+import { openPage, serve, chromeVersion } from './chrome.mjs';
 import { readSizes } from './build.mjs';
 import { step } from './metrics.mjs';
+import { needs, reuse } from './reuse.mjs';
 
 export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
 export const still = (view) => `${view}-still`;                   // the same moment, drawn by two versions
@@ -19,7 +21,6 @@ export async function pictures(page, L, save, F, moments) {
     flood: 'tool.fresh(); flood.S.door = true; tool.go(6);', full: `tool.fill(${up}, 2); tool.go(2); ${look(Math.min(up + 0.4, (L.WINDOW.bars ? L.WINDOW.top : L.ROOM.h) - 0.2), 0.6, -0.25)}`, under: `${look(Math.min(0.9, up / 2), -1.2, 0.1)} tool.go(0.1);` };
   const most = { triangles: 0, calls: 0 }; if (moments) moments.plan = await page.evaluate('tool.plan()');
   for (const [name, js] of Object.entries(shots)) {
-    if (name === 'flood') await page.again();                      // so the picture does not depend on how well reset works
     const p = await step('picture', () => page.evaluate(`(() => { ${js} return tool.picture(); })()`), name); save(name, p.url);
     if (moments) moments[name] = await page.evaluate(SIDES.includes(name) ? '({ eye: tool.eye() })' : 'tool.freeze()');
     F?.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)}, contrast ${p.spread.toFixed(3)})`);
@@ -44,7 +45,7 @@ const brief = (e) => e.message.split('\n    at ')[0];                // the stac
 const trouble = (F, page) => { F.check(!page.errors.length, `errors in the browser: ${[...new Set(page.errors.map((m) => m.split('\n    at ')[0]))].slice(0, 3).join(' | ')}`); F.check(!page.stats?.missing.length, `files that could not be loaded: ${[...new Set(page.stats?.missing)].join(', ')}`); };
 
 // The full game: pictures, cost, props, random play, and (when given base moments) thawed stills on the same page.
-export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMoments } = {}) {
+export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMoments, saw } = {}) {
   const F = new Findings(`play ${room}`), L = LAYOUTS[room]; let page;
   try {
     page = await openRoom(dist, room); const mb = page.stats.bytes / 1e6;
@@ -71,24 +72,75 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
       F.check(at === 'cell', `looking at the cell door, the game sees ${at}`); F.check(Math.abs(open - swing) < 0.1 && shut, `E opens the cell door to ${open.toFixed(2)} of ${swing}, and then it is ${shut ? 'shut' : 'not shut'} again`);
     }
     { const w = await step('frames', () => page.evaluate('tool.frames()')); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
-    for (const s of seeds) { await page.again(); const w = await step('random play', () => page.evaluate(`tool.play(${s}, ${seconds})`), `seed ${s}`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
+    for (const s of seeds) { const w = await step('random play', () => page.evaluate(`tool.play(${s}, ${seconds})`), `seed ${s}`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     const m = getMoments ? await step('wait for before', getMoments) : null;
-    if (m) { await page.again(); F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url)); }
-    trouble(F, page);
+    if (m) F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url));
+    trouble(F, page); saw?.(page.stats.served);
   } catch (e) { F.check(false, brief(e)); } finally { await page?.close(); }
   return F;
 }
 
 // The lighter version on an upright phone.
-export async function phoneRoom(dist, room) {
+export async function phoneRoom(dist, room, { saw } = {}) {
   const F = new Findings(`phone ${room}`); let page;
   try {
     page = await openRoom(dist, room, { lite: 1, width: 390, height: 780, mobile: true });
     const p = await step('picture', () => page.evaluate('(() => { tool.fresh(); flood.S.door = true; tool.go(4); return tool.picture(); })()'), 'phone'); savePicture(path.join(OUT, 'now', `${room}-phone.png`), p.url);
-    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await step('touch', () => thumbs(page, F, room)); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page);
+    F.check(p.spread > 0.008 && p.mean > 0.004 && p.mean < 0.97, 'the picture is blank'); await step('touch', () => thumbs(page, F, room)); F.note('phone MB', round(page.stats.bytes / 1e6, 1)); trouble(F, page); saw?.(page.stats.served);
   } catch (e) { F.check(false, e.message); } finally { await page?.close(); }
   return F;
 }
+
+const PLAY_TOOLS = ['tools/lib/play.mjs', 'tools/lib/inpage.js', 'tools/lib/chrome.mjs', 'tools/lib/game.mjs'];
+const pubFiles = (served) => [...served].map((f) => path.join(ROOT, 'public', f)).filter((f) => fs.existsSync(f));
+const passed = (d) => !d.fails.length;
+
+// What play and phone of each room depend on, computed before build so edits mid-run cannot taint cached keys.
+export async function playPlans(rooms, base, fresh = false) {
+  const page = `${chromeVersion()} ${os.cpus()[0]?.model}`, out = {};
+  for (const room of rooms) {
+    const phoneHow = { kind: 'phone', tools: PLAY_TOOLS, page, room, liquids: ['water'] };
+    const phonePlan = await needs(phoneHow);
+    const nowId = await needs({ kind: 'play-id', tools: PLAY_TOOLS, page, room, liquids: 'all' });
+    const hasBase = !!base?.layouts[room];
+    const wasId = hasBase ? await needs({ kind: 'play-id', tools: PLAY_TOOLS, page, dir: base.dir, room, liquids: 'all' }) : null;
+    const same = !fresh && !!wasId && nowId.key === wasId.key;
+    const args = !hasBase ? ['new'] : same ? ['same'] : ['vs', wasId.key];
+    const playHow = { kind: 'play', args, tools: PLAY_TOOLS, page, room, liquids: 'all' };
+    const playPlan = await needs(playHow);
+    out[room] = { room, same, withStills: hasBase && !same, play: { how: playHow, plan: playPlan }, phone: { how: phoneHow, plan: phonePlan } };
+  }
+  return out;
+}
+
+export const takePlay = ({ room, withStills, play: { how, plan } }, dist, s = {}, getMoments) => reuse(s, how, async (watch) => {
+  const F = await playRoom(dist, room, { getMoments: withStills ? getMoments : undefined, saw: (served) => watch.saw(pubFiles(served)) });
+  return { ...F };
+}, {
+  good: passed, plan,
+  files: {
+    dir: path.join(OUT, 'now'),
+    list: (res) => [
+      ...VIEWS.map((v) => `${room}-${v}.png`),
+      ...(withStills ? VIEWS.filter((v) => !res.odd?.[v]).map((v) => `${room}-${still(v)}.png`) : []),
+      ...(room === 'living' ? ['living-monitor-800x500.png'] : []),
+    ],
+  },
+});
+
+export const takePhone = ({ room, phone: { how, plan } }, dist, s = {}) => reuse(s, how, async (watch) => {
+  const F = await phoneRoom(dist, room, { saw: (served) => watch.saw(pubFiles(served)) });
+  return { ...F };
+}, {
+  good: passed, plan,
+  files: {
+    dir: path.join(OUT, 'now'),
+    list: () => [
+      `${room}-phone.png`,
+      ...(room === 'living' ? ['living-monitor-390x780.png', 'living-monitor-360x640.png', 'living-monitor-780x390.png'] : []),
+    ],
+  },
+});
 
 // What the performance monitor looks like over a running room, in .check/now. Pressing it again hides it.
 async function monitorPicture(page, room) {

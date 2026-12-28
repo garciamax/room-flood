@@ -3,7 +3,7 @@
 // What a result depends on is worked out here from the imports. Of the parts that only fill a list, others do not count:
 //   rooms     the layouts of other rooms
 //   props     those that neither the room nor any code it runs names, and their sizes
-//   liquids   the settings of those that are not poured; their names and order do count
+//   liquids   in headless runs only the liquids poured (and the room's own) count; in the browser other names and order count too
 // Every real run is watched (loads.mjs, or what the page asked for). One that reads a file not listed here is not kept,
 // and the check fails: a wrong list cannot go unnoticed.
 // Kept beside the git data, so all worktrees share them. npm run check -- --fresh takes none of them.
@@ -21,6 +21,7 @@ const store = () => {
   return process.env.REUSE_DIR ?? path.join(path.resolve(ROOT, common), 'room-flood-results');
 };
 let folder; const at = (key) => path.join(folder ??= store(), `${key}.json`);
+const filesAt = (key) => path.join(folder ??= store(), key);
 
 // wrong: what the check has to report. fresh: take nothing that was kept.
 export const wrong = [], used = { again: 0, run: 0 };
@@ -54,10 +55,14 @@ function otherProps(text, props) {
   const rest = text.replace(m[0], `PROPS ${keys.filter((k) => props.has(k)).join()}`);
   return lines(rest, (l) => { const id = imported(l)?.[1]; return id && !props.has(id); });
 }
-async function otherLiquids(file, text, liquids) {
+async function otherLiquids(file, text, liquids, page) {
   const block = /export const LIQUIDS = \[[\s\S]*?\n\];/; if (!block.test(text)) return text;
   const { LIQUIDS } = await import(`file://${file}?${sha(text)}`);
-  return text.replace(block, () => JSON.stringify(LIQUIDS.map((l) => (liquids.includes(l.id) ? l : [l.id, l.name, l.swatch]))));
+  if (liquids === 'all') return text.replace(block, () => JSON.stringify(LIQUIDS));
+  const kept = page
+    ? LIQUIDS.map((l) => (liquids.includes(l.id) ? l : [l.id, l.name, l.swatch]))
+    : LIQUIDS.filter((l) => liquids.includes(l.id));
+  return text.replace(block, () => JSON.stringify(kept));
 }
 
 const seen = new Map();
@@ -78,6 +83,8 @@ export async function needs({ kind, args = [], tools, dir = ROOT, room, props = 
   };
   const use = (names) => { for (const n of names) if (all.has(n)) { has.add(n); if (waiting.has(n)) { todo.push([waiting.get(n), dir]); waiting.delete(n); } } };
   const layouts = dir === ROOT ? LAYOUTS : (await import(path.join(dir, 'src/layouts.js'))).LAYOUTS;
+  const ownLiq = layouts[room]?.LIQUID?.id;
+  const usedLiquids = liquids === 'all' ? 'all' : [...new Set([...liquids, ...(ownLiq ? [ownLiq] : [])])];
   use(strings(layouts[room] ?? {}));
   for (const f of [...HERE, ...tools]) want(f);
   if (page) { for (const f of ['src/start.js', 'src/style.css', room === 'lab' ? 'src/lab/build.js' : `src/rooms/${room}/build.js`]) want(f); }
@@ -100,7 +107,7 @@ export async function needs({ kind, args = [], tools, dir = ROOT, room, props = 
   for (const f of [...text.keys()].sort()) {
     const t = text.get(f);
     parts.push(f, f === 'src/layouts.js' ? otherRooms(t, room) : f === 'src/props.js' ? otherProps(t, has)
-      : f === 'src/liquids.js' ? await otherLiquids(path.join(dir, f), t, liquids)
+      : f === 'src/liquids.js' ? await otherLiquids(path.join(dir, f), t, usedLiquids, page)
         : f === 'tools/prop-sizes.json' ? '' : t);
   }
   const own = path.join(dir, 'tools/prop-sizes.json'), sizes = JSON.parse(fs.readFileSync(isFile(own) ? own : path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
@@ -130,23 +137,40 @@ export async function needs({ kind, args = [], tools, dir = ROOT, room, props = 
 }
 
 let tidy = false;
-function keep(key, record) {
+function keep(key, record, files) {
   const file = at(key), part = `${file}.${process.pid}`; fs.mkdirSync(folder, { recursive: true });
+  if (files) {
+    const names = files.list(record.result), dir = filesAt(key), tmp = `${dir}.${process.pid}`;
+    fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+    for (const n of names) fs.copyFileSync(path.join(files.dir, n), path.join(tmp, n));
+    fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
+  }
   fs.writeFileSync(part, JSON.stringify(record)); fs.renameSync(part, file);
   if (tidy) return; tidy = true;
   for (const n of fs.readdirSync(folder)) {
-    const f = path.join(folder, n); try { if (Date.now() - fs.statSync(f).mtimeMs > DAYS * 864e5) fs.rmSync(f); } catch { /* another check did */ }
+    const f = path.join(folder, n); try { if (Date.now() - fs.statSync(f).mtimeMs > DAYS * 864e5) fs.rmSync(f, { recursive: true, force: true }); } catch { /* another check did */ }
   }
+}
+
+function restoreFiles(key, result, files) {
+  if (!files) return true;
+  const dir = filesAt(key), names = files.list(result);
+  if (names.some((n) => !fs.existsSync(path.join(dir, n)))) return false;
+  fs.mkdirSync(files.dir, { recursive: true });
+  for (const n of names) fs.copyFileSync(path.join(dir, n), path.join(files.dir, n));
+  const now = new Date(); try { fs.utimesSync(dir, now, now); } catch { /* ok */ }
+  return true;
 }
 
 // The result of make, or the one kept from the last time. s: the step that is measured. good: may it be kept?
 // plan: what needs() said before the game was built. again: false runs it anyway, and keeps the result.
+// files: { dir, list(result) } of generated files to store beside the result and copy back on a hit.
 // make gets watch: watch.node(args) runs a tool, watch.saw(files) tells what a page has loaded.
-export async function reuse(s, how, make, { good = () => true, plan, again = true } = {}) {
+export async function reuse(s, how, make, { good = () => true, plan, again = true, files } = {}) {
   const name = `${how.kind} ${[how.room, ...(how.args ?? [])].join(' ')}`;
   plan ??= await needs(how); const file = at(plan.key);
   let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* not yet */ }
-  if (old && again && !fresh) {
+  if (old && again && !fresh && restoreFiles(plan.key, old.result, files)) {
     s.cached = true; used.again++; const now = new Date(); try { fs.utimesSync(file, now, now); } catch { /* ok */ }
     return old.result;
   }
@@ -169,7 +193,7 @@ export async function reuse(s, how, make, { good = () => true, plan, again = tru
   const record = { of: name, result };
   if (old && JSON.stringify(old.result) !== JSON.stringify(result)) {
     wrong.push(`${name} gave another result with the same files. Something it depends on is not in needs(), tools/lib/reuse.mjs`);
-    fs.rmSync(file, { force: true }); return result;
+    fs.rmSync(file, { force: true }); fs.rmSync(filesAt(plan.key), { recursive: true, force: true }); return result;
   }
-  keep(plan.key, record); return result;
+  keep(plan.key, record, files); return result;
 }

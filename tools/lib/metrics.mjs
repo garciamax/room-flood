@@ -50,6 +50,7 @@ export function outcome(s, found) {
   if (typeof found?.error === 'string') { s.ok = false; s.error = found.error.slice(0, 300); }
   if (!Array.isArray(found?.fails)) return;
   s.ok = !found.fails.length; s.passed = found.passed; s.failed = found.fails.length;
+  if (found.fails.length && !s.error) s.error = String(found.fails[0]).slice(0, 300);
 }
 
 // Runs fn and returns what it returns. name: what kind of step. of: which room, prop, picture... more: other facts.

@@ -17,8 +17,8 @@ import { execFileSync } from 'node:child_process';
 import { ROOT, OUT, setOut, LAYOUTS, ROOMS, Findings, pool, run, round, pickRooms, treeHash, acquireLock } from './lib/util.mjs';
 import { checkRoomData, checkFiles, checkParams } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
-import { chromeVersion } from './lib/chrome.mjs';
-import { VIEWS, pictures, stills, still, playRoom, phoneRoom, menu } from './lib/play.mjs';
+import { chromeVersion, retryBrowser } from './lib/chrome.mjs';
+import { VIEWS, pictures, stills, still, playPlans, takePlay, takePhone, menu } from './lib/play.mjs';
 import { alike, floods, gaps, RUNS } from './lib/moves.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
@@ -31,18 +31,22 @@ import { printNow as printFiles, remember } from './lib/checked.mjs';
 import { step, tell, outcome } from './lib/metrics.mjs';
 import { LIQUIDS, OWN, liquidMoves, lookPlans, takeLook, liquidSheet } from './lib/liquids.mjs';
 import { takeNothing, used, wrong } from './lib/reuse.mjs';
+import { waitTurn } from './lib/turn.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const allow = (take('--allow') ?? '').split(',').filter(Boolean), baseRef = take('--base'), outDir = take('--out');
 const quick = flag('--quick'), browser = !flag('--no-browser'), forceAll = flag('--all'), fresh = flag('--fresh'), explicit = args.length > 0;
 let rooms = pickRooms(args); const began = Date.now(); if (fresh) takeNothing();
-if (quick && !browser) { console.error('Choose one: --quick or --no-browser.'); process.exit(2); }
+if (quick && !browser) { tell({ error: 'Choose one: --quick or --no-browser.' }); console.error('Choose one: --quick or --no-browser.'); process.exit(2); }
 // Quick results stay apart, so that they can never be approved. The lock is the same: one check at a time.
 if (quick && !outDir) { acquireLock(OUT); setOut(path.join(OUT, 'quick')); }
 if (outDir) setOut(outDir);
 if (browser) {
   if (quick) fs.mkdirSync(OUT, { recursive: true });
   if (!quick || outDir) acquireLock(OUT);
+}
+await waitTurn();
+if (browser) {
   for (const name of fs.readdirSync(OUT)) if (name !== '.lock') fs.rmSync(path.join(OUT, name), { recursive: true, force: true });
 }
 
@@ -55,6 +59,10 @@ const look = (m) => { looks.push(m); console.log(`LOOK  ${m}`); };
 const guard = (job, fn, more) => () => step(job.split(' ')[0], async (s) => {
   try { return await fn(s); } catch (e) { const f = new Findings(job); f.check(false, e.message); return show(f); }
 }, job.split(' ').slice(1).join(' ') || undefined, more);
+const webGuard = (job, fn, more) => guard(job, async (s) => {
+  const f = await retryBrowser(() => fn(s), () => { s.retried = true; });
+  return f && Array.isArray(f.fails) ? show(f) : f;
+}, more);
 
 let dist = null, base = null, what = null, props = [];
 const allowed = (r) => allow.includes(r) || allow.includes('all');
@@ -84,6 +92,7 @@ if (!quick && all.some((f) => f.fails.length)) {
 // The liquids belong to no room: tried when shared code changed, and without a browser.
 const liquids = !quick && (!browser || (what && what.shared.length) || toolsChanged(base)) ? LIQUIDS.map((l) => l.id) : [];
 const ownRooms = liquids.length ? OWN : [], plans = browser ? await lookPlans(liquids, ownRooms) : [], drawn = [];
+const roomPlans = browser && !quick ? await step('plan rooms', () => playPlans(good, base, fresh)) : null;
 
 if (browser && !quick) { dist = await build(); if (!dist) finish(1); }
 
@@ -102,7 +111,7 @@ const moments = {}, odd = {}, moved = {}, baseJobs = [], waitMoments = {};
 if (browser && base) {
   const dir = path.join(base.dir, `pictures-${stamp}`);
   fs.mkdirSync(path.join(OUT, 'before'), { recursive: true });
-  for (const r of good.filter((r) => base.layouts[r])) {
+  for (const r of good.filter((r) => base.layouts[r] && !roomPlans?.[r]?.same)) {
     const done = path.join(dir, `${r}.done`);
     const loadCached = () => {
       for (const v of [...VIEWS, ...VIEWS.map(still)]) fs.copyFileSync(path.join(dir, `${r}-${v}.png`), path.join(OUT, 'before', `${r}-${v}.png`));
@@ -115,11 +124,13 @@ if (browser && base) {
     } else {
       let wake, p = new Promise((res) => { wake = res; });
       waitMoments[r] = () => p;
-      baseJobs.push(guard(`before ${r}`, async () => {
+      baseJobs.push(guard(`before ${r}`, async (s) => {
         try {
-          const page = await openRoom(base.dist, r, { layouts: base.layouts }), save = (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url), found = {};
-          try { await pictures(page, base.layouts[r], save, null, found); await page.again(); await stills(page, found, save); } finally { await page.close(); }
-          fs.writeFileSync(done, JSON.stringify(found));
+          await retryBrowser(async () => {
+            const page = await openRoom(base.dist, r, { layouts: base.layouts }), save = (n, url) => savePicture(path.join(dir, `${r}-${n}.png`), url), found = {};
+            try { await pictures(page, base.layouts[r], save, null, found); await stills(page, found, save); } finally { await page.close(); }
+            fs.writeFileSync(done, JSON.stringify(found));
+          }, () => { s.retried = true; });
           wake(loadCached());
         } catch (e) { wake(null); throw e; }
       }));
@@ -139,7 +150,11 @@ const moves = (r) => guard(`moves ${r}`, async () => {
 // Props that were added or changed, on their own in the lab. The duck is there to see that the lab itself works.
 const changed = what ? changedProps(what) : [];
 if (browser) props = changed.length ? changed : ['duck'];
-const lab = (n) => guard(`asset ${n}`, async () => { const f = show(await tryAsset(dist, n)); if (n !== 'duck' || changed.length) f.looks.forEach(look); return f; });
+const lab = (n) => webGuard(`asset ${n}`, async () => {
+  const f = await tryAsset(dist, n);
+  if (!f.fails.length && (n !== 'duck' || changed.length)) f.looks.forEach(look);
+  return f;
+});
 
 const cores = os.availableParallelism(), totalWorkers = Math.max(2, Math.min(8, cores - 2));
 tell({ workers: totalWorkers });
@@ -159,17 +174,19 @@ if (browser) {
   };
   const webJobs = [
     ...baseJobs.map(withTab),
-    ...heavy.map((r) => withTab(guard(`play ${r}`, async () => {
-      const f = await playRoom(dist, r, { getMoments: waitMoments[r] });
-      if (f.odd) { odd[r] = f.odd; delete f.odd; }
-      return show(f);
+    ...heavy.map((r) => withTab(webGuard(`play ${r}`, async (s) => {
+      const { odd: o, ...f } = await takePlay(roomPlans[r], dist, s, waitMoments[r]);
+      if (o) odd[r] = o;
+      return f;
     }))),
-    withTab(guard('menu', async () => show(await menu(dist)))),
-    ...heavy.map((r) => withTab(guard(`phone ${r}`, async () => show(await phoneRoom(dist, r))))),
+    withTab(webGuard('menu', () => menu(dist))),
+    ...heavy.map((r) => withTab(webGuard(`phone ${r}`, (s) => takePhone(roomPlans[r], dist, s)))),
     ...props.map((n) => withTab(lab(n))),
-    ...(liquids.length ? [withTab(guard('tweak panel', async () => show(await panelWorks(dist))))] : []),
-    ...plans.map((l) => withTab(guard(`looks ${l.id}`, async (s) => {
-      const f = await takeLook(l, dist, s); if (!s.cached) drawn.push(l.id); return show(f);
+    ...(liquids.length ? [withTab(webGuard('tweak panel', () => panelWorks(dist)))] : []),
+    ...plans.map((l) => withTab(webGuard(`looks ${l.id}`, async (s) => {
+      const f = await takeLook(l, dist, s);
+      if (!s.cached && !f.fails.length) drawn.push(l.id);
+      return f;
     }))),
   ];
   // Interleave browser and CPU jobs so both GPU and CPU saturate immediately from t = 0.
@@ -220,7 +237,9 @@ async function compare() {
         // Water never falls the same way twice once anything changes. So we compare one moment, drawn by both.
         const now = `now/${r}-${v}.png`, rep = (report[r][v] = {}), view = still(v);
         const pair = (n) => diffs.push([[`${r} ${n}: before`, `before/${r}-${n}.png`], [`${r} ${n}: now`, `now/${r}-${n}.png`]]);
-        if (odd[r]?.[v]) changed[r].push(`${v} (${odd[r][v]})`);
+        if (roomPlans?.[r]?.same) {
+          rep.strict = 0; found[r].check(true);
+        } else if (odd[r]?.[v]) changed[r].push(`${v} (${odd[r][v]})`);
         else if (d.has(`before/${r}-${view}.png`) && !d.has(`now/${r}-${view}.png`)) found[r].check(false, `the picture "${view}" was not taken: see play ${r}`);
         else if (d.has(`before/${r}-${view}.png`)) {
           rep.strict = round(await d.strict(`before/${r}-${view}.png`, `now/${r}-${view}.png`), 3);
@@ -232,7 +251,7 @@ async function compare() {
     }, r);
     // A room with changes of its own may look different, but not because of the shared ones. Try those alone.
     for (const [r, far] of Object.entries(moved)) if (found[r]) { if (far.length) changed[r].push(`how it moves: ${far.join('; ')}`); else found[r].check(true); }
-    for (const r of Object.keys(found)) if (odd[r]?.plan) changed[r].push(`put elsewhere: ${odd[r].plan}`); else if (moments[r]) found[r].check(true);
+    for (const r of Object.keys(found)) if (odd[r]?.plan) changed[r].push(`put elsewhere: ${odd[r].plan}`); else if (moments[r] || roomPlans?.[r]?.same) found[r].check(true);
     const doubt = Object.keys(found).filter((r) => changed[r].length && what?.own[r].length && what.shared.length && !allowed(r)), shared = await sharedOnly(d, doubt);
     for (const [r, F] of Object.entries(found)) {
       const isNew = !base?.layouts[r], own = isNew || what.own[r].length > 0, ok = allowed(r) || (own && !shared[r]);
@@ -269,11 +288,15 @@ async function tryShared(d, list) {
   const mixed = await buildMixed(base, [...new Set(list.flatMap((r) => what.own[r]))]);
   if (mixed.error) { for (const r of list) why[r] = `and it cannot be told whether shared code did it, because the shared changes do not build without its own (${mixed.error.replace(/\s+/g, ' ')}). Commit them first and use --base`; return why; }
   await pool(list.map((r) => async () => {
-    let page; try {
-      page = await openRoom(mixed.dist, r, { layouts: base.layouts }); const save = (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url);
-      await pictures(page, base.layouts[r], save); await page.again(); const { plan } = await stills(page, moments[r], save); if (plan) why[r] = `even without its own changes (put elsewhere: ${plan}), so shared code does it`;
+    try {
+      await retryBrowser(async () => {
+        let page; try {
+          page = await openRoom(mixed.dist, r, { layouts: base.layouts }); const save = (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url);
+          await pictures(page, base.layouts[r], save); const { plan } = await stills(page, moments[r], save); if (plan) why[r] = `even without its own changes (put elsewhere: ${plan}), so shared code does it`;
+        } finally { await page?.close(); }
+      });
       if (moved[r]?.length) { const { far } = gaps((await floods(base.dir, r, RUNS, 'base')).rows, (await floods(mixed.dir, r, RUNS)).rows); if (far.length) why[r] = `even without its own changes (how it moves: ${far.join('; ')}), so shared code does it`; }
-    } catch (e) { why[r] = `and it cannot be told whether shared code did it (${e.message.slice(0, 120)})`; } finally { await page?.close(); }
+    } catch (e) { why[r] = `and it cannot be told whether shared code did it (${e.message.slice(0, 120)})`; }
   }), 4);
   for (const r of list) for (const v of VIEWS.map(still)) if (!why[r] && await d.strict(`before/${r}-${v}.png`, `shared/${r}-${v}.png`) > STRICT) why[r] = `even without its own changes (${v.replace('-still', '')}), so shared code does it`;
   return why;
@@ -281,23 +304,27 @@ async function tryShared(d, list) {
 
 // How long flooding takes, what a room costs to draw and to download: against the approved numbers and the limits for all rooms.
 function numbers() {
-  const now = {}; for (const f of all) { const [kind, r] = f.job.split(' '); if (['sim', 'play', 'phone'].includes(kind)) Object.assign((now[r] ??= {}), f.notes); }
-  if (browser) fs.writeFileSync(path.join(OUT, 'numbers.json'), JSON.stringify(now, null, 1));
-  const file = path.join(APPROVED, 'numbers.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, { limits, drift } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/limits.json'), 'utf8')), F = new Findings('numbers');
-  for (const [r, n] of Object.entries(now)) for (const [k, v] of Object.entries(n)) {
-    if (limits[k] !== undefined) F.check(v <= limits[k], `${r}: ${k} is ${v}, the limit for any room is ${limits[k]}`);
-    const was = old[r]?.[k], [part, plus] = drift[k] ?? [0.1, 0]; if (was === undefined) continue; const far = Math.abs(v - was) > was * part + plus;
-    if (far && (allowed(r) || what?.own[r].length)) look(`${r}: ${k} went from ${was} to ${v}`);
-    else if (far) { const msg = `${r}: ${k} drifted from ${was} to ${v}. If the user wants that: npm run approve -- --allow ${r}`; F.check(false, msg); allowable.push({ room: r, job: F.job, msg }); }
-    else F.check(true);
-  }
-  show(F);
+  return step('numbers', () => {
+    const now = {}; for (const f of all) { const [kind, r] = f.job.split(' '); if (['sim', 'play', 'phone'].includes(kind)) Object.assign((now[r] ??= {}), f.notes); }
+    if (browser) fs.writeFileSync(path.join(OUT, 'numbers.json'), JSON.stringify(now, null, 1));
+    const file = path.join(APPROVED, 'numbers.json'), old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, { limits, drift } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/limits.json'), 'utf8')), F = new Findings('numbers');
+    for (const [r, n] of Object.entries(now)) for (const [k, v] of Object.entries(n)) {
+      if (limits[k] !== undefined) F.check(v <= limits[k], `${r}: ${k} is ${v}, the limit for any room is ${limits[k]}`);
+      const was = old[r]?.[k], [part, plus] = drift[k] ?? [0.1, 0]; if (was === undefined) continue; const far = Math.abs(v - was) > was * part + plus;
+      if (far && (allowed(r) || what?.own[r].length)) look(`${r}: ${k} went from ${was} to ${v}`);
+      else if (far) { const msg = `${r}: ${k} drifted from ${was} to ${v}. If the user wants that: npm run approve -- --allow ${r}`; F.check(false, msg); allowable.push({ room: r, job: F.job, msg }); }
+      else F.check(true);
+    }
+    return show(F);
+  });
 }
 
 // What was taken from an earlier run because nothing it depends on has changed.
 function reused() {
-  const F = new Findings('reuse'); for (const m of new Set(wrong)) F.check(false, m);
-  F.check(true); F.note('taken from before', used.again); F.note('run', used.run); show(F);
+  return step('reuse', () => {
+    const F = new Findings('reuse'); for (const m of new Set(wrong)) F.check(false, m);
+    F.check(true); F.note('taken from before', used.again); F.note('run', used.run); return show(F);
+  });
 }
 
 function finish(code) {
@@ -305,6 +332,7 @@ function finish(code) {
   tell({
     mode: quick ? 'quick' : browser ? 'full' : 'no-browser', rooms, base: base?.sha ?? null, reused: used.again, fresh, looks: looks.length,
     passed: all.reduce((n, f) => n + f.passed, 0), failed: bad.reduce((n, f) => n + f.fails.length, 0),
+    ...(bad.length ? { failures: bad.map((f) => ({ job: f.job, fails: f.fails.slice(0, 3).map((m) => m.slice(0, 200)) })) } : {}),
   });
   // Only every room, against the live version, on files that nobody changed meanwhile, counts for npm run ship.
   const changed = !!print && printNow() !== print, full = !!print && rooms.length === ROOMS.length && !changed;
