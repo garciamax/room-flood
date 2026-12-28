@@ -91,7 +91,7 @@ To find better numbers for a liquid: `npm run dev`, open `?room=lab&prop=crate&t
 
 ### Checks
 
-`npm run check` checks only changed rooms when no shared code changed, or all rooms when shared code changed (pass `-- --all` to force every room, `-- --out <dir>` for a separate output folder, or name rooms to check only those). It needs Google Chrome, prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. A deploy only goes out if `npm run check -- --no-browser` passes.
+`npm run check` checks only changed rooms when no shared code changed, or all rooms when shared code changed (pass `-- --all` to force every room, `-- --out <dir>` for a separate output folder, or name rooms to check only those). It needs Google Chrome, prints PASS, FAIL with what to do, or LOOK when a person has to decide, and leaves pictures in `.check`. GitHub only builds and publishes: it checks nothing. So publish with `npm run ship`, which refuses files that have not passed a full check.
 
 While working, `npm run check -- --quick` is enough: about 5 s for a change in how one room looks, 40 s for a shared one, up to 2 minutes when the water or the physics changed. It opens every room that could be affected, simulates those that could move differently, and prints a DIFF line for whatever is drawn from other numbers than before: colours, lights, places, shapes, textures, shader code. It compares no pictures and leaves out random play, phones, the menu, the prop lab and the liquids, so it does not replace the full check. Its results are in `.check/quick` and cannot be approved.
 
@@ -131,9 +131,9 @@ While working, `npm run check -- --quick` is enough: about 5 s for a change in h
 
 ### Measurements
 
-Every run of every tool above (not `dev`, `build` and `preview`) leaves one JSON file in `.metrics`, also when it failed or was stopped with Ctrl-C. All worktrees write to the folder of the main checkout. It is not in git, and nothing is ever deleted from it. `npm run live`, and so `npm run ship`, also fetches the latest 20 deploys from GitHub that are not there yet, with what the check measured during each.
+Every run of every tool above (not `dev`, `build` and `preview`) leaves one JSON file in `.metrics`, also when it failed or was stopped with Ctrl-C. All worktrees write to the folder of the main checkout. It is not in git, and nothing is ever deleted from it. `npm run live`, and so `npm run ship`, also fetches the latest 20 deploys from GitHub that are not there yet.
 
-- The run: `tool`, `args`, `started`, `ms`, `code` (exit code), `ok`, `commit`, `branch`, `dirty` (uncommitted changes), `checkout`, `ci`, `machine`. `parent` is the `id` of the run that started this one: `ship` starts `live`, a deploy starts a `check`. A check adds `mode`, `rooms`, `base`, `workers`, `passed`, `failed` and `looks`. A deploy has the tool `deploy` and no `code`.
+- The run: `tool`, `args`, `started`, `ms`, `code` (exit code), `ok`, `commit`, `branch`, `dirty` (uncommitted changes), `checkout`, `ci`, `machine`. `parent` is the `id` of the run that started this one: `ship` starts `live`. A check adds `mode`, `rooms`, `base`, `workers`, `passed`, `failed` and `looks`. A deploy has the tool `deploy` and no `code`.
 - `steps`: `name` is the kind of step, `of` which room, liquid, prop or picture. `at` and `ms` are milliseconds, counted from the start of the run. `parent` is the `id` of the step it is part of. Steps run side by side, so their times add up to more than the run.
 - `ok` is `true`, `false`, or `null` when nobody knows: skipped, cancelled, or `unfinished` because the run ended first. `cached` means that the result was there already, so do not compare its time with others.
 - `version` goes up when the meaning of a field changes.
