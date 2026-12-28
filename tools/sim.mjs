@@ -192,6 +192,22 @@ if (does('moving') && game.bell) {
   F.check(slip < 0.12, `pulled by hand, the bell comes ${(slip * 100).toFixed(0)} cm off its axle`); game.reset();
 }
 
+// The ship's wheel: stands still, a pull spins it the way of the side pulled at, it slows down, and it stays on its axle.
+if (does('moving') && game.helm) {
+  const { helm } = game, { body, home } = helm, own = player.step; let slip = 0, way = 0;
+  const spin = (t) => run(t, () => { way += helm.turn * DT; slip = Math.max(slip, body.pos.distanceTo(home)); return false; });
+  const stand = (x) => { player.step = () => { camera.position.set(home.x + x, home.y, home.z + 1); camera.rotation.set(0, 0, 0, 'YXZ'); }; player.step(); camera.updateMatrixWorld(); };
+  game.reset(); off(); spin(3); F.check(Math.abs(way) < 0.02, `left alone, the ship's wheel turns by ${way.toFixed(2)} rad`);
+  for (const x of [-0.4, 0.4]) {
+    game.reset(); off(); stand(x); way = 0; F.check(game.looked() === 'helm', `the ship's wheel cannot be used from in front, but ${game.looked()} can`);
+    game.toggle('helm'); spin(3); F.check(way * -x > 0.4, `pulled at x ${x}, the ship's wheel turns by ${way.toFixed(2)} rad`);
+  }
+  for (let i = 0; i < 12; i++) { game.toggle('helm'); spin(0.3); } spin(25); F.check(Math.abs(helm.turn) < 0.1, `25 s after the last pull the ship's wheel still turns at ${helm.turn.toFixed(2)} rad/s`);
+  game.reset(); off(); stand(0.4); S.tool = 0; game.use(true); game.use(false); F.check(!player.held, "the ship's wheel can be carried away"); spin(1);
+  F.check(slip < 0.03, `the ship's wheel comes ${(slip * 100).toFixed(1)} cm off its axle`); player.step = own; S.tool = 1; game.reset();
+  F.check(body.pos.distanceTo(home) < 1e-3 && !helm.turn, "a reset does not stop the ship's wheel");
+}
+
 // Things on hooks: they hang still, swing when hit and stay on, come off in the hand and when the water carries them.
 if (does('moving') && game.hooks) {
   const { hooks } = game, { loopOf } = await import('../src/hooks.js'), { list } = hooks, on = () => list.filter((h) => h.joint).length;
