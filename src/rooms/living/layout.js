@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 export default {
   name: 'Living room',
   ROOM: { x0: -4, x1: 4, z0: -3, z1: 3, h: 3 },
@@ -25,6 +27,8 @@ export default {
     ['boxbot', [-1.7, 0.4 + 0.2205, 2.5], Math.PI],
     ['plant', [-3.45, 0.43, 2.45], 0.4], ['crate', [3.5, 0.19, -0.35], 1.45], ['crate', [3.5, 0.55, -0.3], 1.65], ['box', [3.05, 0.19, 0.2], 0.3],
     ['barrel', [-2.2, 0.45, -2.5], 0], ['stool', [-0.4, 0.23, -2.4], 0.3], ['bucket', [-3.3, 0.29, 0.95], 0.8], ['ball', [0.35, 0.12, -0.5], 0], ['duck', [-0.4, 0.16, 0.15], -0.7],
+    // the anchor, against the wall by the table
+    anchorAt([4, -2.1], -Math.PI / 2),
   ],
   TOSS: ['duck', 'ball', 'crate', 'bottle', 'box', 'duck', 'barrel', 'stool'],
 };

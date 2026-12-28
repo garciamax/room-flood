@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // The basement under a sheriff's office: plank walls, open stairs up to the office, and a cell behind iron bars.
 // An old brick drain ends in the back of the cell, so the flood comes in behind the bars. Water runs between them.
 // Whatever floats does not.
@@ -91,6 +93,8 @@ export default {
     // by the walls and the stove
     ['barrel', [-3.55, 0.45, -0.55], 0.4], ['crate', [-0.35, 0.19, 1.6], 0.12], ['crate', [-0.32, 0.55, 1.62], -0.1], ['lantern', [-0.33, 0.9, 1.6], 0.5],
     ['stool', [-2.6, 0.23, 1.15], 0.2], ['log', [-2.35, 0.08, 1.88], [0, 0, Math.PI / 2]], ['log', [-2.32, 0.08, 1.7], [0, 0.04, Math.PI / 2]], ['duck', [-0.75, 0.16, -0.6], -0.9],
+    // the anchor, locked up in the cell, under the stairs
+    anchorAt([2.95, Z], Math.PI),
   ],
   TOSS: ['duck', 'crate', 'hammer', 'ledger', 'hat', 'stool', 'bucket', 'barrel'],
 };

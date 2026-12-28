@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // A sunlit carpentry workshop: heavy joiner's workbench under the big window, cast-iron table saw,
 // wood-turning lathe, a 3-tier cantilever lumber rack along the south wall, two sawhorses holding fresh
 // planks in the centre, and a coopered oak timber-soaking trough with a brass tap.
@@ -112,6 +114,8 @@ export default {
     // --- on the steel tool chest along the east wall
     ['oilcan', [3.68, TOOLCHEST[4] + 0.1195, -0.75], 1.2],
     ['mallet', [3.66, TOOLCHEST[4] + 0.037, -1.32], [Math.PI / 2, 1.4, 0]],
+    // the anchor, against the wall by the trough
+    anchorAt([-4, -0.9], Math.PI / 2),
   ],
   TOSS: ['plank', 'beam', 'mallet', 'handplane', 'handsaw', 'sawhorse', 'duck', 'bucket', 'crate', 'oilcan', 'tape', 'stool'],
 };

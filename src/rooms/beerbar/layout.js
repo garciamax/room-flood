@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // A beer bar with a copper kettle in it. What floods it is beer: it comes out of the taps, over the rim of the
 // kettle, out of a cask in the wall whose bung has gone, and through the cellar door.
 const h = 3;
@@ -103,6 +105,8 @@ export default {
     // what came up from the cellar
     ...on(0, ['keg', -3.25, 2.72, 0.4], ['keg', -2.8, 2.72, 1.4], ['keg', -2.35, 2.7, 2], ['beercrate', -1.75, 2.78, 0.05], ['beercrate', 3.6, 2.75, OUT], ['keg', 3.65, -0.2, 1]),
     ...on(0.532, ['keg', -3.02, 2.7, 0.9]), ...on(0.287, ['beercrate', -1.74, 2.77, -0.06]),
+    // the anchor, against the wall by the barrel
+    anchorAt([-0.55, 3], Math.PI),
   ],
   TOSS: ['beermug', 'keg', 'pretzel', 'beerbottle', 'duck', 'beercrate', 'driedfish', 'barstool', 'pilsbottle', 'barrel', 'coaster'],
 };

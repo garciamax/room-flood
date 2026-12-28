@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 export default {
   name: 'Bathroom',
   NAMES: { door: ['Flood door', 'Door'], pipe: ['All the taps', 'Taps'] },
@@ -34,6 +36,8 @@ export default {
     // the cardboard robot waits for the bath
     ['boxbot', [0.1, 0.2205, -0.65], 0.9],
     ['soap', [-0.86, 0.88, -0.24], 0.5], ['mug', [-1.13, 0.91, -0.27], 0.4],
+    // the anchor, against the wall across from the sink
+    anchorAt([4, -0.8], -Math.PI / 2),
   ],
   TOSS: ['duck', 'roll', 'liner', 'yacht', 'soap', 'sponge', 'bleach', 'towelroll', 'plunger'],
 };

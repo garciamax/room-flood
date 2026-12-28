@@ -1,5 +1,7 @@
 // The wheelhouse of an old steamer under way: the wheel stands behind the compass, before a wide window over the bow.
 // The sea gets in through the door to the deck, through a fire main, and up the speaking tube from the engine room.
+import { anchorAt } from '../../leaning.js';
+
 const h = 2.75;
 
 export const WHEEL = { x: 0.7, y: 1.16, z: -0.5 };                   // its axle
@@ -15,17 +17,10 @@ export const PORTS = [['w', 1.25], ['e', 1.6], ['e', -1.15]];        // round wi
 export const PORT = { y: 1.62, r: 0.17 };
 
 const HALF = {
-  anchor: 0.649, barrel: 0.4356, binoculars: 0.0342, boxbot: 0.2195, bucket: 0.2749, captaincap: 0.0665, casebook: 0.0338, chest: 0.272,
+  barrel: 0.4356, binoculars: 0.0342, boxbot: 0.2195, bucket: 0.2749, captaincap: 0.0665, casebook: 0.0338, chest: 0.272,
   crate: 0.1748, hawser: 0.0925, cup: 0.0337, lantern: 0.1471, ledger: 0.0277, spyglass: 0.029, tugboat: 0.1,
 };
 const on = (y, ...rows) => rows.map(([k, x, z, r = 0]) => [k, [x, y + HALF[k] + 0.001, z], r]);
-
-// The anchor leans against the wall beside the window. It stands on one side of its pointed crown: TILT is the
-// slope of that, LEAN is towards the wall, and FOOT is where the point of the crown touches the floor.
-const TILT = 0.394, LEAN = 0.2, FOOT = [-2.2, -2.3 + 1.207 * Math.sin(LEAN) + 0.024], UP = HALF.anchor * Math.cos(TILT);
-const anchor = ['anchor', [
-  FOOT[0] + HALF.anchor * Math.sin(TILT), UP * Math.cos(LEAN) + 0.023 * Math.sin(LEAN) + 0.004, FOOT[1] - UP * Math.sin(LEAN),
-], [-LEAN, 0, -TILT]];
 
 const box = ({ x, z, top }) => [...x, ...z, top], round = ({ x, z, r, top }) => [x, z, r, top];
 export default {
@@ -63,7 +58,7 @@ export default {
   START: { pos: [2.1, 0.88, 1.4], yaw: 0.78, pitch: -0.12 },
   LAYOUT: [
     ['helm', [WHEEL.x, WHEEL.y, WHEEL.z], 0],
-    anchor,
+    anchorAt([-2.2, -2.3]),
     ...on(0, ['hawser', -1.13, -1.92, 0.4], ['chest', 2.05, -1.96, 0.03], ['crate', 3.4, -1.98, -0.05], ['barrel', 3.55, 1.82, 0.7], ['bucket', 2.8, 1.98, 0.5]),
     // the chart table: the cardboard robot keeps the watch
     ...on(TABLE.top, ['boxbot', -2.27, -0.66, 1.25], ['captaincap', -2.02, 0.68, 0.9], ['binoculars', -2.05, -0.3, 0.5], ['spyglass', -1.98, 0.32, 1.35], ['lantern', -2.46, 0.7, 0.3], ['cup', -2.4, 0.4, 2]),

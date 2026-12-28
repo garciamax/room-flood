@@ -1,3 +1,4 @@
+import { anchorAt } from '../../leaning.js';
 import { standing } from '../../rails.js';
 
 // The loft: a bed on top, stairs of drawers at one end and a slide at the other. The pipe bursts above it.
@@ -80,6 +81,8 @@ export default {
     ['liner', [3.72, 0.85 + 0.0795, -0.2], Math.PI / 2], ['plant', [3.55, 0.421, 2.6], 1], ['ukulele', [3.72, 0.85 + 0.026, -0.8], [-Math.PI / 2, 0.25, 0]],
     ['kidchair', [-3.75, 0.2655, 0.5], Math.PI / 2 - 0.2], ['hamper', [-3.6, 0.1095, 1.6], 1.5],
     ['pillow', [0.1, 0.05, 2.7], 0.05], ['pillow', [-0.62, 0.05, 2.62], 0.5], ['book', [0.62, 0.0095, 2.45], 0.9], ['duck', [1.2, 0.144, 2.72], 2.6],
+    // the anchor, against the wall behind the tea party
+    anchorAt([1.75, -3]),
   ],
   TOSS: ['starball', 'cubered', 'teddy', 'boxbot', 'dumptruck', 'cubeblue', 'duck', 'schoolbus', 'cubeyellow', 'dumpstertruck', 'pizzatruck', 'pillow',
     'rings', 'cubegreen', 'maus'],

@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 const treads = Array.from({ length: 12 }, (_, i) => [0.25 + i * 0.25, 0.5 + i * 0.25, 2, 3, 0.2 * (i + 1)]);
 
 export default {
@@ -28,6 +30,8 @@ export default {
     // the cardboard robot by the shelves
     ['boxbot', [0.45, 0.2205, -2.2], -0.9],
     ['stool', [2.95, 0.23, 0.15], 0.3], ['bucket', [0.55, 0.29, 1.2], 0.8], ['bottle', [0.95, 0.24, -2.6], 0.6], ['ball', [-0.6, 0.12, -1.2], 0], ['duck', [-0.75, 0.16, 0.35], -0.9],
+    // the anchor, against the wall under the window
+    anchorAt([-0.35, -3]),
   ],
   TOSS: ['duck', 'tyre', 'milkcrate', 'lifebuoy', 'jerrycan', 'drum', 'crate', 'toolbox'],
 };

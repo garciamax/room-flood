@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // A square tower, 4.8 m inside. Stairs climb along two walls to a gallery round the bell; a timber frame with
 // a post at each corner of the open shaft carries all of it.
 const R = 2.4, IN = 1.45, h = 7.6;                // the walls, the edge of the shaft, the eaves
@@ -60,6 +62,8 @@ export default {
     // up on the gallery
     ['crate', [1.96, DECK + 0.19, -2.15], 0.03], ['barrel', [2.05, DECK + 0.45, 1.05], 0.9], ['lantern', [2.08, DECK + 0.51, -2.12], 0.5],
     ['stool', [-1.6, DECK + 0.23, -2.12], 0.7], ['bucket', [1.2, DECK + 0.28, -2.15], 0.2],
+    // the anchor, against the wall by the barrels
+    anchorAt([-2.4, -0.8], Math.PI / 2),
   ],
   TOSS: ['duck', 'crate', 'bucket', 'barrel', 'ball', 'stool', 'lantern', 'log'],
 };

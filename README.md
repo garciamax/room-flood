@@ -56,6 +56,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/props/<id>.js`: one thing that floats, sinks or can be thrown: its weight, density and shape, and its model or the code that builds it. Any room can use any of them
 - `src/props.js`: the list of props, and what each field means
 - `src/shapes.js`, `src/timber.js`, `src/rock.js`: helpers for building things in code: collision shapes and geometry, sawn wood, hewn rock with a coal seam
+- `src/leaning.js`: where the anchor goes when it leans against a wall, for the layouts of the rooms
 - `src/toys.js`, `src/wagon.js`: helpers for toys: wheels, rounded blocks, letter cubes, building bricks, printed labels, what the train's wagons share
 - `src/lean.js`: the same round and blunt parts with fewer faces, for toys that stand in a room by the dozen; short-pile plush
 - `src/carton.js`: printed cardboard boxes, for toys that come in one

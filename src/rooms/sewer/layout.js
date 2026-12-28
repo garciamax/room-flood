@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // The rounded foot of the channel: x0,x1,z0,z1, height at z0, height at z1.
 const curve = [0.5, 0.63, 0.77, 0.9].map((z) => [z, 0.18 * ((z - 0.5) / 0.4) ** 2]);
 const banks = curve.slice(1).flatMap(([z, y], i) => [[-4, 4, curve[i][0], z, curve[i][1], y], [-4, 4, -z, -curve[i][0], y, curve[i][1]]]);
@@ -32,6 +34,8 @@ export default {
     // the cardboard robot looks out over the channel
     ['boxbot', [0.65, 0.55 + 0.2205, -1.25], -0.6],
     ['tyre', [2.6, 0.1, 0.1], [Math.PI / 2, 0, 0.9]], ['bottle', [1.1, 0.3, -0.2], 0.6], ['duck', [0.1, 0.3, 0.15], -0.9],
+    // the anchor, on the walkway, next to the gate
+    anchorAt([4, -1.85], -Math.PI / 2, 0.55),
   ],
   TOSS: ['duck', 'trashbag', 'plunger', 'oildrum', 'tyre', 'wetsign', 'crate', 'bottle'],
 };

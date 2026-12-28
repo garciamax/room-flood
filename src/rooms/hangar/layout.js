@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // The Maus stands in the middle, its nose to the gate. Numbers in its own metres become the room's by at().
 export const TANK = { x: -1.2, deck: 2.37, roof: 3.63 };
 const at = (x) => Math.round((x + TANK.x) * 1000) / 1000;
@@ -74,6 +76,8 @@ export default {
     ['ladder', [0.6, 0.67, 3.9], 0.2], ['gas', [2.0, 0.28, 4.15], 0.6], ['gas', [2.42, 0.28, 4.18], 2],
     ...pile(4.3, 3.8, 0.04), ['oildrum', [5.6, O, 4.05], 0.9], ['oildrum', [6.3, O, 3.95], 2.4],
     ['extinguisher', [6.75, 0.335, -2.75], -Math.PI / 2], ['pallet', [5.6, 0.075, 2.95], 0.4], ['duck', [5.55, 0.295, 2.95], 0.9],
+    // the anchor, against the wall behind the tank
+    anchorAt([-7, -1.7], Math.PI / 2),
   ],
   TOSS: ['duck', 'crate', 'maus', 'jerrycan', 'oildrum', 'tyre', 'box', 'pallet'],
 };

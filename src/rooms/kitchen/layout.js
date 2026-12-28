@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 export default {
   name: 'Kitchen',
   NAMES: { door: ['Flood door', 'Door'], pipe: ['Broken tap', 'Tap'] },
@@ -32,6 +34,8 @@ export default {
     // the cardboard robot on the worktop, out of the way
     ['boxbot', [-3.6, 0.9 + 0.2205, -2.7], 0.4],
     ['plant', [-3.45, 0.43, 2.45], 0.4], ['basket', [0.35, 0.1, -1.95], 0.2], ['box', [3.3, 0.19, -0.75], 0.3], ['bottle', [-3.6, 0.2, 0.6], 0.6],
+    // the anchor, against the wall behind the island
+    anchorAt([-4, -0.35], Math.PI / 2, 0, -1),
   ],
   TOSS: ['lemon', 'apple', 'duck', 'pot', 'milk', 'chair', 'pan', 'bottle'],
 };

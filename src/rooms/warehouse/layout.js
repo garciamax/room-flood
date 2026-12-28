@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // The racks, for the picture and for what they carry: posts at x, between z0 and z1, shelves at these heights.
 export const RACKS = [
   { posts: [-3.8, -1.2, 1.4], z0: 2, z1: 2.95, top: 3.1, shelves: [1.55, 2.3], face: 2, aisle: 1.85 },
@@ -49,6 +51,8 @@ export default {
     // the cardboard robot in front of the low rack
     ['boxbot', [0.95, 0.2205, -1.5], -0.9],
     ['drum', [3.55, 0.47, 2.55], 2.4], ['drum', [2.85, 0.47, 2.62], 0.6], ['jerrycan', [2.35, 0.165, 2.6], 0.4],
+    // the anchor, against the wall by the long rack
+    anchorAt([-4, 1.35], Math.PI / 2),
   ],
   TOSS: ['duck', 'box', 'tote', 'pallet', 'cement', 'gas', 'crate', 'extinguisher'],
 };

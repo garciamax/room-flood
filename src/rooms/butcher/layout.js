@@ -1,3 +1,5 @@
+import { anchorAt } from '../../leaning.js';
+
 // A butcher's shop after hours. The street door is locked and stays so, but the bell over it rings. The water comes
 // from the cold room, and what hangs from the rails swings in it until it floats off its hook.
 const h = 3;
@@ -73,6 +75,8 @@ export default {
     // for those who wait
     ...on(0, ['mat', -2.725, -2.45], ['barstool', -3.65, -0.5, 0.4], ['barstool', -3.62, -1.15, 1.9], ['shopbasket', 2.95, -2.68, 0.1], ['wetsign', -0.4, -1.65, 0.7], ['crate', 2.05, 2.72, 0.05]),
     ...on(0.12, ['shopbasket', 2.95, -2.68, 0.14]),
+    // the anchor, against the wall by the street door
+    anchorAt([-4, -2.05], Math.PI / 2),
   ],
   TOSS: ['sausages', 'steak', 'ham', 'pig', 'salami', 'cleaver', 'duck', 'barstool', 'shopbasket', 'crate'],
 };

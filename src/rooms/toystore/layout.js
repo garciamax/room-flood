@@ -1,3 +1,4 @@
+import { anchorAt } from '../../leaning.js';
 import { standing } from '../../rails.js';
 
 // The shelves: a unit along the far wall (x is long, goods look to -z) and one along the left wall (z is long,
@@ -139,6 +140,8 @@ export default {
     ...on(0, ...pins, ['ball', 2.5, -0.6], ['trike', -3.3, -1.35, 0.7], ['swimring', -4.3, 2.55], ['beachball', -1.0, 2.5], ['beachball', -3.75, -3.1]), ...on(0.179, ['swimring', -4.28, 2.53, 0.4]),
     ...on(0, ['kidtable', ...TEA], ['kidchair', TEA[0], TEA[1] - 0.47], ['kidchair', TEA[0] - 0.08, TEA[1] + 0.52, BACK + 0.2]), ['plushbear', [TEA[0], 0.27 + 0.136, TEA[1] - 0.455], 0],
     ...on(TOP, ['teapot', TEA[0] - 0.02, TEA[1] + 0.02, 1.2], ['cup', TEA[0] + 0.14, TEA[1] - 0.14, 0.6], ['plate', TEA[0] + 0.25, TEA[1] + 0.08], ['book', TEA[0] - 0.25, TEA[1] - 0.1, 0.2]),
+    // the anchor, against the wall by the shop door
+    anchorAt([4, 3.6], Math.PI),
   ],
   TOSS: ['starball', 'tinrobot', 'beachball', 'dino', 'brickred', 'racecar', 'penguin', 'rocket', 'skittle', 'firetruck', 'boardgame',
     'swimring', 'liner', 'brickblue', 'dumptruck', 'schoolbus', 'dumpstertruck', 'yacht', 'tugboat', 'biplane', 'teddy', 'toydrum', 'brickyellow', 'maus', 'brickgreen', 'rockinghorse'],
