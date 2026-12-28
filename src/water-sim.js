@@ -122,7 +122,7 @@ export class WaterSim {
       W += k; e += k * (this.b[c] + this.h[c]); d += k * this.h[c];
     }
     const c = this.cell(x, z), ci = c % NX, cj = (c / NX) | 0;
-    out.bed = this.b[c]; out.dens = this.filling.dens; out.grip = this.filling.grip; out.heft = this.filling.heft;
+    out.bed = this.b[c]; out.dens = this.filling.dens; out.grip = this.filling.grip; out.heft = this.filling.heft; out.loose = this.filling.loose;
     if (W < 0.01) { out.eta = -10; out.h = 0; out.vx = out.vz = 0; return out; }
     out.eta = e / W; out.h = d / W;
     out.vx = (this.u[ci + cj * (NX + 1)] + this.u[ci + 1 + cj * (NX + 1)]) / 2;

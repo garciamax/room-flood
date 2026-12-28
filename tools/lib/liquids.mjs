@@ -17,7 +17,7 @@ export async function liquidMoves(id, own) {
 // Runs in the page. Every picture starts where the one before it ended, unless it says fresh.
 export const PAGE = `(() => {
   const f = window.flood, T = window.tool, at = (...a) => T.look(...a), L = (window.liq = {});
-  L.pour = (s, tool, k) => { f.pick(tool); f.game.fill(k); f.S.lmb = true; T.go(s); f.S.lmb = false; };
+  L.pour = (s, tool, k) => { f.game.fill(k); f.pick(f.game.usable(tool) ? tool : 4); f.S.lmb = true; T.go(s); f.S.lmb = false; };
   L.all = (k, h) => { const { sim } = f, NX = sim.h.length / (sim.u.length - sim.h.length); f.game.fill(k);
     for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) sim.h[c] = h; };
   L.shot = (name, k) => ({
@@ -63,6 +63,10 @@ export async function liquidLooks(dist, id) {
       T = tool; T.fresh(); S.playing = true; document.querySelector('#hud').hidden = false; for (const i of [0, 1, 3]) { flood.pick(i); if (!box.getClientRects().length) return 'the liquids do not show with tool ' + i; }
       box.children[${k}].click(); if (S.liquid !== ${k}) return 'its button does not choose it'; q(); if (S.liquid !== ${(k + 1) % LIQUIDS.length}) return 'Q does not go on to the next'; return T.screen(); })()`);
     F.check(!w, w);
+    // The names need room beside the switches, on every width of a computer screen.
+    for (const [x, y] of [[720, 480], [900, 600], [1001, 700], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) {
+      await page.resize(x, y); const bad = await page.evaluate('tool.screen()'); F.check(!bad, bad);
+    }
     trouble(F, page); await page.close();
     page = await openRoom(dist, 'lab', { props: ['duck', 'crate'], lite: 1, width: 390, height: 780, mobile: true }); await page.evaluate(PAGE);
     const p = await page.evaluate(`(() => { liq.shot('hose', ${k}); return tool.picture(); })()`); savePicture(path.join(OUT, 'liquids', `${id}-phone.png`), p.url);

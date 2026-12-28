@@ -42,11 +42,19 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
 
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
-  const pick = (i) => { drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
+  // Earth and snow come out of the bucket only: no hose, nothing to splash, and all that pours or drains is shut.
+  const SOURCES = ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)], BUCKET = 4;
+  const usable = (i) => !sim.filling.loose || (i !== 1 && i !== 2);
+  const shut = (k) => sim.filling.loose > 0 && SOURCES.includes(k);
+  const pick = (i) => { if (!usable(i)) return; drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
   // One liquid for the whole room and all that pours into it. It stays chosen through a reset.
-  const fill = (i) => { S.liquid = (i + LIQUIDS.length) % LIQUIDS.length; sim.filling.pick(S.liquid); changed(); };
+  const fill = (i) => { S.liquid = (i + LIQUIDS.length) % LIQUIDS.length; sim.filling.pick(S.liquid);
+    if (sim.filling.loose) { for (const k of SOURCES) S[k] = false; if (!usable(S.tool)) { pick(BUCKET); return; } }
+    changed();
+  };
   const toggle = (k) => {
     if (k === 'bell') { sound.start(); bell.pull(); return; }   // no switch: every time is one pull
+    if (shut(k)) return;
     S[k] = !S[k];
     if (k === 'pipe') setAll(S.pipe); else if (FIXTURES.length) S.pipe = FIXTURES.some((f) => S[f.id]);
     sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2);
@@ -87,7 +95,8 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     const t = ((x - o.x) * dir.x + (z - o.z) * dir.z) / flat;
     return near(x, clamp(o.y + dir.y * t, y0, y1), z, 0.16, 2.6);
   };
-  const looked = () => {                          // valve, tap, train, bell, cell door, drain or door under the crosshair
+  const looked = () => { const it = facingAt(); return shut(it) ? null : it; };
+  const facingAt = () => {                        // valve, tap, train, bell, cell door, drain or door under the crosshair
     facing();
     if (WHEEL && near(...WHEEL, 0.2, 2.6)) return 'pipe';
     for (const f of FIXTURES) for (const s of f.spots) if (near(...s, 2.6)) return f.id;
@@ -128,6 +137,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   // energy: the most the wave may get, when a thing fell in. With more than it had itself, the wave throws it out
   // again, and it leaps for ever.
   const splashAt = (x, y, z, h, power, energy = Infinity) => {
+    if (sim.filling.loose) { drops.crown(x, y, z, power * 0.35, (power * 12) | 0); sound.knock(power * 0.2); return; }   // a few grains fly up
     const w = clamp(h * 4, 0.25, 1); sim.impulse(x, z, 0.3 + power * 0.16, power * 1.1 * w, energy);
     drops.crown(x, y, z, power * (0.5 + w * 0.5), (power * 60 * w) | 0);
     for (let i = 0; i < 10; i++) phys.splats.push(x + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.4, 0.05, -0.003 * power);
@@ -184,7 +194,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
       tmp2.y += 0.18; tmp2.normalize();
       const m = camera.matrixWorld.elements;
       tmp3.set(m[0], m[1], m[2]).normalize();
-      drops.pour(tmp, tmp2, tmp3, 0.11, 2.8 * (0.7 + 0.3 * k), 0.22, 0.16 * k, dt, 2600 * k, 0.015, 0.14, 'bucket');
+      drops.pour(tmp, tmp2, tmp3, 0.11, 2.8 * (0.7 + 0.3 * k), 0.22, (sim.filling.loose ? 0.35 : 0.16) * k, dt, 2600 * k, 0.015, 0.14, 'bucket');
     }
   };
 
@@ -228,7 +238,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     bucket?.pose(now.bucket);
     camera.updateMatrixWorld(); camera.getWorldDirection(dir);
     if (S.playing && S.lmb) useTool(dt);
-    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held, sim.filling.heft);
+    carry(); player.step(dt, S.playing ? key : {}); train?.step(dt, S.train, player.held, sim.filling.loose ? 0 : sim.filling.heft);
     cell?.push(dt, S.cell); phys.step(dt);
     if (cell) { const thud = cell.settle(S.cell); if (thud) phys.knocks.push(thud); room.cell?.(cell.angle); }
     if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet, bell.kind); }
@@ -237,9 +247,9 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     for (const v of phys.knocks) sound.knock(v);
     phys.splashes.length = phys.knocks.length = 0;
     for (const b of phys.bodies) PROPS[b.name].moved?.(b);
-    for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
+    if (!sim.filling.loose) for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, hooks, cell, tick, toggle, pick, fill, reset, drop, press, use, tap, aim, looked, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, splashAt };
 }

@@ -110,9 +110,34 @@ export class Physics {
     return W.h < 0.004 ? 0 : clamp((W.eta - (B.pos.y + v.y - s.r)) / (2 * s.r), 0, 1);
   }
 
+  // Earth and snow do not carry a thing, they only hold it: more the deeper it is in, and never more than it takes
+  // to stop it. So what is buried stays where it is, and what falls on top sinks in a little and lies still.
+  bury(B, dt) {
+    const { sim } = this, { loose, grip } = sim.filling; let wet = 0, deep = -9;
+    for (const s of B.samples) {
+      const f = this.soak(B, s); if (W.h >= 0.004) deep = Math.max(deep, W.eta - (B.pos.y + v.y - s.r));
+      if (f <= 0) continue; wet += f * s.f;
+      sim.displace(B.pos.x + v.x, B.pos.z + v.z, s.foot + 0.12, B.vol * s.f * f * 0.4);
+    }
+    B.wet = wet; B.rb.resetForces(false); if (wet) sim.filling.dip(B, dt);
+    const lv = B.rb.linvel(), sink = loose * clamp(Math.sqrt(B.rel), 0.2, 1.5), most = Math.max(0, 1.5 * sink - deep) / dt;
+    if (B.rb.gravityScale() === 0) return;   // in a hand: it can be dug out
+    // A fast one would be far inside before anything held it, so it is caught while still in the air.
+    if (lv.y < -1.1 && -lv.y > most) this.splashes.push({ x: B.pos.x, z: B.pos.z, y: B.pos.y, power: Math.min(3.4, -lv.y * 0.5), size: B.rad, energy: 0 });
+    lv.y = Math.max(lv.y, -most); if (!wet) { B.rb.setLinvel(lv, false); return; }
+    const av = B.rb.angvel(), sp = Math.hypot(lv.x, lv.y, lv.z), hold = Math.max(0, deep) / sink, carry = Math.min(1, hold);
+    // A force, not a speed: the engine adds its gravity bit by bit within a step, and a speed against it lifts.
+    B.rb.addForce({ x: 0, y: B.rb.mass() * 9.81 * carry, z: 0 }, true); B.held = true;
+    const stop = 9.81 * dt * hold + sp * Math.min(0.45, dt * (2.6 + sp * 2.6) * (1 + grip)), k = sp > stop ? 1 - stop / sp : 0;
+    B.rb.setLinvel({ x: lv.x * k, y: lv.y * k, z: lv.z * k }, true);
+    const t = k * (1 - carry); B.rb.setAngvel({ x: av.x * t, y: av.y * t, z: av.z * t }, true);
+  }
+
   step(dt) {
-    const { sim } = this;
+    const { sim } = this, { loose } = sim.filling;
     for (const B of this.bodies) {
+      if (loose) { this.bury(B, dt); continue; }
+      if (B.held) { B.held = false; B.rb.resetForces(true); }
       const lv = B.rb.linvel(), av = B.rb.angvel(), was = B.wet; let wet = 0, dens = 1;
       for (const s of B.samples) { const f = this.soak(B, s); wet += f * s.f; if (f > 0) dens = W.dens; }
       // Added mass: a light body must also accelerate the water around it, so it bobs instead of launching. This goes
@@ -153,7 +178,7 @@ export class Physics {
       if (B.spawned) { this.remove(B); continue; }
       turn(B.home.rot);
       B.rb.setTranslation({ x: B.home.pos[0], y: B.home.pos[1], z: B.home.pos[2] }, true); B.rb.setRotation(q, true);
-      B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; B.coat = null; this.sync(B);
+      B.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); B.rb.setAngvel({ x: 0, y: 0, z: 0 }, true); B.wet = 0; B.coat = null; if (B.held) { B.held = false; B.rb.resetForces(true); } this.sync(B);
     }
   }
 

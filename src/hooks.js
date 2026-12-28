@@ -41,7 +41,7 @@ export class Hooks {
     for (const h of this.list) {
       if (!h.joint) continue;
       const { B } = h, o = {}; this.phys.sim.sample(B.pos.x, B.pos.z, o);
-      h.light = (B.wet * o.dens) / B.rel > EASY ? h.light + dt : 0;
+      h.light = !o.loose && (B.wet * o.dens) / B.rel > EASY ? h.light + dt : 0;
       const v = B.rb.linvel();
       if (B === held || h.light > SOON || Math.hypot(v.x, v.y, v.z) > JERK) this.off(h);
     }

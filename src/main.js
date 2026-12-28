@@ -104,7 +104,8 @@ async function boot() {
   const paint = () => {
     lb.forEach((b, i) => b.setAttribute('aria-pressed', menu[i] === S.liquid));
     const L = LIQUIDS[S.liquid], plain = L.id === 'water'; bw.color.set(plain ? 0x163842 : L.swatch); bw.metalness = plain ? 0.28 : 0;
-    tb.forEach((b, i) => b.setAttribute('aria-pressed', i === S.tool)); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0; };
+    tb.forEach((b, i) => { b.disabled = !game.usable(i); b.setAttribute('aria-pressed', i === S.tool); });
+    sb.forEach((b, i) => { b.disabled = game.shut(SW[i][2]); }); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0; };
   const gate = NAMES.door[1].toLowerCase();
   let hudT = 0, hover = null;
 
@@ -124,7 +125,11 @@ async function boot() {
   canvas.addEventListener('mousedown', (e) => { if (!S.playing || S.touch) return; if (!document.pointerLockElement && !S.noLock) { lock(); return; } if (e.button === 0) { S.lmb = true; game.press(); } else if (e.button === 2) { if (player.held) drop(8); else S.look = true; } });
   addEventListener('mouseup', (e) => { if (S.touch) return; if (e.button === 0) { S.lmb = false; drop(); } else S.look = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousemove', (e) => { if (!S.playing || !(document.pointerLockElement || S.look)) return; player.yaw -= e.movementX * 0.0021; player.pitch = clamp(player.pitch - e.movementY * 0.0021, -1.54, 1.54); player.look(); });
-  addEventListener('wheel', (e) => { if (S.playing) pick((S.tool + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length); }, { passive: true });
+  addEventListener('wheel', (e) => { 
+    if (!S.playing) return; let i = S.tool;
+    do i = (i + (e.deltaY > 0 ? 1 : TOOLS.length - 1)) % TOOLS.length; while (!game.usable(i));
+    pick(i);
+  }, { passive: true });
 
 
   // --- touch (follows whatever was used last, so a laptop with a touchscreen gets both)

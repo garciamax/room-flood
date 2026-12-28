@@ -57,6 +57,7 @@ export class Filling {
     this.vis = 3 * l.visc; this.hold = l.hold; this.fade = l.fade;
     this.fizz = own ? LIQUID.fizz : l.fizz; this.dens = own ? 1 : l.dens; this.grip = own ? 0 : l.grip;
     this.lather = own ? 0 : l.lather;
+    this.loose = own ? 0 : l.loose;                // above 0: grains, not a liquid
     // How hard it pushes, brakes and carries next to water: less if it is lighter, never more.
     this.heft = Math.min(1, this.dens);
   }
