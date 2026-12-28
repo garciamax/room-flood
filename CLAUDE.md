@@ -3,7 +3,7 @@
 A browser water sandbox: realistic water first, no goals. README.md lists what each file does.
 
 ## Checking work
-- `npm run check` skips untouched rooms automatically when no shared engine/tool files changed (~30 s for one room), and checks all rooms when shared code changed or with `npm run check -- --all` (~2.5 min). Or name rooms: `npm run check mine sewer`. Read its output, not the code, to know whether something works.
+- `npm run check` skips untouched rooms automatically when no shared engine/tool files changed (~30 s for one room), and checks all rooms when shared code changed or with `npm run check -- --all` (~2.5 min when most results can be reused, 4 to 5 min otherwise). Or name rooms: `npm run check mine sewer`. Read its output, not the code, to know whether something works.
 - While working, use `npm run check -- --quick` (5 s to 2 min) after each change. DIFF lines say what is drawn differently: every one should be something you meant to change. It compares no pictures, so run the full check before saying a task is done and before publishing.
 - Skip a baseline check when `git status` is clean and `HEAD` matches `origin/main` (already verified). A passing full check already covers `--no-browser`; no need to rerun `--no-browser` right before pushing.
 - FAIL says what is wrong and which command helps. Fix the cause; do not loosen a check or a limit to get past it. If the check itself is wrong, say so to the user.
@@ -18,6 +18,22 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - `npm run try <liquid> <setting>=<value> ...` (about 40 s, `--no-browser` for the numbers only) compares other settings with those in `src/liquids.js` without changing a file: how it spreads, foams, carries a thing, and what a step costs. CHANGED marks what chance does not explain. Open `.check/try.png`. A preset the user copied from the lab panel goes in with `--preset '<text>'`. Look for good numbers this way first, then write them into `src/liquids.js` and run `npm run liquids`.
 - `npm run shots -- <room> <x,y,z,yaw,pitch> ... --door 5` gives pictures from anywhere; `--plan <height>` renders a top-down diagram with axes and sizes. Do not write new browser scripts; extend `tools/`.
 - Every run is timed into `.metrics` (README, Measurements). A new tool in `package.json` is recorded by itself; wrap its slow parts in `step(name, fn, of)` from `tools/lib/metrics.mjs`.
+
+## Saving time
+A full check takes 2.5 to 5 minutes, and most of the wait for a feature is full checks that fail. So:
+- Find mistakes with the smallest test that can show them, and run the full check once, at the end, when everything smaller passes. What to run while working:
+  - how a room looks: `npm run check -- --quick`, `npm run shots`
+  - what moves in one room: `npm run check <room> -- --no-browser` (its results count for the full check), then `npm run play <room> 1-20`
+  - a prop: `npm run prop-sizes`, `npm run asset <id>`. A liquid: `npm run liquids <id>`
+- When a full check fails, let it end, repair everything it lists, and repeat only the parts that failed with those commands. Then run the full check again.
+- A repeated check is shorter: simulations, random floods and liquid pictures whose files are the same are taken from the last time they passed, also from `--quick`, from another worktree and after a commit. The `reuse` line says how many. Nothing has to be done for it.
+- So do not touch what everything depends on without need, not even a comment: `src/water-sim.js`, `src/physics.js`, `src/game.js`, `src/config.js`, `tools/limits.json`, `tools/lib/util.mjs`. Every room is then simulated again. Finish such changes before starting on the room.
+- `npm run check -- --all --fresh` runs everything again. Use it only when a kept result is in doubt; it fails if one was wrong.
+- If the `reuse` line fails, a simulation reads a file that `needs()` in `tools/lib/reuse.mjs` does not find. Teach it that file; never add it to the exceptions only to get past this.
+- While a full check runs, leave the files of the project alone (texts, `*.md`, are fine) and start nothing else that is heavy: no browser, no build, no second check. Otherwise the pass does not count, or a step gives up for lack of time.
+- Write logs to the scratchpad or to a `*.log`, never into `.check`, which is emptied at the start.
+- Do not repeat a check that passed. A commit, `npm run approve` and changed texts do not need a new one.
+- "the browser or its tab crashed" in several jobs at once is Chrome itself. Run the check again; what passed is not repeated in the simulations.
 
 ## Changing things
 - Engine changes (anything not owned by one room) come first, in their own commit, with all older rooms unchanged in the check.

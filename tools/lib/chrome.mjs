@@ -1,6 +1,6 @@
 // A shared headless Chrome on built copies of the game, driven over its debugging port. No dependencies.
 // Each openPage gets its own isolated browser context and tab, avoiding dozens of cold browser launches.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -57,12 +57,16 @@ async function getBrowser() {
 }
 
 // Serves a folder, remembering how much was sent and what was missing.
+export function chromeVersion() {
+  try { return execFileSync(CHROME, ['--version'], { encoding: 'utf8' }); } catch { return ''; }
+}
+
 export async function serve(dir) {
-  const stats = { bytes: 0, missing: [] };
+  const stats = { bytes: 0, missing: [], served: new Set() };
   const server = http.createServer((q, r) => {
     const name = decodeURIComponent(new URL(q.url, 'http://x').pathname), file = path.join(dir, name.endsWith('/') ? `${name}index.html` : name);
     if (!file.startsWith(dir) || !fs.existsSync(file)) { stats.missing.push(name); r.writeHead(404).end(); return; }
-    const body = fs.readFileSync(file); stats.bytes += body.length;
+    const body = fs.readFileSync(file); stats.bytes += body.length; stats.served.add(path.relative(dir, file));
     r.writeHead(200, { 'content-type': TYPES[path.extname(file).slice(1)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));

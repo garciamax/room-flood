@@ -4,6 +4,7 @@
 //   --quick                  while working: no picture comparison, random play, phone, menu, prop lab or liquids
 //   --no-browser             data and simulation only
 //   --base <commit>          compare with this instead of the live version, origin/main
+//   --fresh                  run everything again, also what cannot have changed (tools/lib/reuse.mjs)
 //   --allow <room,room|all>  the user agreed that these rooms look different
 //   --out <dir>              write pictures and report here instead of .check
 // Prints PASS, LOOK (a person has to decide) or FAIL with what to do, and ends with code 1 if anything failed.
@@ -16,9 +17,9 @@ import { execFileSync } from 'node:child_process';
 import { ROOT, OUT, setOut, LAYOUTS, ROOMS, Findings, pool, run, round, pickRooms, treeHash, acquireLock } from './lib/util.mjs';
 import { checkRoomData, checkFiles, checkParams } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
-import { CHROME } from './lib/chrome.mjs';
+import { chromeVersion } from './lib/chrome.mjs';
 import { VIEWS, pictures, stills, still, playRoom, phoneRoom, menu } from './lib/play.mjs';
-import { floods, gaps, RUNS } from './lib/moves.mjs';
+import { alike, floods, gaps, RUNS } from './lib/moves.mjs';
 import { openRoom, savePicture } from './lib/game.mjs';
 import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
@@ -28,12 +29,13 @@ import { partsOf, simPart, joinParts } from './lib/parts.mjs';
 import { sceneBefore, openOnce, sceneDiff, mustSimulate } from './lib/quick.mjs';
 import { printNow as printFiles, remember } from './lib/checked.mjs';
 import { step, tell, outcome } from './lib/metrics.mjs';
-import { LIQUIDS, OWN, liquidMoves, liquidLooks, ownLooks, liquidSheet } from './lib/liquids.mjs';
+import { LIQUIDS, OWN, liquidMoves, lookPlans, takeLook, liquidSheet } from './lib/liquids.mjs';
+import { takeNothing, used, wrong } from './lib/reuse.mjs';
 
 const args = process.argv.slice(2), take = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (k) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const allow = (take('--allow') ?? '').split(',').filter(Boolean), baseRef = take('--base'), outDir = take('--out');
-const quick = flag('--quick'), browser = !flag('--no-browser'), forceAll = flag('--all'), explicit = args.length > 0;
-let rooms = pickRooms(args); const began = Date.now();
+const quick = flag('--quick'), browser = !flag('--no-browser'), forceAll = flag('--all'), fresh = flag('--fresh'), explicit = args.length > 0;
+let rooms = pickRooms(args); const began = Date.now(); if (fresh) takeNothing();
 if (quick && !browser) { console.error('Choose one: --quick or --no-browser.'); process.exit(2); }
 // Quick results stay apart, so that they can never be approved. The lock is the same: one check at a time.
 if (quick && !outDir) { acquireLock(OUT); setOut(path.join(OUT, 'quick')); }
@@ -74,13 +76,22 @@ for (const r of (explicit ? rooms : ROOMS)) show(step('data', () => checkRoomDat
 show(step('data', checkFiles, 'files')); show(step('data', checkParams, 'params'));
 const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
+// What follows takes minutes and would have to run again after the repair.
+if (!quick && all.some((f) => f.fails.length)) {
+  console.log('STOP  The slow part was left out: repair this first.'); finish();
+}
+
+// The liquids belong to no room: tried when shared code changed, and without a browser.
+const liquids = !quick && (!browser || (what && what.shared.length) || toolsChanged(base)) ? LIQUIDS.map((l) => l.id) : [];
+const ownRooms = liquids.length ? OWN : [], plans = browser ? await lookPlans(liquids, ownRooms) : [], drawn = [];
+
 if (browser && !quick) { dist = await build(); if (!dist) finish(1); }
 
 // Each room's simulation in parts, side by side. The last one to end shows them all as one.
 const simJobs = (r) => {
   const parts = partsOf(r), got = [];
   return parts.map((p, i) => guard(`sim ${r}`, async (s) => {
-    got[i] = await simPart(r, p); outcome(s, got[i]);
+    got[i] = await simPart(r, p, s); outcome(s, got[i]);
     if (Object.keys(got).length === parts.length) show(joinParts(r, got));
   }, { part: p }));
 };
@@ -118,9 +129,9 @@ if (browser && base) {
 // Does the flood still run the way it did? Only asked when something changed that could matter.
 const moves = (r) => guard(`moves ${r}`, async () => {
   const F = new Findings(`moves ${r}`), list = movers(what, base, r); F.check(true);
-  if (!list.length) { F.note('like before', 'nothing changed that moves it'); return show(F); }
+  if (!list.length || await alike(base.dir, r)) { F.note('like before', 'nothing changed that moves it'); return show(F); }
   // The list of all props changes with every new one. One run shows whether that mattered here.
-  const was = await floods(base.dir, r, RUNS, { keep: true }), few = list.every((f) => f === 'src/props.js') && (await floods(ROOT, r, 1)).prints[0] === was.prints[0];
+  const was = await floods(base.dir, r, RUNS, 'base'), few = list.every((f) => f === 'src/props.js') && (await floods(ROOT, r, 1)).prints[0] === was.prints[0];
   if (few) { F.note('like before', 'exactly'); return show(F); }
   const now = await floods(ROOT, r, RUNS), same = now.prints.filter((p, i) => p === was.prints[i]).length, { far, closest } = gaps(was.rows, now.rows); moved[r] = far;
   F.note(`runs exactly as before`, `${same} of ${RUNS}`); if (far.length) F.note('different', far.join('; ')); else if (same < RUNS) F.note('the rest within chance', closest); return show(F);
@@ -135,11 +146,9 @@ tell({ workers: totalWorkers });
 // Longest-processing-time-first: start heavy rooms (many props / larger grids) early to avoid a long tail.
 const weight = (r) => (LAYOUTS[r].LAYOUT.length * 2) + (LAYOUTS[r].TOSS.length * 3) + (LAYOUTS[r].GRID ? 60 : 0) + (LAYOUTS[r].CELL ? 40 : 0) + (LAYOUTS[r].TRAIN ? 30 : 0);
 const heavy = [...good].sort((a, b) => weight(b) - weight(a));
-// The liquids belong to no room: tried when shared code changed, and without a browser.
-const liquids = !browser || (what && what.shared.length) || toolsChanged(base) ? LIQUIDS.map((l) => l.id) : [];
 // The long parts first, the short ones fill the gaps.
-const sims = heavy.map(simJobs), cpuJobs = [...sims.map((l) => l[0]), ...sims.flatMap((l) => l.slice(1)), ...liquids.map((n) => guard(`liquid ${n}`, async () => show(await liquidMoves(n)))),
-  ...(liquids.length ? OWN : []).map((r) => guard(`liquid water in ${r}`, async () => show(await liquidMoves('water', r)))), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
+const sims = heavy.map(simJobs), cpuJobs = [...sims.map((l) => l[0]), ...sims.flatMap((l) => l.slice(1)), ...liquids.map((n) => guard(`liquid ${n}`, async (s) => show(await liquidMoves(n, undefined, s)))),
+  ...ownRooms.map((r) => guard(`liquid water in ${r}`, async (s) => show(await liquidMoves('water', r, s)))), ...(browser && base ? heavy.filter((r) => base.layouts[r]).map(moves) : [])];
 if (browser) {
   // Unified worker pool with a browser cap (max 4 concurrent Chrome tabs) so sims take all cores once browser work finishes.
   const maxTabs = Math.max(2, Math.min(4, Math.floor(cores / 2))); let tabs = 0; const q = [];
@@ -158,9 +167,10 @@ if (browser) {
     withTab(guard('menu', async () => show(await menu(dist)))),
     ...heavy.map((r) => withTab(guard(`phone ${r}`, async () => show(await phoneRoom(dist, r))))),
     ...props.map((n) => withTab(lab(n))),
-    ...(liquids.length ? OWN : []).map((r) => withTab(guard(`looks water in ${r}`, async () => show(await ownLooks(dist, r))))),
     ...(liquids.length ? [withTab(guard('tweak panel', async () => show(await panelWorks(dist))))] : []),
-    ...liquids.map((n) => withTab(guard(`looks ${n}`, async () => show(await liquidLooks(dist, n))))),
+    ...plans.map((l) => withTab(guard(`looks ${l.id}`, async (s) => {
+      const f = await takeLook(l, dist, s); if (!s.cached) drawn.push(l.id); return show(f);
+    }))),
   ];
   // Interleave browser and CPU jobs so both GPU and CPU saturate immediately from t = 0.
   const allJobs = [];
@@ -173,7 +183,7 @@ if (browser) {
 } else {
   await pool(cpuJobs, totalWorkers);
 }
-numbers(); finish();
+reused(); numbers(); finish();
 
 // While working: does it still run, and what is different? What this leaves out, the full check does before publishing.
 async function quickly() {
@@ -197,7 +207,7 @@ async function quickly() {
   if (told.length > 15) console.log(`DIFF  and ${told.length - 15} more: ${path.relative(ROOT, OUT)}/scene.json`);
   if (touched.length && !told.length) console.log(`SAME  nothing about how ${touched.length === 1 ? touched[0] : 'these rooms'} is drawn changed`);
   fs.writeFileSync(path.join(OUT, 'scene.json'), JSON.stringify(diffs, null, 1));
-  numbers(); finish();
+  reused(); numbers(); finish();
 }
 
 async function compare() {
@@ -242,7 +252,9 @@ async function compare() {
       if (!d.has(`approved/${r}-start.webp`)) look(`${r} is new. Look at .check/sheet.png and show it to the user. Once they are happy: npm run approve ${r}`);
     }
     await assetSheet(d, props);
-    if (liquids.length) await liquidSheet(d, liquids);
+    // Only what was drawn now: the others look as they did.
+    const has = (id) => drawn.includes(id), list = [liquids.filter(has), ownRooms.filter((r) => has(`water in ${r}`))];
+    if (drawn.length) await liquidSheet(d, ...list);
     const fresh = props.filter((n) => base && !fs.existsSync(path.join(base.dir, `src/props/${n}.js`)));
     if (fresh.length) look(`new props: ${fresh.join(', ')}. Show the user .check/assets.png`);
     if (rows.length) await d.sheet('sheet.png', rows, 320, 200); if (diffs.length) await d.sheet('changes.png', diffs, 640, 400);
@@ -260,7 +272,7 @@ async function tryShared(d, list) {
     let page; try {
       page = await openRoom(mixed.dist, r, { layouts: base.layouts }); const save = (n, url) => savePicture(path.join(OUT, 'shared', `${r}-${n}.png`), url);
       await pictures(page, base.layouts[r], save); await page.again(); const { plan } = await stills(page, moments[r], save); if (plan) why[r] = `even without its own changes (put elsewhere: ${plan}), so shared code does it`;
-      if (moved[r]?.length) { const { far } = gaps((await floods(base.dir, r, RUNS, { keep: true })).rows, (await floods(mixed.dir, r, RUNS)).rows); if (far.length) why[r] = `even without its own changes (how it moves: ${far.join('; ')}), so shared code does it`; }
+      if (moved[r]?.length) { const { far } = gaps((await floods(base.dir, r, RUNS, 'base')).rows, (await floods(mixed.dir, r, RUNS)).rows); if (far.length) why[r] = `even without its own changes (how it moves: ${far.join('; ')}), so shared code does it`; }
     } catch (e) { why[r] = `and it cannot be told whether shared code did it (${e.message.slice(0, 120)})`; } finally { await page?.close(); }
   }), 4);
   for (const r of list) for (const v of VIEWS.map(still)) if (!why[r] && await d.strict(`before/${r}-${v}.png`, `shared/${r}-${v}.png`) > STRICT) why[r] = `even without its own changes (${v.replace('-still', '')}), so shared code does it`;
@@ -282,10 +294,16 @@ function numbers() {
   show(F);
 }
 
+// What was taken from an earlier run because nothing it depends on has changed.
+function reused() {
+  const F = new Findings('reuse'); for (const m of new Set(wrong)) F.check(false, m);
+  F.check(true); F.note('taken from before', used.again); F.note('run', used.run); show(F);
+}
+
 function finish(code) {
   const bad = all.filter((f) => f.fails.length);
   tell({
-    mode: quick ? 'quick' : browser ? 'full' : 'no-browser', rooms, base: base?.sha ?? null, looks: looks.length,
+    mode: quick ? 'quick' : browser ? 'full' : 'no-browser', rooms, base: base?.sha ?? null, reused: used.again, fresh, looks: looks.length,
     passed: all.reduce((n, f) => n + f.passed, 0), failed: bad.reduce((n, f) => n + f.fails.length, 0),
   });
   // Only every room, against the live version, on files that nobody changed meanwhile, counts for npm run ship.
@@ -297,5 +315,3 @@ function finish(code) {
   if (quick) console.log('This was the quick check: no pictures were compared. Before publishing: npm run check -- --all');
   process.exit(code ?? (bad.length ? 1 : 0));
 }
-
-function chromeVersion() { try { return execFileSync(CHROME, ['--version'], { encoding: 'utf8' }); } catch { return ''; } }

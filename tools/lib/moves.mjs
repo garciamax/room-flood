@@ -1,28 +1,25 @@
 // Does water move the way it did? Compares random floods of two versions (flood.mjs) by what can be measured.
 // Single runs differ, so a gap only counts when it is far beyond what chance does between runs of one version.
-import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { ROOT, run } from './util.mjs';
+import { ROOT } from './util.mjs';
+import { needs, reuse } from './reuse.mjs';
 import { step } from './metrics.mjs';
 
 export const RUNS = 8;
 // Measured on 24 runs of every room, dealt out at random into two halves of 8: in 400 such checks of all rooms, no gap
 // above 3 % was more than 5.6 times its noise, and one check in twenty reached 4.
 const NOISE = 6, LEAST = 0.03;
-const tool = path.join(ROOT, 'tools/lib/flood.mjs');
-const stamp = createHash('sha1').update(fs.readFileSync(tool)).digest('hex').slice(0, 10);
+const tool = 'tools/lib/flood.mjs';
 
-// keep: this version does not change any more, so once is enough.
-export const floods = (dir, room, runs, { keep = false } = {}) => step('floods', async (s) => {
-  const file = path.join(dir, `floods-${stamp}-${runs}`, `${room}.json`);
-  s.cached = keep && fs.existsSync(file);
-  if (s.cached) return JSON.parse(fs.readFileSync(file, 'utf8'));
-  const { code, text } = await run(process.execPath, [tool, room, dir, String(runs)], { timeout: 400000 });
-  let found; try { found = JSON.parse(text.trim().split('\n').at(-1)); } catch { throw new Error(`the random floods stopped (code ${code}): ${text.trim().slice(0, 400)}`); }
-  if (keep) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(found)); }
-  return found;
-}, room, { version: keep ? 'base' : 'now', runs });
+const how = (dir, room, runs) => ({ kind: 'floods', args: [runs], tools: [tool], dir, room });
+// Do both versions have the same of everything a flood depends on? Then they need not run.
+export const alike = async (dir, room) => (await needs(how(dir, room, RUNS))).key === (await needs(how(ROOT, room, RUNS))).key;
+
+// version: only for the measurements. After a release, what was "now" before it is the same as "base".
+export const floods = (dir, room, runs, version = 'now') => step('floods', (s) => reuse(s, how(dir, room, runs), async (watch) => {
+  const { code, text } = await watch.node([path.join(ROOT, tool), room, dir, String(runs)], { timeout: 400000 });
+  try { return JSON.parse(text.trim().split('\n').at(-1)); } catch { throw new Error(`the random floods stopped (code ${code}): ${text.trim().slice(0, 400)}`); }
+}), room, { version, runs });
 
 const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
 const spread = (a) => { const m = mean(a); return a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1); };

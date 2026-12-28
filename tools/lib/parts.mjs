@@ -3,13 +3,16 @@
 //   use      pipe, throwing, bucket, standing up from swimming, shoving
 //   moving   train, bell, ship's wheel, hooks and barred door, only in rooms that have one
 import path from 'node:path';
-import { ROOT, LAYOUTS, run } from './util.mjs';
+import { ROOT, LAYOUTS } from './util.mjs';
+import { reuse } from './reuse.mjs';
 
 export const PARTS = ['flood', 'use', 'moving'];
 export const partsOf = (r) => PARTS.filter((p) => p !== 'moving' || ['TRAIN', 'BELL', 'HELM', 'HOOKS', 'CELL'].some((k) => LAYOUTS[r][k]));
 
-export async function simPart(r, part) {
-  const { code, text } = await run(process.execPath, [path.join(ROOT, 'tools/sim.mjs'), r, part]);
+export const simPart = (r, part, s = {}) => reuse(s, { kind: 'sim', args: [part], tools: ['tools/sim.mjs'], room: r },
+  (watch) => simulate(watch, r, part), { good: (d) => !d.fails.length });
+async function simulate(watch, r, part) {
+  const { code, text } = await watch.node([path.join(ROOT, 'tools/sim.mjs'), r, part]);
   try { return JSON.parse(text.trim().split('\n').at(-1)); } catch {
     const why = `the simulation stopped in "${part}" (code ${code}): ${text.trim().slice(0, 500)}`;
     return { job: `sim ${r}`, passed: 0, notes: {}, fails: [why] };

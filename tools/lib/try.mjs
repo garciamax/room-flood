@@ -107,7 +107,7 @@ export async function panelWorks(dist) {
     const found = await page.evaluate(`(() => {
       const f = flood, T = tool, { tweaks, panel } = f.room, box = document.querySelector('#tweak'), out = [], ok = (v, m) => out.push([!!v, m]);
       const near = (a, b) => Math.abs(a - b) < 0.01 * Math.abs(b);
-      const mud = tweaks.liquid('mud'), beer = tweaks.liquid('beer'), all = JSON.stringify(tweaks.liquids);
+      const mud = tweaks.liquid('mud'), was = mud.visc, beer = tweaks.liquid('beer'), all = JSON.stringify(tweaks.liquids);
       ok(box.hidden && !Object.hasOwn(f.sim, 'step'), 'the panel is open, or measures, before anyone asked for it');
       const plain = pour(), press = (at, code) => at.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
       press(window, 'KeyO'); ok(!box.hidden, 'O does not open the panel'); pour();
@@ -119,7 +119,7 @@ export async function panelWorks(dist) {
       const j = at('Stream speed'); j.value = 0.5; j.dispatchEvent(new Event('input')); tweaks.set('beer', 'jet.speed', 0.4); ok(tweaks.liquid('water').jet.speed === 1, 'a change to beer changes water too');
       const text = box.querySelector('textarea'); ok(text.value.includes('"visc":0.3'), 'the text of the preset does not follow the sliders');
       const n = at('Thickness, number'); n.value = '99'; n.dispatchEvent(new Event('change')); ok(mud.visc === 0.3 && box.querySelector('.say.bad'), 'a value out of range is taken');
-      text.value = '{"liquid":"mud","set":{"dens":2}}'; text.dispatchEvent(new Event('change')); ok(mud.dens === 2 && mud.visc === 0.0015, 'a preset as text does not load');
+      text.value = '{"liquid":"mud","set":{"dens":2}}'; text.dispatchEvent(new Event('change')); ok(mud.dens === 2 && mud.visc === was, 'a preset as text does not load');
       const water = f.sim.volume; press(text, 'KeyR'); ok(f.sim.volume === water, 'typing in the panel resets the room');
       tweaks.reset('mud'); tweaks.reset('beer'); ok(JSON.stringify(tweaks.liquids) === all, 'a reset does not bring everything back'); const last = pour(); ok(near(last, plain), 'after a reset it still flows differently: ' + plain + ', then ' + last);
       const wide = box.scrollWidth > box.clientWidth + 1; ok(!wide, 'the panel is wider than its place');

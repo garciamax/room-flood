@@ -37,8 +37,8 @@ export async function pool(jobs, width) {
   return out;
 }
 
-export const run = (cmd, args, { cwd = ROOT, timeout = 120000 } = {}) => new Promise((resolve) => {
-  const p = spawn(cmd, args, { cwd, timeout }); let text = '';
+export const run = (cmd, args, { cwd = ROOT, timeout = 120000, env = process.env } = {}) => new Promise((resolve) => {
+  const p = spawn(cmd, args, { cwd, timeout, env }); let text = '';
   p.stdout.on('data', (d) => { text += d; }); p.stderr.on('data', (d) => { text += d; });
   p.on('error', (e) => resolve({ code: 1, text: e.message })); p.on('close', (code) => resolve({ code: code ?? 1, text }));
 });

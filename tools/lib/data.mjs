@@ -49,6 +49,8 @@ export function checkRoomData(id) {
   for (const [i, [k, p, r]] of L.LAYOUT.entries()) F.check(PROPS[k] && nums(p, 3) && inside(p[0], p[2]) && (Number.isFinite(r) || nums(r, 3)), `${where}: LAYOUT[${i}] ${JSON.stringify([k, p, r])} needs a prop from src/props.js, a place inside the room and a turn`);
   F.check(L.TOSS.length, `${where}: TOSS needs at least one thing to throw`);
   for (const k of L.TOSS) F.check(PROPS[k], `${where}: TOSS names "${k}", which is not in src/props.js`);
+  const sizes = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
+  for (const k of new Set([...L.LAYOUT.map(([n]) => n), ...L.TOSS])) if (PROPS[k]) F.check(sizes[k], `the size of ${k} is not known: npm run prop-sizes`);
   const T = L.TRAIN, cars = L.LAYOUT.filter(([k]) => PROPS[k]?.rides);
   F.check(!cars.length === !T, `${where}: TRAIN and props that ride on it go together`);
   if (T && F.check(nums(T.at, 2) && nums(T.half, 2) && T.r > 0 && T.r <= Math.min(...T.half) && T.speed > 0, `${where}: TRAIN needs at [x,z], half [x,z], a radius r that fits, and a speed`)) {
