@@ -148,14 +148,14 @@
   "phone MB": 11.7
  },
  "butcher": {
-  "triangles": 1101540,
-  "draw calls": 435,
-  "download MB": 16.9,
-  "phone MB": 12.8,
   "walkable m2": 33.6,
   "flooded s": 29,
   "drained s": 44,
   "pipe l/s": 163,
-  "strikes a pull": 6
+  "strikes a pull": 6,
+  "triangles": 1118188,
+  "draw calls": 441,
+  "download MB": 16.9,
+  "phone MB": 12.9
  }
 }
