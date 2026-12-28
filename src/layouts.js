@@ -18,6 +18,7 @@ import jail from './rooms/jail/layout.js';
 import workshop from './rooms/workshop/layout.js';
 import beerbar from './rooms/beerbar/layout.js';
 import butcher from './rooms/butcher/layout.js';
+import wheelhouse from './rooms/wheelhouse/layout.js';
 
 export const LAYOUTS = {
   living,
@@ -35,6 +36,7 @@ export const LAYOUTS = {
   workshop,
   beerbar,
   butcher,
+  wheelhouse,
 };
 // Any of them by its id, and the lab, which is no room to play in and so not in the list.
 export const layoutOf = (id) => (id === 'lab' ? lab : Object.hasOwn(LAYOUTS, id ?? '') ? LAYOUTS[id] : null);

@@ -6,6 +6,7 @@
 //   make(K)       or it is built in code, from the kit
 //   rail, moved   it rolls along x between two ends. moved(body): called after every step
 //   rides         a car of the toy train, see train.js. It looks along +x and stands on wheels
+import anchor from './props/anchor.js';
 import apple from './props/apple.js';
 import ball from './props/ball.js';
 import barrel from './props/barrel.js';
@@ -19,6 +20,7 @@ import beercrate from './props/beercrate.js';
 import beermug from './props/beermug.js';
 import bell from './props/bell.js';
 import bigteddy from './props/bigteddy.js';
+import binoculars from './props/binoculars.js';
 import biplane from './props/biplane.js';
 import bleach from './props/bleach.js';
 import board from './props/board.js';
@@ -36,6 +38,7 @@ import broom from './props/broom.js';
 import bucket from './props/bucket.js';
 import caboose from './props/caboose.js';
 import candlestick from './props/candlestick.js';
+import captaincap from './props/captaincap.js';
 import cart from './props/cart.js';
 import casebook from './props/casebook.js';
 import cement from './props/cement.js';
@@ -79,6 +82,8 @@ import handplane from './props/handplane.js';
 import handsaw from './props/handsaw.js';
 import handtruck from './props/handtruck.js';
 import hat from './props/hat.js';
+import hawser from './props/hawser.js';
+import helm from './props/helm.js';
 import jackbox from './props/jackbox.js';
 import jerrycan from './props/jerrycan.js';
 import jug from './props/jug.js';
@@ -139,6 +144,7 @@ import sponge from './props/sponge.js';
 import spoon from './props/spoon.js';
 import spray from './props/spray.js';
 import sprig from './props/sprig.js';
+import spyglass from './props/spyglass.js';
 import starball from './props/starball.js';
 import steak from './props/steak.js';
 import stool from './props/stool.js';
@@ -170,17 +176,17 @@ import xylophone from './props/xylophone.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  apple, ball, barrel, barstool, basket, beachball, beam, beans, beerbottle, beercrate, beermug, bell,
-  bigteddy, biplane, bleach, board, boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen,
-  brickred, brickyellow, broom, bucket, caboose, candlestick, cart, casebook, cement, chair, chalkboard, chest,
+  anchor, apple, ball, barrel, barstool, basket, beachball, beam, beans, beerbottle, beercrate, beermug, bell,
+  bigteddy, binoculars, biplane, bleach, board, boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen,
+  brickred, brickyellow, broom, bucket, caboose, candlestick, captaincap, cart, casebook, cement, chair, chalkboard, chest,
   chopblock, cleaner, cleaver, coach, coal, coaster, coffee, commode, crate, cubeblue, cubegreen, cubered,
   cubewood, cubeyellow, cup, desk, dino, dollhouse, doorbell, driedfish, drum, duck, dumpstertruck, dumptruck,
   extinguisher, firetruck, fridge, gas, gondola, greenchair, ham, hammer, hamper, handplane, handsaw,
-  handtruck, hat, jackbox, jerrycan, jug, keg, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy,
+  handtruck, hat, hawser, helm, jackbox, jerrycan, jug, keg, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy,
   liner, loco, log, mallet, mat, maus, milk, milkcrate, mug, oilcan, oildrum, pallet, pan, penguin, pick, pig,
   pillow, pilsbottle, pizzatruck, plank, plant, plate, plunger, plushbear, pot, pretzel, pubbench, pubtable,
   puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, salami, sausages, sawhorse, scales, schoolbus,
-  shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, starball, steak, stool, storage,
+  shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, stool, storage,
   strawsack, swimring, table, tap, tape, teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll,
   towels, toydrum, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
 };
