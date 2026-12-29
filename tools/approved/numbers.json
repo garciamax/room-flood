@@ -167,5 +167,15 @@
   "draw calls": 269,
   "download MB": 15.6,
   "phone MB": 12.7
+ },
+ "depot": {
+  "walkable m2": 74.6,
+  "flooded s": 25,
+  "drained s": 76,
+  "pipe l/s": 365,
+  "phone MB": 16.7,
+  "triangles": 1744353,
+  "draw calls": 746,
+  "download MB": 24.2
  }
 }

@@ -489,8 +489,8 @@ function tender(blue, cream, red, black, steel, iron, coal) {
 }
 
 // Transparent canvas atlas for smokebox numberplate, cabside number, and tender heraldic crest.
-function decals(K) {
-  const N = K.LITE ? 256 : 512;
+function decals(K, hi = false) {
+  const N = hi ? (K.LITE ? 512 : 1024) : (K.LITE ? 256 : 512);
   const map = picture(N, N, (g, w) => {
     g.scale(w / 512, w / 512);
     // Top-left: opaque black smokebox numberplate with crisp white border & digits
@@ -537,17 +537,34 @@ function decals(K) {
   return [mat, list];
 }
 
-function make(K) {
+// Metre-scale triplanar UVs so steel grain and coal rock map cleanly at full 1:1 size.
+function grainUV(list, scale = 0.5) {
+  return list.map((shape) => {
+    const g = plain(shape), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      const u = ax > ay && ax > az ? p.getZ(i) : p.getX(i);
+      const v = ay > ax && ay > az ? p.getZ(i) : p.getY(i);
+      uv.setXY(i, u * scale, v * scale);
+    }
+    return g;
+  });
+}
+
+function buildParts() {
   const blue = [], cream = [], red = [], white = [], glass = [];
   const black = [], coal = [];
   const steel = [], iron = [], brass = [];
-
   runningPlate(blue, cream, red, black, steel, white, glass);
   boilerAndSmokebox(blue, cream, black, steel, brass);
   cab(blue, cream, black, steel, brass, glass);
   chassisAndMotion(black, steel, iron);
   tender(blue, cream, red, black, steel, iron, coal);
+  return { blue, cream, red, white, glass, black, coal, steel, iron, brass };
+}
 
+function make(K) {
+  const { blue, cream, red, white, glass, black, coal, steel, iron, brass } = buildParts();
   const scale = (list) => list.map((g) => g.scale(1 / S, 1 / S, 1 / S));
   const g = new THREE.Group();
 
@@ -571,5 +588,39 @@ function make(K) {
   const [decalMat, decalGeo] = decals(K);
   merge(scale(decalGeo), decalMat, g);
 
+  return g;
+}
+
+// The full-size 1:1 locomotive and tender (21.1 m long) for the train depot, with steel grain and real coal.
+export async function realSteamTrain(K) {
+  const { blue, cream, red, white, glass, black, coal, steel, iron, brass } = buildParts();
+  const flat = (k) => new THREE.Vector2(k, k);
+  const [enamel, soot, metal, coalMat] = await Promise.all([
+    K.surf('rusty_metal_04', {
+      map: null, vertexColors: true, roughness: 0.32, metalness: 0.2, normalScale: flat(0.14),
+    }, { porous: 0.05 }),
+    K.surf('rusty_metal_04', {
+      map: null, vertexColors: true, roughness: 0.64, metalness: 0.28, normalScale: flat(0.35),
+    }, { porous: 0.12, grime: 0.15 }),
+    K.surf('rusty_metal_04', {
+      map: null, vertexColors: true, roughness: 0.36, metalness: 0.78, normalScale: flat(0.22),
+    }, { porous: 0.05 }),
+    K.surf('dark_rock_02', {
+      color: 0x383a3d, roughness: 0.88, normalScale: flat(1.1),
+    }, { porous: 0.25 }),
+  ]);
+  const g = new THREE.Group();
+  merge(tinted([
+    ['#144a96', grainUV(blue, 0.45)], ['#e2dcc6', grainUV(cream, 0.45)],
+    ['#9c1e1a', grainUV(red, 0.45)], ['#f2f4f5', grainUV(white, 0.45)],
+    ['#101b24', grainUV(glass, 0.45)],
+  ]), enamel, g);
+  merge(tinted([['#1b1e22', grainUV(black, 0.5)]]), soot, g);
+  merge(grainUV(coal, 0.9), coalMat, g);
+  merge(tinted([
+    ['#cbd2d8', grainUV(steel, 0.6)], ['#2b3036', grainUV(iron, 0.6)], ['#e0ab3c', grainUV(brass, 0.6)],
+  ]), metal, g);
+  const [decalMat, decalGeo] = decals(K, true);
+  merge(decalGeo, decalMat, g);
   return g;
 }
