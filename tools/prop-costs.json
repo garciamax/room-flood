@@ -140,6 +140,7 @@
   "spyglass": { "triangles": 1704, "meshes": 3 },
   "starball": { "triangles": 4368, "meshes": 1 },
   "steak": { "triangles": 524, "meshes": 1 },
+  "steamtrain": { "triangles": 45382, "meshes": 4 },
   "stool": { "triangles": 10946, "meshes": 1 },
   "storage": { "triangles": 4070, "meshes": 1 },
   "strawsack": { "triangles": 7840, "meshes": 2 },

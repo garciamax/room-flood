@@ -147,6 +147,7 @@ import sprig from './props/sprig.js';
 import spyglass from './props/spyglass.js';
 import starball from './props/starball.js';
 import steak from './props/steak.js';
+import steamtrain from './props/steamtrain.js';
 import stool from './props/stool.js';
 import storage from './props/storage.js';
 import strawsack from './props/strawsack.js';
@@ -186,7 +187,7 @@ export const PROPS = {
   liner, loco, log, mallet, mat, maus, milk, milkcrate, mug, oilcan, oildrum, pallet, pan, penguin, pick, pig,
   pillow, pilsbottle, pizzatruck, plank, plant, plate, plunger, plushbear, pot, pretzel, pubbench, pubtable,
   puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, salami, sausages, sawhorse, scales, schoolbus,
-  shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, stool, storage,
+  shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, steamtrain, stool, storage,
   strawsack, swimring, table, tap, tape, teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll,
   towels, toydrum, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
 };
