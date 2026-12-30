@@ -177,5 +177,15 @@
   "triangles": 1744353,
   "draw calls": 746,
   "download MB": 24.2
+ },
+ "backrooms": {
+  "walkable m2": 83.2,
+  "flooded s": 23,
+  "drained s": 61,
+  "pipe l/s": 566,
+  "phone MB": 15.3,
+  "triangles": 948088,
+  "draw calls": 501,
+  "download MB": 20
  }
 }
