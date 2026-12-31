@@ -8,6 +8,7 @@ import { openPage, serve, chromeVersion } from './chrome.mjs';
 import { readSizes } from './build.mjs';
 import { step } from './metrics.mjs';
 import { needs, reuse } from './reuse.mjs';
+import { STRICT } from './compare.mjs';
 
 export const VIEWS = ['start', 'north', 'east', 'south', 'west', 'flood', 'full', 'under'];
 export const still = (view) => `${view}-still`;                   // the same moment, drawn by two versions
@@ -29,7 +30,7 @@ export async function pictures(page, L, save, F, moments) {
   return most;
 }
 
-// Draws moments from another version, in a room just opened. Returns those that do not fit into this one: { view: why }.
+// Draws moments from another version. Returns those that do not fit into this one: { view: why }.
 export const stills = (page, moments, save) => step('stills', async () => {
   const odd = {}; let why = null;
   const { plan, ...views } = moments, put = await page.evaluate(`tool.replaced(${JSON.stringify(plan)})`);
@@ -50,6 +51,7 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
   try {
     page = await openRoom(dist, room); const mb = page.stats.bytes / 1e6;
     const cost = await pictures(page, L, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url), F);
+    await step('mark', () => page.evaluate('tool.mark()'));
     F.note('triangles', cost.triangles); F.note('draw calls', cost.calls); F.note('download MB', round(mb, 1));
     const known = readSizes(), same = (a, b) => a && b.every((v, i) => Math.abs(v - a[i]) < 0.003), sizes = Object.entries(await step('sizes', () => page.evaluate('tool.sizes()'))).filter(([n, h]) => !same(known[n], h)).map(([n]) => n);
     F.check(!sizes.length, `the size of ${sizes.join(', ')} changed: npm run prop-sizes`);
@@ -73,6 +75,9 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
     }
     { const w = await step('frames', () => page.evaluate('tool.frames()')); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
     for (const s of seeds) { const w = await step('random play', () => page.evaluate(`tool.play(${s}, ${seconds})`), `seed ${s}`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
+    // The stills below are compared with those of a page on which nobody played.
+    const left = await step('mark', () => page.evaluate('tool.marked()'));
+    F.check(left <= STRICT, `after playing, the same moment is drawn differently (${left.toFixed(1)} % of pixels): T.fresh in tools/lib/inpage.js leaves something`);
     const m = getMoments ? await step('wait for before', getMoments) : null;
     if (m) F.odd = await stills(page, m, (n, url) => savePicture(path.join(OUT, 'now', `${room}-${n}.png`), url));
     trouble(F, page); saw?.(page.stats.served);

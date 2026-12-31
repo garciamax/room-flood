@@ -15,6 +15,7 @@
     for (const b of f.phys.bodies) b.skin?.colour.value.set(0, 0, 0, 0);
     f.gpu.tint(); f.gpu.dry = false; f.room.ring?.(0); if (f.room.valve) f.room.valve.rotation.z = 0;
     f.pipe.was = f.pipe.under = false; f.pipe.mirrorY = 0; f.pipe.finalM.uniforms.uDrip.value = 0;
+    f.pipe.cu.uFrame.value = 0;                     // the grain of the picture moves with every frame
   };
   T.go = (seconds) => { for (let i = Math.round(seconds / DT); i > 0; i--) window.flood.tick(DT); };
   T.look = (x, y, z, yaw, pitch) => { const f = window.flood; f.player.step = () => { f.camera.position.set(x, y, z); f.camera.rotation.set(pitch, yaw, 0, 'YXZ'); }; f.player.step(); };
@@ -106,6 +107,21 @@
       gpu.update(DT, [rain]);
     }
     clock.value = m.time; return null;
+  };
+  // Draws the moment that is there now, and later the same one again. Returns the percent of pixels that differ by more
+  // than 2 of 255 steps: what was played in between has left something behind that T.fresh does not clear.
+  let marked = null;
+  const redraw = async () => {
+    const why = T.thaw(marked.moment); if (why) throw new Error(why);
+    const i = new Image(); i.src = T.picture().url; await i.decode();
+    const g = new OffscreenCanvas(i.width, i.height).getContext('2d'); g.drawImage(i, 0, 0);
+    return g.getImageData(0, 0, i.width, i.height).data;
+  };
+  T.mark = async () => { marked = { moment: T.freeze() }; marked.was = await redraw(); };
+  T.marked = async () => {
+    const { was } = marked, now = await redraw(); let n = 0;
+    for (let i = 0; i < was.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(was[i + k] - now[i + k]) > 2)) n++;
+    return (n / (was.length / 4)) * 100;
   };
   T.sizes = () => Object.fromEntries(window.flood.phys.bodies.map((b) => [b.name, b.half.toArray().map((v) => Math.round(v * 1e4) / 1e4)]));
   // Can everything the room lets you throw be built here?

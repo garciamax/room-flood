@@ -101,6 +101,18 @@ export async function needs({ kind, args = [], tools, dir = ROOT, room, props = 
     const f = others.pop(); if (text.has(f) || aside.has(f)) continue; aside.add(f);
     others.push(...named(dir, f, fs.readFileSync(path.join(dir, f), 'utf8')));
   }
+  // Tools read the lists of the version they belong to, also when they run another one. What only fills those lists
+  // (rooms and props that are newer, and what these import) does not count either. Whole paths, so that the same file
+  // of the version that runs is still noticed.
+  const ours = new Set();
+  if (dir !== ROOT) {
+    const lists = ['src/layouts.js', 'src/props.js'].flatMap((f) => named(ROOT, f, fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    const next = lists.filter((f) => layoutOf(f) || propOf(f));
+    while (next.length) {
+      const f = next.pop(), full = path.join(ROOT, f); if (ours.has(full)) continue; ours.add(full);
+      next.push(...named(ROOT, f, fs.readFileSync(full, 'utf8')));
+    }
+  }
   const parts = [kind, JSON.stringify(args), process.version, process.arch, os.platform()];
   const whole = (f, from = ROOT) => parts.push(f, isFile(path.join(from, f)) ? fs.readFileSync(path.join(from, f)) : '');
   whole('package.json'); whole('package-lock.json');
@@ -127,6 +139,7 @@ export async function needs({ kind, args = [], tools, dir = ROOT, room, props = 
   }
   // Was this file expected? Either it is in the key, or it is known not to matter.
   const known = (full) => {
+    if (ours.has(full)) return true;
     const f = [dir, ROOT].map((d) => path.relative(d, full)).find((r) => !r.startsWith('..')); if (!f) return false;
     if (f.startsWith('public/assets/')) {
       const a = f.slice(14); return a.startsWith('rooms/') || assets.has(a) || assets.has(a.split('/').slice(0, 2).join('/'));
