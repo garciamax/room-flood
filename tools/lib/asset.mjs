@@ -20,7 +20,9 @@ export async function tryAsset(dist, name) {
 
     const cost = await run('cost'), [x, y, z] = cost.half, big = Math.max(x, y, z) * 2;
     F.note('cm', [x, y, z].map((v) => cm(v * 2)).join('x')); F.note('kg', p.mass); F.note('triangles', cost.triangles); F.note('texture MB', cost['texture MB']);
-    F.check(big > 0.03 && big < 2.2, `it is ${cm(big)} cm at its longest. Models are in metres`);
+    // Longer than that is most often a model in the wrong unit. A thing that really is says how long.
+    if (p.long) F.check(Math.abs(big - p.long) < p.long * 0.01, `it is ${cm(big)} cm at its longest, but ${at} says ${cm(p.long)}`);
+    else F.check(big > 0.03 && big < 2.2, `it is ${cm(big)} cm at its longest. Models are in metres. If that is its real size, say so with long`);
     F.check(readSizes()[name]?.every((v, i) => Math.abs(v - cost.half[i]) < 0.003), 'its size is not in tools/prop-sizes.json, or has changed: npm run prop-sizes');
     for (const [k, most] of Object.entries(LIMITS)) F.check(cost[k] <= most, `${k} is ${cost[k]}, the limit for one prop is ${most}`);
     for (const b of cost.bad) F.check(false, b);

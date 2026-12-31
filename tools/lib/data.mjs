@@ -153,12 +153,13 @@ export function checkParams() {
   return F;
 }
 
-const FIELDS = ['model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides', 'loop'];
+const FIELDS = ['long', 'model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides', 'loop'];
 function checkProp(F, k, p) {
   const at = `src/props/${k}.js`;
   F.check(p.mass > 0 && p.rel > 0 && (p.low ?? 0) >= 0 && (p.low ?? 0) < 1, `${at}: needs a mass, a rel above 0 and low from 0 to below 1`);
   for (const f of Object.keys(p)) F.check(FIELDS.includes(f), `${at}: ${f} is not a known field (a typo? new fields go in tools/lib/data.mjs too)`);
   F.check(!p.shape || ['ball', 'cylinder'].includes(p.shape), `${at}: shape is 'ball' or 'cylinder', or left out for a box`);
+  F.check(p.long === undefined || p.long >= 2.2, `${at}: long is for things of 2.2 m and more, its length in metres`);
   F.check(!p.loop || nums(p.loop, 3), `${at}: loop is a place [x,y,z] on it, from its middle`);
   F.check(!p.parts || (p.parts.length && p.parts.every((r) => nums(r, 6) && r.slice(3).every((v) => v > 0))), `${at}: every row of parts needs x, y, z and three half sizes above 0`);
   F.check(!p.make !== !p.model, `${at}: needs either a model or make(K)`);
