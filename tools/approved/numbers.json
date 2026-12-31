@@ -187,5 +187,15 @@
   "triangles": 948088,
   "draw calls": 501,
   "download MB": 20
+ },
+ "archway": {
+  "phone MB": 15.5,
+  "triangles": 949859,
+  "draw calls": 375,
+  "download MB": 21.9,
+  "walkable m2": 97.9,
+  "flooded s": 19,
+  "drained s": 62,
+  "pipe l/s": 587
  }
 }

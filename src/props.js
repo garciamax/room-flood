@@ -67,6 +67,7 @@ import doorbell from './props/doorbell.js';
 import driedfish from './props/driedfish.js';
 import drum from './props/drum.js';
 import duck from './props/duck.js';
+import dumpster from './props/dumpster.js';
 import dumpstertruck from './props/dumpstertruck.js';
 import dumptruck from './props/dumptruck.js';
 import extinguisher from './props/extinguisher.js';
@@ -88,6 +89,7 @@ import jackbox from './props/jackbox.js';
 import jerrycan from './props/jerrycan.js';
 import jug from './props/jug.js';
 import keg from './props/keg.js';
+import kickscooter from './props/kickscooter.js';
 import kidchair from './props/kidchair.js';
 import kidtable from './props/kidtable.js';
 import ladder from './props/ladder.js';
@@ -135,6 +137,7 @@ import sausages from './props/sausages.js';
 import sawhorse from './props/sawhorse.js';
 import scales from './props/scales.js';
 import schoolbus from './props/schoolbus.js';
+import sedan from './props/sedan.js';
 import shopbasket from './props/shopbasket.js';
 import skittle from './props/skittle.js';
 import soap from './props/soap.js';
@@ -165,6 +168,7 @@ import tote from './props/tote.js';
 import towelroll from './props/towelroll.js';
 import towels from './props/towels.js';
 import toydrum from './props/toydrum.js';
+import trafficcone from './props/trafficcone.js';
 import trainbox from './props/trainbox.js';
 import trashbag from './props/trashbag.js';
 import tray from './props/tray.js';
@@ -181,13 +185,13 @@ export const PROPS = {
   bigteddy, binoculars, biplane, bleach, board, boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen,
   brickred, brickyellow, broom, bucket, caboose, candlestick, captaincap, cart, casebook, cement, chair, chalkboard, chest,
   chopblock, cleaner, cleaver, coach, coal, coaster, coffee, commode, crate, cubeblue, cubegreen, cubered,
-  cubewood, cubeyellow, cup, desk, dino, dollhouse, doorbell, driedfish, drum, duck, dumpstertruck, dumptruck,
+  cubewood, cubeyellow, cup, desk, dino, dollhouse, doorbell, driedfish, drum, duck, dumpster, dumpstertruck, dumptruck,
   extinguisher, firetruck, fridge, gas, gondola, greenchair, ham, hammer, hamper, handplane, handsaw,
-  handtruck, hat, hawser, helm, jackbox, jerrycan, jug, keg, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy,
+  handtruck, hat, hawser, helm, jackbox, jerrycan, jug, keg, kickscooter, kidchair, kidtable, ladder, lantern, ledger, lemon, lifebuoy,
   liner, loco, log, mallet, mat, maus, milk, milkcrate, mug, oilcan, oildrum, pallet, pan, penguin, pick, pig,
   pillow, pilsbottle, pizzatruck, plank, plant, plate, plunger, plushbear, pot, pretzel, pubbench, pubtable,
-  puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, salami, sausages, sawhorse, scales, schoolbus,
+  puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, salami, sausages, sawhorse, scales, schoolbus, sedan,
   shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, steamtrain, stool, storage,
   strawsack, swimring, table, tap, tape, teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll,
-  towels, toydrum, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
+  towels, toydrum, trafficcone, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
 };
