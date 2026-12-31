@@ -37,7 +37,7 @@ There are nineteen places: a sunny living room, a kitchen where the tap has blow
 | Performance monitor: frame rate, time per frame, what is drawn | I | Stats, beside the depth |
 | Back to the rooms | M | top bar |
 
-Up to eight taps can be placed, four on phones; one more, and the oldest goes. One on a thing floats and flies along with it. Reset takes them all away.
+Up to eight taps can be placed, four on phones; one more, and the oldest goes. On a wall it sticks out of the wall; on a floor, a ceiling or on top of a thing it sits on a pipe, level, and pours down. One on a thing floats and flies along with it. Reset takes them all away.
 
 Earth and snow are poured from the bucket only: hose, splash and tap are off, and pipes, taps, door and drain stay shut. Nothing floats in them. What they bury stays where it is and can be pulled out by hand; what falls on them lies on top, and you walk on them. To get rid of them, choose water and open the drain, or reset.
 

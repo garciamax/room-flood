@@ -5,12 +5,15 @@ import {
   ROOM, DOOR, WINDOW, FLOOD, BELL, HELM, BASINS, CUPBOARDS, DX, NX, DOMAIN, clamp, ceilingAt, inRock,
 } from './config.js';
 import { LITE } from './device.js';
-import { SPIGOT, OUTLET, OUT_DIR, BORE } from './spigot-params.js';
+import { SPIGOT, OUTLET, OUT_DIR, BORE, AXIS } from './spigot-params.js';
 
 export const REACH = 2.8;                         // how far away one can be put
 const APART = 0.12, EDGE = 0.021;                 // metres between two, and from a drop to a wall
 const HIDDEN = 0.32;                             // so far in front of a tap may the shape of what it sits on reach
-const STEEP = 0.85;                               // a normal that points up or down more than this: floor or ceiling
+const COLLAR = 0.0154;                            // its radius
+const STEEP = 0.5;                                // a normal that points up or down more than this: it needs a pipe
+const WAYS = [0, 1, -1, 2].map((k) => k * Math.PI / 2);     // straight on, else to a side, else back
+const LONG = [1, 0.7, 0.45, 0.25], SHORT = 0.15;  // the pipe, or as much of it as there is room for. Metres
 const SHUT = 0.002;                               // so nearly shut it is shut
 const FASTEST = 12;                               // m/s; a thing that is faster was put somewhere else
 const G = 9.81, UP = new THREE.Vector3(0, 1, 0);
@@ -42,17 +45,36 @@ export class Spigots {
   mouth(pos, quat, out) { return out.set(...OUTLET).multiplyScalar(SPIGOT.scale).applyQuaternion(quat).add(pos); }
 
   // --- where one can go
-  // Upright on a wall. On a floor or ceiling it lies, with the spout away from the player.
-  pose(n, dir) {
-    Z.copy(n);
-    if (Math.abs(n.y) < STEEP) Y.copy(UP);
-    else { Y.set(-dir.x, 0, -dir.z); if (Y.lengthSq() < 1e-6) Y.set(0, 0, 1); }
-    Y.addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z);
+  // Upright, and straight out of what faces z.
+  pose(z) {
+    Z.copy(z); Y.copy(UP).addScaledVector(Z, -Y.dot(Z)).normalize(); X.crossVectors(Y, Z);
     return new THREE.Quaternion().setFromRotationMatrix(M.makeBasis(X, Y, Z));
   }
 
+  // On a wall it sticks out of the wall, level. Everywhere else a pipe stands on the floor or hangs from the ceiling, and the
+  // tap sticks out of its end, level, away from the player: or where there is room for it.
+  settle(hit, point, n, dir) {
+    if (Math.abs(n.y) < STEEP) {
+      // Level too where the wall leans, and then so far in that the collar leaves no gap.
+      const flat = Math.hypot(n.x, n.z), z = new THREE.Vector3(n.x / flat, 0, n.z / flat), quat = this.pose(z);
+      const pos = point.clone().addScaledVector(z, (-COLLAR * SPIGOT.scale * Math.abs(n.y)) / flat);
+      return { pos, quat, pipe: null, why: this.refuse(hit, pos, quat, n) };
+    }
+    const hang = n.y < 0, yaw = Math.atan2(dir.x, dir.z); let first = null;
+    for (const part of LONG) for (const way of WAYS) {
+      const length = Math.max(SHORT, SPIGOT.pipe * part), z = new THREE.Vector3(Math.sin(yaw + way), 0, Math.cos(yaw + way));
+      const quat = this.pose(z), pos = point.clone().addScaledVector(z, AXIS * SPIGOT.scale);
+      pos.y += hang ? -length : length;
+      // foot: the way the surface faces, as the tap sees it.
+      const pipe = { length, hang, foot: n.clone().applyQuaternion(quat.clone().invert()) };
+      const why = this.refuse(hit, pos, quat, n, pipe), one = { pos, quat, pipe, why };
+      if (!why) return one; first ??= one;
+    }
+    return first;
+  }
+
   // Why not here, in words, or ''. hit: what the ray met, pos: where the tap goes.
-  refuse(hit, pos, quat, n) {
+  refuse(hit, pos, quat, n, pipe = null) {
     const { sim, phys } = this, { body, collider } = hit, H = WINDOW;
     if (collider.handle === phys.door.handle) return WHY.door;
     // Whatever moves and is no prop: the door of a cell. A bell and a helm hang on axles.
@@ -70,7 +92,13 @@ export class Spigots {
     if (at.x < ROOM.x0 || at.x > ROOM.x1 - EDGE || at.z < ROOM.z0 || at.z > ROOM.z1) return WHY.out;
     if (!free(sim, at.x, at.y - 0.01, at.z)) return WHY.room;
     // Nothing between the surface, the end of the barrel and the mouth.
-    v.copy(pos).addScaledVector(n, 0.012); w.copy(pos).addScaledVector(n, OUTLET[2] * SPIGOT.scale);
+    const out = Z.set(0, 0, 1).applyQuaternion(quat);
+    if (pipe) {
+      w.copy(pos).addScaledVector(out, -AXIS * SPIGOT.scale); v.copy(hit.point).addScaledVector(n, 0.012);
+      if (!free(sim, w.x, w.y + 0.085 * SPIGOT.scale, w.z) || this.blocked(v, w, collider)) return WHY.room;
+      v.copy(w);
+    } else v.copy(pos).addScaledVector(n, 0.012);
+    w.copy(pos).addScaledVector(out, OUTLET[2] * SPIGOT.scale);
     return this.blocked(v, w, collider) || this.blocked(w, at, collider) ? WHY.room : '';
   }
 
@@ -86,19 +114,18 @@ export class Spigots {
     const found = refine ? refine(origin, dir, hit) : null, seen = found || hit;
     const pos = new THREE.Vector3().copy(seen.point), n = new THREE.Vector3().copy(seen.normal).normalize();
     if (n.dot(dir) > 0) n.negate();
-    const quat = this.pose(n, dir);
-    const why = this.refuse(hit, pos, quat, n) || (found === false ? WHY.sky : '');
-    return (this.aim = { pos, quat, body: hit.body, ok: !why, why });
+    const to = this.settle(hit, pos, n, dir), why = to.why || (found === false ? WHY.sky : '');
+    return (this.aim = { ...to, body: hit.body, ok: !why, why });
   }
 
   // --- what the player does with them
   // At the place last aimed at. It opens by itself.
   place() {
     const { aim } = this; if (!aim?.ok) return null;
-    const { pos, quat, body } = aim, local = { pos: pos.clone(), quat: quat.clone() };
+    const { pos, quat, body, pipe } = aim, local = { pos: pos.clone(), quat: quat.clone() };
     if (body) { local.pos.sub(body.pos).applyQuaternion(body.inv); local.quat.premultiply(body.inv); }
     const t = {
-      id: ++this.made, pos: pos.clone(), quat: quat.clone(), body: body ?? null, local, open: 0, target: 1, last: 1,
+      id: ++this.made, pos: pos.clone(), quat: quat.clone(), body: body ?? null, local, pipe, open: 0, target: 1, last: 1,
       owed: 0, part: 0, flow: 0, under: false, was: this.mouth(pos, quat, new THREE.Vector3()),
     };
     this.list.push(t); while (this.list.length > this.most) this.remove(this.list[0]);
@@ -126,9 +153,14 @@ export class Spigots {
   under(origin, dir, reach = REACH, slack = 0.085) {
     let best = null, off = slack * SPIGOT.scale, far = 0;
     for (const t of this.list) {
-      v.set(0, 0.015, 0.05).multiplyScalar(SPIGOT.scale).applyQuaternion(t.quat).add(t.pos).sub(origin);
-      const along = v.dot(dir); if (along < 0 || along > reach) continue;
-      const d = v.addScaledVector(dir, -along).length(); if (d < off) { best = t; off = d; far = along; }
+      const near = (y, z, wide) => {
+        v.set(0, y, z).applyQuaternion(t.quat).add(t.pos).sub(origin);
+        const along = v.dot(dir); if (along < 0 || along > reach) return;
+        const d = v.addScaledVector(dir, -along).length() * wide; if (d < off) { best = t; off = d; far = along; }
+      };
+      near(0.015 * SPIGOT.scale, 0.05 * SPIGOT.scale, 1);
+      // Its pipe counts too, but is thinner.
+      if (t.pipe) for (let y = 0.06; y < t.pipe.length; y += 0.04) near(t.pipe.hang ? y : -y, -AXIS * SPIGOT.scale, 2);
     }
     if (!best) return null;
     const hit = this.phys.ray(origin, dir, far); // something in front of it?

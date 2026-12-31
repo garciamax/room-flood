@@ -83,13 +83,13 @@ export class SpigotView {
     for (const [t, m] of shown) if (!list.includes(t)) { m.group.removeFromParent(); shown.delete(t); }
     for (const t of list) {
       if (!shown.has(t)) { const m = makeSpigot(LITE); shown.set(t, m); this.scene.add(m.group); }
-      const { group, set } = shown.get(t); group.position.copy(t.pos); group.quaternion.copy(t.quat);
+      const { group, set, stand } = shown.get(t); stand(t.pipe, SPIGOT.scale); group.position.copy(t.pos); group.quaternion.copy(t.quat);
       group.scale.setScalar(SPIGOT.scale); set(t.open, SPIGOT.turns);
     }
     if (tool !== TAP && !this.ghost) return;
-    this.ghost ??= this.haunt(); const { group, set } = this.ghost;
+    this.ghost ??= this.haunt(); const { group, set, stand } = this.ghost;
     group.visible = tool === TAP && !!aim; if (!group.visible) return;
-    group.position.copy(aim.pos); group.quaternion.copy(aim.quat); group.scale.setScalar(SPIGOT.scale); set(aim.ok);
+    stand(aim.pipe, SPIGOT.scale); group.position.copy(aim.pos); group.quaternion.copy(aim.quat); group.scale.setScalar(SPIGOT.scale); set(aim.ok);
   }
 
   haunt() {

@@ -6,11 +6,12 @@
 export const OUTLET = [0, -0.030, 0.097];         // the middle of the mouth
 export const OUT_DIR = [0, -1, 0.06];             // the way it pours
 export const BORE = 0.0085;                       // radius of the mouth
+export const AXIS = 0.026;                        // on a pipe: from the middle of the pipe to the collar
 
 // turns: a quarter over, so that one sees by the handle whether it is open.
 export const SPIGOT = {
   flow: 0.03, speed: 1.8, spread: 0.02, rate: 1200, size: 0.011, mist: 0.04,
-  gamma: 1.6, turns: 1.25, ease: 6, viscDrag: 8, scale: 1.4, maxTaps: 8, budget: 3600,
+  gamma: 1.6, turns: 1.25, ease: 6, viscDrag: 8, scale: 1.4, pipe: 0.6, maxTaps: 8, budget: 3600,
 };
 
 //   log     the slider goes by powers
@@ -27,6 +28,7 @@ export const SPIGOT_PARAMS = [
   { key: 'turns', group: 'Handle', name: 'Turns', unit: '', min: 0.25, max: 3, hint: 'How often the handle goes round from shut to open' },
   { key: 'ease', group: 'Handle', name: 'Quickness', unit: '1/s', min: 1, max: 15, hint: 'How fast it opens and shuts' },
   { key: 'scale', group: 'Tap', name: 'Size of the tap', unit: '×', min: 0.7, max: 2, hint: '1 is a tap for a 3/4 inch pipe' },
+  { key: 'pipe', group: 'Tap', name: 'Pipe', unit: 'm', min: 0.2, max: 1.5, hint: 'How long the pipe is that carries the tap on a floor, a ceiling or on top of a thing. Shorter where there is no room' },
   { key: 'maxTaps', group: 'Limits', name: 'Most taps', unit: '', min: 1, max: 24, whole: true, hint: 'One more, and the oldest goes. Phones get half' },
   { key: 'budget', group: 'Limits', name: 'Drops of all taps', unit: '1/s', min: 1000, max: 6000, hint: 'Above this there are fewer and bigger drops, with the same flow' },
 ];

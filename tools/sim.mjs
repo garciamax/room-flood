@@ -362,6 +362,11 @@ if (does('use')) {
   const put = (n, seen = views) => { const list = []; for (const q of seen) {
     if (list.length >= n) break; look(...q); camera.getWorldDirection(dir); const hit = phys.surface(camera.position, dir, 2.8), had = spigots.made;
     game.press(); if (spigots.made === had) continue; const t = spigots.list.at(-1); t.eye = camera.position.clone(); t.view = q; list.push(t);
+    // Wherever it is: the barrel level, the mouth below it, and its pipe comes from where one looked.
+    const z = new THREE.Vector3(0, 0, 1).applyQuaternion(t.quat), flat = hit && Math.abs(hit.normal.y) > 0.5, down = spigots.mouth(t.pos, t.quat, new THREE.Vector3()).y < t.pos.y;
+    F.check(Math.abs(z.y) < 1e-3 && down, `a tap at ${t.pos.toArray().map((c) => c.toFixed(2)).join(', ')} does not stick out level and pour down`);
+    const foot = t.pipe && t.pos.clone().addScaledVector(z, -0.026 * SPIGOT.scale); if (foot) foot.y += t.pipe.hang ? t.pipe.length : -t.pipe.length;
+    if (hit) F.check(!!t.pipe === flat && (!foot || foot.distanceTo(hit.point) < 1e-3), 'the pipe of a placed tap does not start on the surface');
     if (hit?.collider.handle === phys.door.handle) F.check(false, 'a tap can be put on the door, which moves');
   } return list; };
   start(); const most = SPIGOT.maxTaps, all = put(most); F.check(all.length >= 3, `only ${all.length} taps can be placed from ${eyes.map((p) => p.map((c) => round(c))).join(' and ')}`); F.note('taps placed', all.length);

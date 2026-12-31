@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { merge, lathe, plain, random, stretch, tinted } from './shapes.js';
 import { floodify } from './shared.js';
+import { AXIS } from './spigot-params.js';
 
 const MM = 0.001, TURN = Math.PI * 2;
 const STEM = 51, MOUTH = -30, BORE = 8.5;
@@ -182,6 +183,34 @@ function handle(lite) {
   ];
 }
 
+// --- the pipe it sits on where there is no wall: a bend behind the collar, the pipe, and a plate it stands on.
+// The bend and the pipe are made hanging down from the tap; the plate lies flat, its middle at 0.
+const TUBE = 13.4, BACK = AXIS / MM, BEND = 24;
+function elbow(lite) {
+  const n = lite ? 12 : 18, face = [[TUBE, 0], [16.6, 0]], side = [[16.6, 0], [17.6, 1], [17.6, 9], [16.6, 10]];
+  const ring = () => turned(n, face, side, [[16.6, 10], [14, 10]]);
+  const arc = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => {
+    const a = i / 8 * Math.PI / 2;
+    return new THREE.Vector3(0, -BEND + Math.sin(a) * BEND, -BACK + BEND - Math.cos(a) * BEND);
+  }));
+  return [
+    ['#d2c6b4', stretch(new THREE.TubeGeometry(arc, lite ? 8 : 14, 14.6, n), 4, 9)],
+    ['#e0d4bf', ...ring().map((g) => g.translate(0, -BEND - 9, -BACK))],
+    ['#e0d4bf', ...along(ring()).map((g) => g.translate(0, 0, -10.2))],
+  ];
+}
+function plate(lite) {
+  const n = lite ? 16 : 28, bolts = [0, 1, 2, 3].flatMap((k) => nut(4.6, 3.5, 8, 0.3)
+    .map((g) => g.translate(27, 0, 0).rotateY(k * TURN / 4 + TURN / 8)));
+  return [
+    ['#cfc3ae', ...turned(n, [[36, 0], [36, 3.5]], [[36, 3.5], [35, 4.6]], [[35, 4.6], [20, 4.6]],
+      [[20, 4.6], [17.5, 7], [17, 13]], [[17, 13], [TUBE, 13.6]])],
+    ['#ffffff', ...bolts],
+  ];
+}
+// One metre of it, to be stretched.
+const tube = (lite) => [['#ffffff', new THREE.CylinderGeometry(TUBE, TUBE, 1000, lite ? 12 : 20, 1, true).translate(0, -500, 0)]];
+
 // --- grain of sand-cast brass: a tile of bumps and one of light and dark specks, the same every time
 function grain() {
   const N = 128, rnd = random(4711), at = (x, y) => ((y + N) % N) * N + ((x + N) % N);
@@ -216,12 +245,35 @@ const materials = () => (looks ??= [
   { color: 0xc3a873, metalness: 0.9, roughness: 0.5, normalScale: new THREE.Vector2(0.6, 0.6), ...grain() },
   { color: 0xdcbb7c, metalness: 1, roughness: 0.27 },
   { color: 0xe8c074, metalness: 1, roughness: 0.15 },
+  { color: 0xc77b50, metalness: 1, roughness: 0.32 },
 ].map((o) => floodify(new THREE.MeshStandardMaterial({ vertexColors: true, ...o }), { porous: 0 })));
 // The three geometries in metres: cast, machined, handle. The handle turns about its own upright axis.
 function pieces(lite) {
   line ??= Array.from({ length: STEPS + 1 }, (_, i) => curve.getPoint(i / STEPS));
   return (shapes[lite] ??= [cast, machined, handle].map((make) =>
     merge(tinted(make(lite)), undefined, new THREE.Group()).geometry.scale(MM, MM, MM)));
+}
+
+const TILT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), stands = {};
+// Puts the bend, plate and pipe into a group. It returns what fits them to a pipe of spigots.js, or hides them.
+function addStand(group, lite, mats, order = 0) {
+  const list = (stands[lite] ??= [elbow, plate, tube].map((make) =>
+    merge(tinted(make(lite)), undefined, new THREE.Group()).geometry.scale(MM, MM, MM)));
+  const all = new THREE.Group(), [, foot, pipe] = list.map((geometry, i) => {
+    const m = new THREE.Mesh(geometry, mats[i]); m.castShadow = m.receiveShadow = true; m.renderOrder = order;
+    all.add(m); return m;
+  });
+  all.visible = false; group.add(all);
+  return (p, scale) => {
+    all.visible = !!p; if (!p) return;
+    const long = p.length / scale, side = p.hang ? -1 : 1;
+    all.rotation.z = p.hang ? Math.PI : 0;        // from a ceiling the same thing upside down
+    TILT.set(p.foot.x * side, p.foot.y * side, p.foot.z);
+    // On a slope the pipe goes on until all of its end is in the ground.
+    const deep = TUBE * MM * Math.hypot(TILT.x, TILT.z) / TILT.y;
+    foot.position.set(0, -long, -AXIS); foot.quaternion.setFromUnitVectors(UP, TILT);
+    pipe.position.set(0, -BEND * MM, -AXIS); pipe.scale.y = long - BEND * MM + deep;
+  };
 }
 
 export function makeSpigot(lite = false) {
@@ -238,7 +290,8 @@ export function makeSpigot(lite = false) {
   const set = (open, turns = 1.5) => {
     top.rotation.y = open * turns * TURN; top.position.y = open * turns * RISE;
   };
-  return { group, set };
+  const cast = looks[0];
+  return { group, set, stand: addStand(group, lite, [cast, cast, looks[3]]) };
 }
 
 // The ghost fills in its depth first, so only its nearest side shows and not the parts behind.
@@ -248,6 +301,7 @@ export function makeGhost(lite = false) {
   const look = new THREE.MeshStandardMaterial({
     transparent: true, opacity: 0.6, roughness: 0.45, metalness: 0, depthWrite: false,
   });
+  const stands = [[1, hide], [2, look]].map(([order, mat]) => addStand(group, !!lite, [mat, mat, mat], order));
   for (const [order, mat] of [[1, hide], [2, look]]) list.forEach((geometry, i) => {
     const m = new THREE.Mesh(geometry, mat); m.renderOrder = order;
     if (i === 2) m.position.z = STEM * MM; group.add(m);
@@ -255,5 +309,6 @@ export function makeGhost(lite = false) {
   const set = (ok) => {
     look.color.set(ok ? 0x22b463 : 0xd22a1e); look.emissive.set(ok ? 0x0a3a1e : 0x4a0c08);
   };
-  set(true); return { group, set };
+  const stand = (pipe, scale) => { for (const fit of stands) fit(pipe, scale); };
+  set(true); return { group, set, stand };
 }
