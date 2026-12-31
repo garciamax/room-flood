@@ -2,8 +2,21 @@
 //   ?room=lab&prop=kettle        one prop on the measuring floor
 //   ?room=lab&prop=kettle,duck   several side by side, the first eight of them
 // build.js puts them in a row once their sizes are known.
-const asked = new URLSearchParams(globalThis.location?.search ?? '').get('prop') || 'duck';
+//   ?room=lab&tap                the sandbox for the tap: a bench, a slope, a post and a crate; see spigot-panel.js
+const search = new URLSearchParams(globalThis.location?.search ?? '');
+export const TAP = search.has('tap');
+const asked = search.get('prop') || (TAP ? 'crate' : 'duck');
 const names = asked.split(',');
+
+// What taps can go on besides walls, floor and ceiling. build.js draws them from here.
+//   slope   rises 0.8 m over 0.8 m, towards +x. The bench stands against the far wall
+const STAND = {
+  RAMPS: [[1.2, 2, 0.2, 1, 0, 0.8]],
+  SOLIDS: [
+    { name: 'bench', box: [-3, -1.4, 2.3, 3, 0.85] },
+    { name: 'post', round: [-2.7, -0.9, 0.16, 3] },
+  ],
+};
 
 export default {
   name: 'Lab',
@@ -19,4 +32,5 @@ export default {
   START: { pos: [0, 0.88, -2], yaw: Math.PI, pitch: -0.35 },
   LAYOUT: names.slice(0, 8).map((n) => [n, [0, 1, 0], 0]),
   TOSS: names,
+  ...(TAP && STAND),
 };

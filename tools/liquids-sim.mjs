@@ -141,4 +141,25 @@ game.fill(k); pour(1, k, 4); F.check(filling.now === k && water() > 0.03, 'the b
 F.check(dirt() === 0, 'a reset does not clean the room');
 run(0.1);
 F.check(water() < 0.01 && !crate.coat && S.liquid === k && filling.now === k, 'after a reset there is still something of it left, or another liquid is chosen');
+// --- the tap a player places: what is thick comes out slower, and earth and snow shut it
+{
+  const { SPIGOT } = await src('spigot-params.js'), { spigots } = game;
+  const let1 = () => { const all = () => water() + falling() + spigots.list.reduce((v, q) => v + q.owed, 0), a = all(); run(1); return all() - a; };
+  game.fill(0); game.reset(); away(); run(1); eye = [0, 1.1, 1.6, Math.PI, 0]; player.step(); game.pick(5); game.press();
+  const [t] = spigots.list, given = SPIGOT.flow; if (F.check(t, 'no tap can be put on the wall of the lab')) {
+    run(1.5); const plain = let1(); F.check(Math.abs(plain - given) < 0.02 * given, `a tap lets out ${(plain * 1000).toFixed(1)} l of water in 1 s, it should be ${(given * 1000).toFixed(1)}`);
+    game.fill(k); run(1);
+    if (L.loose) {
+      F.check(!t.target && S.tool !== 5, `with ${L.name} chosen a tap stays open, or the next one in hand`);
+      const none = let1(); F.check(Math.abs(none) < 1e-4, `${(none * 1000).toFixed(1)} l of ${L.name} come out of a tap in 1 s`);
+      game.pick(5); F.check(S.tool !== 5, `a tap can be taken in hand with ${L.name}`);
+      game.toggle('spigot'); game.turn(0.5); F.check(!t.target && game.looked() !== 'spigot', `a tap can be opened with ${L.name}`);
+      game.fill(0); F.check(game.looked() === 'spigot', 'with water again, a tap cannot be opened'); game.toggle('spigot'); F.check(t.target === 1, 'with water again, a tap does not open as far as it was');
+    } else if (k) {
+      const got = let1(), want = given / (1 + L.visc * SPIGOT.viscDrag); F.note('tap l/s', round(got * 1000, 1));
+      F.check(Math.abs(got - want) < 0.003 * want, `a tap lets out ${(got * 1000).toFixed(2)} l of ${L.name} in 1 s, as thick as it is that should be ${(want * 1000).toFixed(2)}`);
+      if (L.visc > 0.01) F.check(got < 0.97 * plain, `${L.name} comes out of a tap as fast as water`);
+    }
+  }
+}
 console.log(JSON.stringify(F)); process.exit(0);

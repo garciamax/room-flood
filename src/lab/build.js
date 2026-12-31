@@ -1,9 +1,11 @@
 // How the lab looks: lines every 10 cm on the floor and the far wall, the thicker ones every metre.
 // V shows what the props collide as, and in red where their weight sits. O opens the panel for the liquids.
+// With &tap in the address there is more to put taps on, and U opens the panel for them.
 import * as THREE from 'three';
-import { ROOM, DOOR, WINDOW, LAYOUT, LIQUIDS } from '../config.js';
+import { ROOM, DOOR, WINDOW, LAYOUT, LIQUIDS, RAMPS, SOLIDS } from '../config.js';
 import { refresh } from '../filling.js';
 import { makeKit } from '../kit.js';
+import { TAP } from './layout.js';
 import { Tweaks } from './params.js';
 import { addPanel } from './panel.js';
 
@@ -34,6 +36,7 @@ export async function build(scene, renderer) {
   box(x1 + 0.12, d.end + T, 0, h, d.z0 - T, d.z0, conc); box(x1 + 0.12, d.end + T, 0, h, d.z1, d.z1 + T, conc);
   box(d.end, d.end + T, 0, h, d.z0, d.z1, conc); box(x1 + 0.12, d.end, d.y1, d.y1 + T, d.z0, d.z1, conc);
 
+  if (TAP) stand(scene, K, squares);
   K.addWindow(); const door = K.addDoor(), valve = K.addPipe(), grate = K.addDrain();
   const { sun, sky } = K.addDaylight(), bulb = K.addBulb(0xfff1e0, 9, 0, h - 0.3, -0.6);
   await Promise.all([K.outside, K.load()]);
@@ -44,8 +47,28 @@ export async function build(scene, renderer) {
     for (const b of window.flood.phys.bodies) if (!hide(b)) shapes(b);
   });
   const tweaks = new Tweaks(LIQUIDS, refresh), panel = addPanel(tweaks);
+  if (TAP) (await import('./spigot-panel.js')).addSpigotPanel(panel);
   // The tools in tools/lib/asset-page.js and tools/lib/try.mjs work with these.
   return { tweaks, panel, sun, sky, bulb, door, valve, grate, prop, shapes, hide, THREE: PARTS };
+}
+
+// The bench, the slope and the post of the sandbox for the tap, just as big as they are in the layout.
+function stand(scene, { std, box, cyl }, squares) {
+  const wood = std({ color: 0xa9804f, roughness: 0.7 }, { porous: 0.6 });
+  const green = std({ color: 0x4c6154, roughness: 0.6 }, { porous: 0.2 });
+  const pale = std({ color: 0x9a9a92, roughness: 0.85 }, { porous: 0.5 });
+  for (const { name, box: b, round: r } of SOLIDS) {
+    if (name === 'post') cyl(r[2], r[3], pale, r[0], r[3] / 2, r[1]);
+    if (name !== 'bench') continue;
+    const [x0, x1, z0, z1, top] = b, under = top - 0.05;
+    box(x0, x1, under, top, z0, z1, wood); box(x0, x1, 0, under, z0, z1, green);
+  }
+  for (const [x0, x1, z0, z1, y0, y1] of RAMPS) {
+    const side = new THREE.Shape([[x0, y0], [x1, y0], [x1, y1]].map((p) => new THREE.Vector2(...p)));
+    const g = new THREE.ExtrudeGeometry(side, { depth: z1 - z0, bevelEnabled: false });
+    const m = new THREE.Mesh(g, squares); m.position.z = z0;
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
 }
 
 // Stand the props on the floor, side by side. The game reads LAYOUT after this.

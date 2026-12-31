@@ -8,6 +8,7 @@ import { PROPS } from './props.js';
 import { Particles } from './particles.js';
 import { Player } from './player.js';
 import { Fixtures } from './fixtures.js';
+import { Spigots, REACH } from './spigots.js';
 import { Train } from './train.js';
 import { Bell } from './bell.js';
 import { Helm } from './helm.js';
@@ -18,7 +19,8 @@ const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vec
 
 // room: what a room's build() returns. nozzle/bucket: handheld tools under the camera.
 // changed: called when a switch or the tool changes.
-export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, changed = () => {} }) {
+// refine: where the surface really is that the player sees, for the taps they place; see spigots.js.
+export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, changed = () => {}, refine = null }) {
   const S = {
     pipe: false, door: false, drain: false, slow: false, tool: 1, liquid: 0,
     playing: false, lmb: false, look: false, noLock: false, touch: false,
@@ -27,6 +29,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     ...(CELL && { cell: false }),
   };
   const key = {}, drops = new Particles(sim), taps = new Fixtures(sim, drops);
+  const spigots = new Spigots(sim, drops, phys);
   const now = { door: 0, drain: 0, valve: 0, bucket: 0 };      // how far each is open or tilted, 0 to 1
   let tossed = 0, cool = 0;
 
@@ -45,19 +48,25 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
   // Earth and snow come out of the bucket only: no hose, nothing to splash, and all that pours or drains is shut.
-  const SOURCES = ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)], BUCKET = 4;
-  const usable = (i) => !sim.filling.loose || (i !== 1 && i !== 2);
-  const shut = (k) => sim.filling.loose > 0 && SOURCES.includes(k);
+  const SOURCES = ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)], BUCKET = 4, TAP = 5;
+  const usable = (i) => !sim.filling.loose || (i !== 1 && i !== 2 && i !== TAP);
+  const shut = (k) => sim.filling.loose > 0 && (k === 'spigot' || SOURCES.includes(k));
   const pick = (i) => { if (!usable(i)) return; drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
   // One liquid for the whole room and all that pours into it. It stays chosen through a reset.
   const fill = (i) => { S.liquid = (i + LIQUIDS.length) % LIQUIDS.length; sim.filling.pick(S.liquid);
-    if (sim.filling.loose) { for (const k of SOURCES) S[k] = false; if (!usable(S.tool)) { pick(BUCKET); return; } }
+    if (sim.filling.loose) { for (const k of SOURCES) S[k] = false; spigots.closeAll(); if (!usable(S.tool)) { pick(BUCKET); return; } }
     changed();
+  };
+  // Turns, shuts or takes away one of the taps the player placed.
+  const work = (how, t, by) => {
+    spigots[how](t, by); if (how !== 'turn') sound.knock(how === 'remove' ? 0.18 : 0.08);
+    changed(); return true;
   };
   const toggle = (k) => {
     if (k === 'bell') { sound.start(); bell.pull(); return; }   // no switch: every time is one pull
     if (k === 'helm') { sound.start(); facing(); helm.pull(camera.position, dir); sound.knock(0.15); return; }
     if (shut(k)) return;
+    if (k === 'spigot') { sound.start(); if (spigots.at) work('toggle', spigots.at); return; }
     S[k] = !S[k];
     if (k === 'pipe') setAll(S.pipe); else if (FIXTURES.length) S.pipe = FIXTURES.some((f) => S[f.id]);
     sound.start(); if (k === 'door') sound.splash(S.door ? 3 : 1.2);
@@ -67,7 +76,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   const reset = () => {                           // everything as in a room just opened
     drop(); S.pipe = false; setAll(false); S.door = S.drain = S.slow = false;
     now.door = now.drain = now.valve = now.bucket = tossed = cool = 0; bucket?.pose(0);
-    sim.reset(); taps.reset(); drops.reset(); phys.reset(); player.reset();
+    sim.reset(); taps.reset(); spigots.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
     bell?.reset(); helm?.reset(); hooks?.reset();
     if (cell) { S.cell = false; cell.reset(); room.cell?.(0); }
@@ -99,7 +108,13 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     return near(x, clamp(o.y + dir.y * t, y0, y1), z, 0.16, 2.6);
   };
   const looked = () => { const it = facingAt(); return shut(it) ? null : it; };
+  // The tap the player placed that they look at. Whoever only looks past one further off means the thing itself.
+  const spigot = () => {
+    if (!spigots.list.length) return (spigots.at = null);
+    facing(); return (spigots.at = spigots.under(camera.position, dir, REACH, S.touch ? 0.12 : undefined));
+  };
   const facingAt = () => {                        // valve, tap, train, bell, cell door, drain or door under the crosshair
+    if (spigot()) return 'spigot';
     facing();
     if (WHEEL && near(...WHEEL, 0.2, 2.6)) return 'pipe';
     for (const f of FIXTURES) for (const s of f.spots) if (near(...s, 2.6)) return f.id;
@@ -168,20 +183,31 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     const extra = phys.bodies.filter((b) => b.spawned); if (extra.length > (LITE ? 14 : 24)) phys.remove(extra[0]);
   };
 
+  // --- placing taps
+  const aimTap = () => { facing(); if (spigot()) spigots.aim = null; else spigots.look(camera.position, dir, REACH, refine); };
+  const placeTap = () => { aimTap(); if (!spigots.place()) return false; sound.knock(0.18); changed(); return true; };
+  const unscrew = () => { const t = spigot(); return !!t && work('remove', t); };
+  const turn = (by) => { const t = !sim.filling.loose && spigot(); return !!t && work('turn', t, by); };
+
   // --- what a click, the round button and a tap on the screen do
   const press = () => {
-    sound.start(); const it = looked();
+    sound.start();
+    if (S.tool === TAP) { S.lmb = false; if (spigot()) work('toggle', spigots.at); else placeTap(); return; }
+    const it = looked();
     if (S.tool === 0 && grab()) return;
     if (S.tool !== 1 && S.tool !== 4 && it) { toggle(it); S.lmb = false; return; }
     cool = 0;
   };
   const use = (on) => {
-    S.lmb = on && S.tool > 0; if (!on) return; sound.start(); cool = 0; if (S.tool !== 0) return;
+    S.lmb = on && S.tool > 0 && S.tool !== TAP; if (!on) return; sound.start(); cool = 0;
+    if (S.tool === TAP) { if (!unscrew()) placeTap(); return; }
+    if (S.tool !== 0) return;
     if (player.held) { facing(); drop(8); } else if (!grab()) { const it = looked(); if (it === 'helm' || (hangs && it === 'bell')) toggle(it); }
   };
   const tap = (x, y) => {                          // from -1 to 1 across the screen, y up
     sound.start(); at = { x, y }; const it = looked();
-    if (it) toggle(it); else if (S.tool === 0) { if (player.held) drop(); else grab(); } else if (S.tool === 2) splashOnce(7); else if (S.tool === 3) tossOnce();
+    if (it === 'spigot' && S.tool === TAP) work('cycle', spigots.at);
+    else if (it) toggle(it); else if (S.tool === 0) { if (player.held) drop(); else grab(); } else if (S.tool === 2) splashOnce(7); else if (S.tool === 3) tossOnce(); else if (S.tool === TAP) placeTap();
     at = null;
   };
   const useTool = (dt) => {
@@ -252,9 +278,11 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     for (const v of phys.knocks) sound.knock(v);
     phys.splashes.length = phys.knocks.length = 0;
     for (const b of phys.bodies) PROPS[b.name].moved?.(b);
+    if (S.tool === TAP) aimTap(); else spigots.aim = null;
+    spigots.step(dt, camera.position);
     if (!sim.filling.loose) for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, train, bell, helm, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, spigots, train, bell, helm, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, unscrew, turn, splashAt };
 }

@@ -1,4 +1,5 @@
 // Opens one room of a built copy, ready to be driven by the helpers in inpage.js. props: for the lab, what to put in it.
+// tap: true, or a preset: the sandbox for the tap.
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, layoutOf } from './util.mjs';
@@ -8,8 +9,8 @@ import { step } from './metrics.mjs';
 const INJECT = fs.readFileSync(path.join(ROOT, 'tools/lib/inpage.js'), 'utf8');
 
 export const openRoom = (dist, room, how) => step('load', () => load(dist, room, how), room);
-async function load(dist, room, { lite = 0, layouts, props = [], ...size } = {}) {
-  const L = layouts ? layouts[room] : layoutOf(room), extra = props.length ? `&prop=${props.join()}` : '', server = await serve(dist);
+async function load(dist, room, { lite = 0, layouts, props = [], tap = false, ...size } = {}) {
+  const L = layouts ? layouts[room] : layoutOf(room), extra = (props.length ? `&prop=${props.join()}` : '') + (tap ? `&tap${tap === true ? '' : `=${encodeURIComponent(JSON.stringify(tap))}`}` : ''), server = await serve(dist);
   let page; try { page = await openPage(`${server.url}?room=${room}&lite=${lite}${extra}`, { inject: INJECT, ...size }); } catch (e) { server.close(); throw e; }
   const close = async () => { await page.close(); server.close(); };
   const opened = () => page.until(`!!window.flood && !document.querySelector('#play').hidden`).catch(() => false);

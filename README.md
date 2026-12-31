@@ -14,7 +14,11 @@ There are nineteen places: a sunny living room, a kitchen where the tap has blow
 | Look | mouse | right thumb |
 | Use the tool | click | round button (slide to aim), or tap a spot |
 | Jump, swim up / dive | Space / C | Jump, Up / Dive |
-| Tools: hands, hose, splash, toss, bucket | 1–5 | top bar |
+| Tools: hands, hose, splash, toss, bucket, tap | 1–6 | top bar |
+| Put a tap on a wall, floor, ceiling or thing: it pours whatever fills the room | 6, then click | Tap, then the round button or tap a spot |
+| Open or close a tap you placed | E while looking at it | tap it; with the tap in hand this goes from full to half, a fifth and off |
+| Open it further or less | Shift + wheel, or - and = | as above |
+| Take it off again | X while looking at it | Tap, look at it, then the round button |
 | The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey, oil, foam, earth or snow | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
@@ -33,7 +37,9 @@ There are nineteen places: a sunny living room, a kitchen where the tap has blow
 | Performance monitor: frame rate, time per frame, what is drawn | I | Stats, beside the depth |
 | Back to the rooms | M | top bar |
 
-Earth and snow are poured from the bucket only: hose and splash are off, and pipes, taps, door and drain stay shut. Nothing floats in them. What they bury stays where it is and can be pulled out by hand; what falls on them lies on top, and you walk on them. To get rid of them, choose water and open the drain, or reset.
+Up to eight taps can be placed, four on phones; one more, and the oldest goes. One on a thing floats and flies along with it. Reset takes them all away.
+
+Earth and snow are poured from the bucket only: hose, splash and tap are off, and pipes, taps, door and drain stay shut. Nothing floats in them. What they bury stays where it is and can be pulled out by hand; what falls on them lies on top, and you walk on them. To get rid of them, choose water and open the drain, or reset.
 
 Phones get half-size textures and lighter effects, and so do computers with slow graphics. Add `?lite=1` or `?lite=0` to the address to force either version.
 
@@ -83,6 +89,10 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/layouts.js`: the list of rooms; `src/config.js` unpacks the chosen one
 - `src/basins.js`: baths, sinks and toilets: water inside them at its own height, and the sheet that falls when they run over
 - `src/fixtures.js`: taps, shower and flush, each on its own switch
+- `src/spigots.js`: the taps a player places: where one can go, how it follows the thing it is on, and what pours out
+- `src/spigot-params.js`: the settings of that tap, with range and unit. The sandbox and `npm run try-tap` both use it
+- `src/spigot-model.js`, `src/spigot-view.js`: how it looks, and the see-through one that shows where it would go
+- `src/lab/spigot-panel.js`, `src/lab/spigot-scenes.js`: the sandbox for the tap, `?room=lab&tap`: sliders, scenes, presets and measurements. `U` opens and closes it
 - `src/glass.js`: the mirror on the wall
 - `src/opening.js`: where the sun comes in, a window or a street grate
 
@@ -125,6 +135,7 @@ The full check stops within seconds if a layout, a prop, a file or the build is 
 | `npm run asset kettle` | try a prop on its own; without a name, the ones that changed; or `all` |
 | `npm run liquids slime beer` | try liquids on their own, in `.check/liquids.png`; without a name, all of them (`-- --no-browser` for the numbers only) |
 | `npm run try mud visc=0.01` | mud with another thickness next to mud as it is: poured on a dry floor and with a crate falling in, numbers and time per step, with pictures and curves in `.check/try.png` (`-- mud --list` for all settings, `--prop duck` for another thing) |
+| `npm run try-tap speed=2.4` | the placed tap with other settings next to it as it is: flow, where it lands, how even the stream is, drops, time per step, and pictures in `.check/try-tap.png` (`-- --sweep speed=1,1.8,3` for several, `-- --liquid slime`, `-- --no-browser`, `-- --list` for all settings) |
 | `npm run perf` | where the time of a frame goes, in the lab: the figures of the performance monitor and each stage on its own, dry, with the pipe on, flooded and under water. `-- toystore` for a room, `--base HEAD` to compare with a commit, `--size 2560x1440`, `--lite` |
 | `npm run play kitchen 1-20` | more random play, or one seed again |
 | `npm run menu-picture kitchen` | a new picture for the menu |

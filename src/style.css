@@ -61,6 +61,7 @@ h1{font-size:clamp(44px,7vw,88px);line-height:1;letter-spacing:-.03em;font-weigh
 @media (max-width:1365px){body:not(.touch) #hud #liquids button{gap:5px;padding:6px 8px}}
 @media (max-width:1279px){body:not(.touch) #liquids span{display:none}}
 @media (max-width:800px){body:not(.touch) #hud #liquids button{padding:6px}}
+@media (max-width:800px){body:not(.touch) #tools{gap:2px}body:not(.touch) #hud #tools button{padding:8px}body:not(.touch) #tools kbd{margin-right:5px}}
 body:not(.touch) :is(#touch,#thumbs,.short),.touch :is(#keys,.long,#hud kbd){display:none}
 
 /* touch */
@@ -105,6 +106,16 @@ html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
   .touch #monitor{position:absolute;left:calc(var(--l) + 68px);top:calc(var(--t) + 54px);margin:0}
   .touch :is(#tools,#switches){flex:0 1 auto}
   .touch #hud :is(#tools,#switches) button{flex:1 0 auto;padding:0 7px}
+}
+/* six tools beside six switches: a notch takes up to 60 px on either side */
+@media (orientation:landscape) and (min-width:640px) and (max-width:900px){
+  .touch #hud :is(#tools,#switches) button{padding:0 5px}
+}
+@media (orientation:landscape) and (min-width:640px) and (max-width:739px){
+  .touch #hud{column-gap:5px}
+  .touch #hud :is(#tools,#switches) button{padding:0 4px;font-size:13px}
+  .touch #hud :is(#tools,#switches){gap:0}
+  .touch #level span{font-size:12px}
 }
 @media (orientation:landscape) and (max-height:500px){
   .touch #cover{padding:16px max(24px,env(safe-area-inset-left));background:#0b1113b8}

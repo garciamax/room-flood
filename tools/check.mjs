@@ -15,7 +15,7 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { ROOT, OUT, setOut, LAYOUTS, ROOMS, Findings, pool, run, round, pickRooms, treeHash, acquireLock } from './lib/util.mjs';
-import { checkRoomData, checkFiles, checkParams } from './lib/data.mjs';
+import { checkRoomData, checkFiles, checkParams, checkTap } from './lib/data.mjs';
 import { build, buildBase, buildMixed } from './lib/build.mjs';
 import { chromeVersion, retryBrowser } from './lib/chrome.mjs';
 import { VIEWS, pictures, stills, still, playPlans, takePlay, takePhone, menu } from './lib/play.mjs';
@@ -81,7 +81,7 @@ if (browser && !quick && !explicit && !forceAll && what && !what.shared.length &
 
 // Always validate data across all rooms (takes <50 ms) so cross-room or prop issues are never missed.
 for (const r of (explicit ? rooms : ROOMS)) show(step('data', () => checkRoomData(r), r));
-show(step('data', checkFiles, 'files')); show(step('data', checkParams, 'params'));
+show(step('data', checkFiles, 'files')); show(step('data', checkParams, 'params')); show(step('data', checkTap, 'tap'));
 const broken = new Set(all.filter((f) => f.fails.some((m) => /is missing|must be|needs|not in src\/props/.test(m) && !m.includes('menu-picture')) && f.job.startsWith('data ')).map((f) => f.job.slice(5))), good = rooms.filter((r) => !broken.has(r));
 
 // What follows takes minutes and would have to run again after the repair.

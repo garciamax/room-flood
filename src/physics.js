@@ -188,4 +188,17 @@ export class Physics {
     const rb = hit.collider.parent();
     return { t: hit.timeOfImpact, body: rb && this.bodies.find((b) => b.rb.handle === rb.handle) };
   }
+
+  // Like ray, but with the point and the way the surface faces there: always towards where the ray came from.
+  // Weights without a shape (no collision groups) do not count.
+  surface(o, d, max) {
+    const solid = (c) => c.collisionGroups() !== 0;
+    const hit = this.world.castRayAndGetNormal(new RAPIER.Ray(o, d), max, true, undefined, undefined, undefined, this.playerBody, solid);
+    if (!hit) return null;
+    const { normal: n, collider } = hit, t = hit.timeOfImpact, rb = collider.parent();
+    const normal = new THREE.Vector3(n.x, n.y, n.z); if (normal.lengthSq() < 0.5) return null;   // from inside of it
+    if (normal.dot(d) > 0) normal.negate();
+    const body = (rb && this.bodies.find((b) => b.rb.handle === rb.handle)) ?? null;
+    return { t, point: new THREE.Vector3(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t), normal, body, collider };
+  }
 }

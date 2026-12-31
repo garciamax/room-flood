@@ -17,10 +17,11 @@ const middle = (runs, k) => { const l = runs.map((r) => r.summary.numbers[k]).fi
 
 // A difference smaller than this is nothing a person would see, however sure it is.
 const LEAST = [[/wet area|foam/, 0.1], [/depth/, 0.05], [/motion/, 1], [/after/, 0.15], [/roughness|drifts|fastest/, 0.02], [/under/, 1], [/tilt/, 1]];
-const least = (k) => LEAST.find(([name]) => name.test(k))[1];
+const usual = (k) => LEAST.find(([name]) => name.test(k))[1];
 
 // [name, before, now, what to make of it]. was: runs with the settings of src/liquids.js, or null.
-export function table(was, now) {
+// least: how big a difference has to be, for each name.
+export function table(was, now, least = usual) {
   const rows = Object.keys(now[0].summary.numbers).map((k) => {
     const a = was && middle(was, k), b = middle(now, k); if (!was) return [k, undefined, b?.mean ?? null, ''];
     if (!a || !b) return [k, a?.mean ?? null, b?.mean ?? null, a || b ? 'only one of them' : ''];

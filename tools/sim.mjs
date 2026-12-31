@@ -14,7 +14,7 @@ globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const THREE = await import('three');
-const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, HOOKS, ceilingAt } = await import('../src/config.js');
+const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, PROBE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, HOOKS, ceilingAt } = await import('../src/config.js');
 const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { createGame } = await import('../src/game.js');
 const { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
@@ -341,6 +341,66 @@ if (does('use')) {
   }
   const far = [...over].sort((p, q) => q[1] - p[1]).map(([n, v]) => `${n} ${v.toFixed(1)}x`);
   F.check(!far.length, `a drop knocks these away faster than it came: ${far.join(', ')}`);
+}
+
+// The taps a player places. After all else: they take numbers from Math.random.
+if (does('use')) {
+  const { SPIGOT } = await import('../src/spigot-params.js'), { spigots } = game, own = player.step, dir = new THREE.Vector3(), v = new THREE.Vector3();
+  const look = (p, yaw, pitch) => { player.step = () => { camera.position.set(...p); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); }; player.step(); };
+  const at = (t) => { v.set(0, 0.015, 0.05).multiplyScalar(SPIGOT.scale).applyQuaternion(t.quat).add(t.pos).sub(t.eye); look(t.eye.toArray(), Math.atan2(-v.x, -v.z), Math.asin(v.y / v.length())); };
+  const start = () => { game.reset(); off(); game.pick(5); S.playing = true; };
+  // Everything that a tap has let out: landed, still in the air, or kept until the next drop leaves.
+  let landed = 0; const add = sim.addWater; sim.addWater = (x, z, q, ...more) => { landed += q; add.call(sim, x, z, q, ...more); };
+  const came = (t) => { const all = () => landed + dropVol() + spigots.list.reduce((a, q) => a + q.owed, 0), a = all(); run(t); return all() - a; };
+  // What they should have let out in one step after the other, worked out from how far each is open.
+  const due = (t) => { let asked = 0; const was = spigots.step; spigots.step = (dt, ear) => { was.call(spigots, dt, ear); for (const q of spigots.list) asked += SPIGOT.flow * q.open ** SPIGOT.gamma / (1 + sim.filling.vis / 3 * SPIGOT.viscDrag) * dt; }; const got = came(t); delete spigots.step; return [got, asked]; };
+  const exact = (when, t) => { const [got, asked] = due(t); F.check(asked > 0.001 && Math.abs(got - asked) < asked * 0.005 + 1e-5, `${when}: the placed taps should let out ${(asked * 1000).toFixed(1)} l, but ${(got * 1000).toFixed(1)} l came`); };
+
+  // Looks all round from two places, up and down, and puts a tap wherever one can go.
+  const eyes = [[START.pos[0], START.pos[1] + 0.72, START.pos[2]], [PROBE[0], Math.max(PROBE[1], sim.b[sim.cell(PROBE[0], PROBE[2])] + 0.4), PROBE[2]]], views = [];
+  for (const p of eyes) for (const pitch of [-0.25, 0.5, -0.9]) for (let a = 0; a < 8; a++) views.push([p, a * Math.PI / 4 + 0.2, pitch]);
+  const put = (n, seen = views) => { const list = []; for (const q of seen) {
+    if (list.length >= n) break; look(...q); camera.getWorldDirection(dir); const hit = phys.surface(camera.position, dir, 2.8), had = spigots.made;
+    game.press(); if (spigots.made === had) continue; const t = spigots.list.at(-1); t.eye = camera.position.clone(); t.view = q; list.push(t);
+    if (hit?.collider.handle === phys.door.handle) F.check(false, 'a tap can be put on the door, which moves');
+  } return list; };
+  start(); const most = SPIGOT.maxTaps, all = put(most); F.check(all.length >= 3, `only ${all.length} taps can be placed from ${eyes.map((p) => p.map((c) => round(c))).join(' and ')}`); F.note('taps placed', all.length);
+  // Is each mouth where water can come out, and not in something solid?
+  phys.world.step(); const stuck = all.filter((t) => { const m = spigots.mouth(t.pos, t.quat, new THREE.Vector3()); let solid = false;
+    phys.world.intersectionsWithPoint(m, (c) => { solid = c.collisionGroups() !== 0 && c.parent()?.handle !== player.rb.handle; return !solid; });
+    return solid || m.x < ROOM.x0 || m.x > DOOR.end || m.z < ROOM.z0 || m.z > ROOM.z1 || m.y < 0 || m.y > ceilingAt(m.x, m.z); });
+  F.check(!stuck.length, `the mouth of a placed tap is inside something: ${stuck.map((t) => t.pos.toArray().map((c) => c.toFixed(2)).join(', ')).join('; ')}`);
+  if (all.length) {
+    exact('open', 1);
+    // One of them in the crosshair: E shuts it, all the way, and opens it as far as it was. X takes it out.
+    const t = all.at(-1); for (const q of all) if (q !== t) spigots.remove(q); at(t); step(); F.check(game.looked() === 'spigot' && spigots.at === t, `looking at a placed tap, the game sees ${game.looked()}`);
+    game.turn(-0.4); F.check(Math.abs(t.target - 0.6) < 1e-6, `turned back by 0.4, a tap is ${t.target} open`); run(1); exact('turned down', 0.6);
+    game.toggle('spigot'); run(1.5); const shut = came(1); F.check(!t.target && shut < 1e-4, `a tap that was shut still lets out ${(shut * 1000).toFixed(2)} l in 1 s`);
+    game.toggle('spigot'); F.check(Math.abs(t.target - 0.6) < 1e-6, `opened again, a tap is ${t.target} open, it was 0.6`); game.turn(1); F.check(t.target === 1, `turned all the way, a tap is ${t.target} open`);
+    // Water over its mouth, then as high as pipes may fill the room.
+    const fill = (y) => { for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(0, y - sim.b[c]); };
+    const mouth = spigots.mouth(t.pos, t.quat, new THREE.Vector3()).y, up = Math.min(mouth + 0.15, FLOOD.pipe - 0.1);
+    if (!t.body) { fill(up); run(0.1); exact(up > mouth ? 'under water' : 'over deep water', 0.4); }
+    fill(FLOOD.pipe + 0.06); run(0.2); const more = came(0.5); F.check(more < 1e-4, `a placed tap should stop at ${FLOOD.pipe} m, but ${(more * 1000).toFixed(1)} l more came`);
+    start(); const [again] = put(1, [t.view]); if (again) { at(again); F.check(game.unscrew() && !spigots.list.length, 'X does not take out the tap in the crosshair'); }
+    // One more than there may be: the oldest goes.
+    start(); SPIGOT.maxTaps = 2; const few = put(3); SPIGOT.maxTaps = most;
+    F.check(few.length < 3 || (spigots.list.length === 2 && !spigots.list.includes(few[0]) && spigots.list.includes(few[2])), `with room for 2 taps, ${spigots.list.length} are left of 3, and the oldest is ${spigots.list.includes(few[0]) ? 'still there' : 'gone'}`);
+  }
+  // One on a thing goes where that goes, and is gone when the thing is.
+  let box = null, on = null; for (let a = 0; a < 8 && !on; a++) {
+    start(); const yaw = START.yaw + a * Math.PI / 4, [x, y, z] = eyes[0]; look(eyes[0], yaw, -0.25); camera.getWorldDirection(dir).multiplyScalar(0.8);
+    box = phys.add(new THREE.Group(), { ...PROPS.crate, half: half.get('crate'), pos: [x + dir.x, y + dir.y, z + dir.z], rot: yaw, name: 'crate', spawned: true }); phys.world.step(); phys.sync(box);
+    game.press(); if (spigots.list[0]?.body === box) [on] = spigots.list;
+  }
+  if (F.check(on, 'no tap can be put on a crate in front of the player')) {
+    const place = () => v.copy(on.pos).sub(box.pos).applyQuaternion(box.quat.clone().invert()).clone(), a = place(), from = box.pos.clone(); run(1);
+    F.check(box.pos.distanceTo(from) > 0.05 && place().distanceTo(a) < 0.002, `a crate falls ${box.pos.distanceTo(from).toFixed(2)} m, and the tap on it comes ${(place().distanceTo(a) * 100).toFixed(1)} cm away from its place`);
+    phys.remove(box); step(); F.check(!spigots.list.length, 'a tap stays in the air when the thing it was on is gone');
+  }
+  start(); put(2); run(0.3); game.reset(); const left = spigots.list.length; off(); S.tool = 1; const rest = came(0.5);
+  F.check(!left && !spigots.aim && !spigots.loud && rest < 0.002, `after a reset there are ${left} taps, and ${(rest * 1000).toFixed(1)} l come out`);
+  sim.addWater = add; player.step = own; S.playing = false; game.reset();
 }
 
 console.log(JSON.stringify(F));

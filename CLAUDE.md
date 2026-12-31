@@ -16,6 +16,7 @@ A browser water sandbox: realistic water first, no goals. README.md lists what e
 - `npm run asset <id>` (about 15 seconds) tries a prop on its own. Open `.check/assets.png`: does the green shape fit, is the size right against the 10 cm squares? Check `tools/prop-costs.json` before placing many props in one room.
 - `npm run liquids [id ...]` (about a minute for all) tries every liquid the room can be filled with. Change numbers in `src/liquids.js`, run it, open `.check/liquids.png`.
 - `npm run try <liquid> <setting>=<value> ...` (about 40 s, `--no-browser` for the numbers only) compares other settings with those in `src/liquids.js` without changing a file: how it spreads, foams, carries a thing, and what a step costs. CHANGED marks what chance does not explain. Open `.check/try.png`. A preset the user copied from the lab panel goes in with `--preset '<text>'`. Look for good numbers this way first, then write them into `src/liquids.js` and run `npm run liquids`.
+- `npm run try-tap <setting>=<value>` (about 30 s with `-- --no-browser`) does the same for the tap a player places, against `src/spigot-params.js`; `?room=lab&tap` is its sandbox.
 - `npm run shots -- <room> <x,y,z,yaw,pitch> ... --door 5` gives pictures from anywhere; `--plan <height>` renders a top-down diagram with axes and sizes. Do not write new browser scripts; extend `tools/`.
 - Every run is timed into `.metrics` (README, Measurements). A new tool in `package.json` is recorded by itself; wrap its slow parts in `step(name, fn, of)` from `tools/lib/metrics.mjs`.
 

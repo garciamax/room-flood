@@ -7,6 +7,7 @@ import { rails } from '../../src/rails.js';
 import { LIQUIDS } from '../../src/liquids.js';
 import { KINDS } from '../../src/bell.js';
 import { PARAMS, Tweaks, paramsOf, read, wrong } from '../../src/lab/params.js';
+import { SPIGOT, SPIGOT_PARAMS, OUTLET, OUT_DIR, BORE, SpigotTweaks, wrongSpigot } from '../../src/spigot-params.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
 const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'HELM', 'HOOKS', 'CELL', 'LIQUID', 'GRID'];
@@ -150,6 +151,40 @@ export function checkParams() {
   let threw = false; try { t.apply({ liquid: 'mud', set: { dens: 2, visc: -1 } }); } catch { threw = true; }
   F.check(threw && t.liquid('mud').dens === 1.5, 'src/lab/params.js: a bad preset is taken, or half of it');
   t.reset('mud'); F.check(JSON.stringify(t.liquids) === JSON.stringify(LIQUIDS), 'src/lab/params.js: a reset does not bring everything back');
+  return F;
+}
+
+// The same for the tap a player can place, src/spigot-params.js.
+export function checkTap() {
+  const F = new Findings('data tap'), at = 'src/spigot-params.js', first = JSON.stringify(SPIGOT);
+  const keys = SPIGOT_PARAMS.map((p) => p.key), names = SPIGOT_PARAMS.map((p) => p.name);
+  F.check(new Set(keys).size === keys.length && new Set(names).size === names.length, `${at}: a setting is there twice`);
+  for (const k of Object.keys(SPIGOT)) F.check(keys.includes(k), `${at}: ${k} is not in SPIGOT_PARAMS, so nobody can change it`);
+  for (const p of SPIGOT_PARAMS) {
+    F.check(p.min < p.max && (!p.log || p.min > 0) && p.name && p.group && p.hint, `${at}: ${p.key} needs a name, a group, a hint and a range`);
+    const bad = wrongSpigot(p.key, SPIGOT[p.key]); F.check(!bad, `${at}: the start value of ${bad}`);
+    const gap = (p.max - p.min) * 0.01, out = [p.min - gap, p.max + gap, NaN, Infinity, String(p.min), null, ...(p.whole ? [p.min + 0.5] : [])];
+    const taken = out.filter((v) => !wrongSpigot(p.key, v)); F.check(!taken.length, `${at}: ${p.key} may be ${taken.join(', ')}`);
+    const ends = [p.min, p.max].filter((v) => wrongSpigot(p.key, v)); F.check(!ends.length, `${at}: ${p.key} may not be ${ends.join(', ')}, the end of its range`);
+  }
+  F.check(wrongSpigot('colour', 1), `${at}: a setting that does not exist is taken`);
+  F.check(nums(OUTLET, 3) && OUTLET[1] < 0 && OUTLET[2] > 0 && nums(OUT_DIR, 3) && OUT_DIR[1] < 0 && BORE > 0, `${at}: the mouth is not below and in front of the wall`);
+  // There and back, as text: all settings at once, then one. A bad preset changes nothing.
+  let told = 0; const t = new SpigotTweaks(() => { told++; }), threw = (fn) => { try { fn(); return false; } catch { return true; } };
+  const other = Object.fromEntries(SPIGOT_PARAMS.map((p) => [p.key, SPIGOT[p.key] === p.max ? p.min : p.max]));
+  for (const tap of [other, { speed: other.speed }, {}]) {
+    t.apply(JSON.parse(JSON.stringify({ tap }))); const got = t.preset();
+    F.check(JSON.stringify(got) === JSON.stringify({ tap: Object.fromEntries(Object.keys(SPIGOT).filter((k) => k in tap).map((k) => [k, tap[k]])) }), `${at}: a preset does not come back as it went in: ${JSON.stringify(got)}`);
+  }
+  F.check(JSON.stringify(SPIGOT) === first, `${at}: an empty preset is not the tap as it was`);
+  t.set('speed', other.speed); const was = JSON.stringify(SPIGOT);
+  F.check(told === 4, `${at}: after a change nobody is told of it`);
+  for (const bad of [null, {}, { tap: [1] }, { tap: { flow: 0.05, speed: -1 } }, { tap: { flow: 0.05, colour: 1 } }]) {
+    F.check(threw(() => t.apply(bad)) && JSON.stringify(SPIGOT) === was, `${at}: the bad preset ${JSON.stringify(bad)} is taken, or half of it`);
+  }
+  F.check(threw(() => t.set('speed', 99)) && JSON.stringify(SPIGOT) === was, `${at}: a value out of range is taken`);
+  F.check(t.original('speed') === JSON.parse(first).speed, `${at}: the original of a setting is lost`);
+  t.reset(); F.check(JSON.stringify(SPIGOT) === first, `${at}: a reset does not bring everything back`); Object.assign(SPIGOT, JSON.parse(first));
   return F;
 }
 

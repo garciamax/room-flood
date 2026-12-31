@@ -11,6 +11,7 @@
     const f = window.flood; document.querySelector('#cover').style.display = 'none';
     delete f.player.step; Object.assign(f.S, { playing: true, noLock: true, lmb: false, look: false, touch: false }); for (const k in f.key) f.key[k] = false;
     Object.assign(f.player, { yaw: T.start.yaw, pitch: T.start.pitch }); f.player.look(); f.gpu.stepM.uniforms.uTime.value = 0; f.pick(0); window.seed(s); f.game.fill(0); f.reset();
+    f.view?.step(f.S.tool);                        // the taps that were there are gone from the picture too
     if (f.sim.filling) f.sim.filling.t = 1;         // not still fading from what was there before
     for (const b of f.phys.bodies) b.skin?.colour.value.set(0, 0, 0, 0);
     f.gpu.tint(); f.gpu.dry = false; f.room.ring?.(0); if (f.room.valve) f.room.valve.rotation.z = 0;
@@ -196,6 +197,14 @@
     }
     if (phys.escaped) return `${phys.escaped} objects fell out of the world and were put back`;
     const p = player.rb.translation(); if (![p.x, p.y, p.z].every(Number.isFinite) || p.x < R.x0 || p.x > end || p.z < R.z0 || p.z > R.z1 || p.y < 0 || p.y > top) return `the player is outside the room at ${[p.x, p.y, p.z].map((v) => v.toFixed(2)).join(', ')}`;
+    const { list = [], aim, most } = window.flood.game.spigots ?? {};
+    for (const { pos: p, open, target } of list) {
+      const at = `the tap at ${p.toArray().map((v) => v.toFixed(2)).join(', ')}`;
+      if (![p.x, p.y, p.z].every(Number.isFinite) || !(open >= 0 && open <= 1 && target >= 0 && target <= 1)) return `${at} has invalid numbers`;
+      if (p.x < R.x0 - 0.5 || p.x > end + 0.5 || p.z < R.z0 - 0.5 || p.z > R.z1 + 0.5 || p.y < -0.5 || p.y > top + 0.5) return `${at} is outside the room`;
+    }
+    if (list.length > most) return `${list.length} taps are placed, ${most} are the most`;
+    if (aim && S.tool !== 5) return 'the place for a tap shows without one in hand';
     if (taps.length && S.pipe !== taps.some((t) => S[t])) return 'the switch for all taps disagrees with the taps';
     return null;
   };
@@ -214,7 +223,9 @@
     const f = window.flood; T.fresh(s); const rest = f.sim.h.slice(), was = JSON.stringify(T.switches()), log = [], R = (trail.clear(), Math.random), view = document.querySelector('#view');
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code })), { mouse } = T;
     const acts = [['door', () => key('keydown', 'KeyF'), 2], ['pipe', () => key('keydown', 'KeyP'), 2], ['drain', () => key('keydown', 'KeyG'), 2], ['use', () => key('keydown', 'KeyE'), 2], ['slow', () => key('keydown', 'KeyT'), 1], ['reset', () => key('keydown', 'KeyR'), 0.4],
-      ['tool', () => key('keydown', `Digit${1 + ((R() * 5) | 0)}`), 4], ['liquid', () => key('keydown', 'KeyQ'), 3], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
+      ['tool', () => key('keydown', `Digit${1 + ((R() * 6) | 0)}`), 5], ['liquid', () => key('keydown', 'KeyQ'), 3], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
+      ['put a tap', () => { key('keydown', 'Digit6'); mouse(view, 'mousedown'); mouse(window, 'mouseup'); }, 5],
+      ['unscrew', () => key('keydown', 'KeyX'), 1], ['turn the tap', () => key('keydown', R() < 0.6 ? 'Minus' : 'Equal'), 1],
       ['turn', () => { f.player.yaw += (R() - 0.5) * 3; f.player.pitch = (R() - 0.6) * 1.6; f.player.look(); }, 8], ...['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft'].map((k) => [k, () => key(f.key[k] ? 'keyup' : 'keydown', k), 2])];
     const total = acts.reduce((a, b) => a + b[2], 0); f.S.touch = false;
     for (let i = 0, n = Math.round(seconds / DT); i < n; i++) {
@@ -226,6 +237,8 @@
     if (f.sim.h.some((v, c) => Math.abs(v - rest[c]) > 1e-6)) return { wrong: 'reset does not bring the water back' };
     if (JSON.stringify(T.switches()) !== was) return { wrong: `reset leaves the switches at ${JSON.stringify(T.switches())}, they start at ${was}` };
     const off = f.phys.bodies.find((b) => b.spawned || Math.hypot(...b.home.pos.map((v, k) => v - b.pos.getComponent(k))) > 1e-3); if (off) return { wrong: `reset does not put ${off.name} back` };
+    if (f.game.spigots.list.length) return { wrong: `reset leaves ${f.game.spigots.list.length} taps in the room` };
+    f.tick(DT); if (f.view.shown.size) return { wrong: `${f.view.shown.size} taps stay in the picture after a reset` };
     return null;
   };
   T.switches = () => { const { S } = window.flood; return Object.fromEntries(['pipe', 'door', 'drain', 'slow', ...['train', 'cell'].filter((k) => k in S), ...T.rules.taps].map((k) => [k, S[k]])); };

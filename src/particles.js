@@ -10,16 +10,22 @@ const rnd = (s) => (Math.random() - 0.5) * 2 * s;
 export class Particles {
   constructor(sim) { this.sim = sim; this.d = new Float32Array(MAX * F); this.near = new Float64Array(0); this.reset(); }
 
-  reset() { this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; }
+  // host: for each drop the body its tap sits on, or null. The drop does not push that one, or a thing could drive
+  // itself with its own tap, and it gets out of it freely if it starts inside.
+  reset() { this.n = 0; this.splats = []; this.hits = 0; this.carry = {}; this.host = []; }
 
   add(x, y, z, vx, vy, vz, size, vol = 0, mist = 0, life = 4) {
     if (this.n >= MAX) { if (vol) this.sim.addWater(x, z, vol, vx, vz); return; }
-    const o = this.n++ * F, d = this.d;
+    this.host[this.n] = null; const o = this.n++ * F, d = this.d;
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz;
     d[o + 6] = size; d[o + 7] = life; d[o + 8] = vol; d[o + 9] = mist;
   }
 
-  kill(i) { const l = --this.n; if (i !== l) this.d.copyWithin(i * F, l * F, l * F + F); }
+  kill(i) {
+    const l = --this.n, { host } = this;
+    if (i !== l) { this.d.copyWithin(i * F, l * F, l * F + F); host[i] = host[l]; }
+    host[l] = null;
+  }
 
   jet(p, dir, speed, spread, flow, dt, rate = 700, size = 0.03, mouth = 0, mist = 0.3, id = 0) {   // id: each jet keeps its own fraction of a drop
     const { jet: Q } = this.sim.filling; spread *= Q.spread; size *= Q.size; mist *= Q.mist;
@@ -124,8 +130,9 @@ export class Particles {
         const dx = x - near[k], dy = y - near[k + 1], dz = z - near[k + 2];
         if (dx * dx + dy * dy + dz * dz > near[k + 3]) continue;
         const B = bodies[k >> 2]; if (!B.contains(dx, dy, dz)) continue;
+        const own = this.host[i] === B; if (own && B.contains(px - near[k], py - near[k + 1], pz - near[k + 2])) continue;
         filling.dab(B, x, y, z);
-        if (d[o + 8]) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6 * filling.heft);
+        if (d[o + 8] && !own) B.push(x, y, z, vx, vy, vz, d[o + 8] * 1000 * 0.6 * filling.heft);
         const l = Math.hypot(dx, dy, dz) || 1, s = Math.hypot(vx, vy, vz) * 0.22;
         vx = (dx / l) * s + rnd(0.6); vy = (dy / l) * s + rnd(0.6); vz = (dz / l) * s + rnd(0.6); x = px; y = py; z = pz; break;
       }
