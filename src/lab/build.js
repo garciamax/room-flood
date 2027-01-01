@@ -1,11 +1,12 @@
 // How the lab looks: lines every 10 cm on the floor and the far wall, the thicker ones every metre.
 // V shows what the props collide as, and in red where their weight sits. O opens the panel for the liquids.
-// With &tap in the address there is more to put taps on, and U opens the panel for them.
+// With &tap in the address there is more to put taps on, and U opens the panel for them. With &leak, J opens the one
+// for the gaps around the door.
 import * as THREE from 'three';
 import { ROOM, DOOR, WINDOW, LAYOUT, LIQUIDS, RAMPS, SOLIDS } from '../config.js';
 import { refresh } from '../filling.js';
 import { makeKit } from '../kit.js';
-import { TAP } from './layout.js';
+import { LEAK, TAP } from './layout.js';
 import { Tweaks } from './params.js';
 import { addPanel } from './panel.js';
 
@@ -48,8 +49,9 @@ export async function build(scene, renderer) {
   });
   const tweaks = new Tweaks(LIQUIDS, refresh), panel = addPanel(tweaks);
   if (TAP) (await import('./spigot-panel.js')).addSpigotPanel(panel);
+  const leaks = LEAK ? (await import('./leak-panel.js')).addLeakPanel(panel) : null;
   // The tools in tools/lib/asset-page.js and tools/lib/try.mjs work with these.
-  return { tweaks, panel, sun, sky, bulb, door, valve, grate, prop, shapes, hide, THREE: PARTS };
+  return { tweaks, panel, leaks, sun, sky, bulb, door, valve, grate, prop, shapes, hide, THREE: PARTS };
 }
 
 // The bench, the slope and the post of the sandbox for the tap, just as big as they are in the layout.

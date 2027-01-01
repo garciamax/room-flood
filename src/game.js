@@ -9,6 +9,8 @@ import { Particles } from './particles.js';
 import { Player } from './player.js';
 import { Fixtures } from './fixtures.js';
 import { Spigots, REACH } from './spigots.js';
+import { Seams } from './seams.js';
+import { GAPS } from './seams-params.js';
 import { Train } from './train.js';
 import { Bell } from './bell.js';
 import { Helm } from './helm.js';
@@ -29,7 +31,11 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     ...(CELL && { cell: false }),
   };
   const key = {}, drops = new Particles(sim), taps = new Fixtures(sim, drops);
-  const spigots = new Spigots(sim, drops, phys);
+  const spigots = new Spigots(sim, drops, phys), seams = new Seams(sim, drops);
+  // One switch for all the gaps around the door. The sandbox has one for each.
+  Object.defineProperty(S, 'gaps', {
+    enumerable: true, get: () => GAPS.some((g) => seams.open[g]), set: (on) => { for (const g of GAPS) seams.open[g] = on; },
+  });
   const now = { door: 0, drain: 0, valve: 0, bucket: 0 };      // how far each is open or tilted, 0 to 1
   let tossed = 0, cool = 0;
 
@@ -48,7 +54,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   // --- switches
   const setAll = (on) => { for (const f of FIXTURES) S[f.id] = on; };   // the switch turns every tap in the room
   // Earth and snow come out of the bucket only: no hose, nothing to splash, and all that pours or drains is shut.
-  const SOURCES = ['pipe', 'door', 'drain', ...FIXTURES.map((f) => f.id)], BUCKET = 4, TAP = 5;
+  const SOURCES = ['pipe', 'door', 'gaps', 'drain', ...FIXTURES.map((f) => f.id)], BUCKET = 4, TAP = 5;
   const usable = (i) => !sim.filling.loose || (i !== 1 && i !== 2 && i !== TAP);
   const shut = (k) => sim.filling.loose > 0 && (k === 'spigot' || SOURCES.includes(k));
   const pick = (i) => { if (!usable(i)) return; drop(); S.tool = i; if (i !== 4) { now.bucket = 0; bucket?.pose(0); } changed(); };
@@ -76,7 +82,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   const reset = () => {                           // everything as in a room just opened
     drop(); S.pipe = false; setAll(false); S.door = S.drain = S.slow = false;
     now.door = now.drain = now.valve = now.bucket = tossed = cool = 0; bucket?.pose(0);
-    sim.reset(); taps.reset(); spigots.reset(); drops.reset(); phys.reset(); player.reset();
+    sim.reset(); taps.reset(); spigots.reset(); seams.reset(); drops.reset(); phys.reset(); player.reset();
     if (train) { S.train = true; train.reset(); }
     bell?.reset(); helm?.reset(); hooks?.reset();
     if (cell) { S.cell = false; cell.reset(); room.cell?.(0); }
@@ -279,10 +285,10 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     phys.splashes.length = phys.knocks.length = 0;
     for (const b of phys.bodies) PROPS[b.name].moved?.(b);
     if (S.tool === TAP) aimTap(); else spigots.aim = null;
-    spigots.step(dt, camera.position);
+    spigots.step(dt, camera.position); seams.step(dt, camera.position);
     if (!sim.filling.loose) for (const [x, z] of DRIPS) if (Math.random() < dt * 0.9) drops.add(x, ROOM.h - 0.1, z, 0, 0, 0, 0.007, 1e-6);
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, spigots, train, bell, helm, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, unscrew, turn, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, spigots, seams, train, bell, helm, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, unscrew, turn, splashAt };
 }

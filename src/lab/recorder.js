@@ -28,6 +28,10 @@ export class Recorder {
       const before = this.total(); was(...a); this.due += this.total() - before;
     });
     counted('fillCorridor'); counted('applyDisplacement'); counted('grow');
+    // What leaks around the door leaves the passage as drops, or runs off behind it.
+    if (sim.seams) for (const name of ['take', 'level']) this.wrap(sim.seams, name, (was) => (...a) => {
+      const before = this.total(), r = was(...a); this.due += this.total() - before; return r;
+    });
     this.wrap(sim, 'addWater', (was) => (x, z, vol, ...rest) => {
       const full = sim.level > FLOOD.max; was(x, z, vol, ...rest);
       if (!full) { this.due += vol; this.came += vol; this.at ??= [x, z]; }

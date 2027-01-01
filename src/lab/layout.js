@@ -3,9 +3,10 @@
 //   ?room=lab&prop=kettle,duck   several side by side, the first eight of them
 // build.js puts them in a row once their sizes are known.
 //   ?room=lab&tap                the sandbox for the tap: a bench, a slope, a post and a crate; see spigot-panel.js
+//   ?room=lab&leak               the sandbox for the gaps around the door; see leak-panel.js
 const search = new URLSearchParams(globalThis.location?.search ?? '');
-export const TAP = search.has('tap');
-const asked = search.get('prop') || (TAP ? 'crate' : 'duck');
+export const TAP = search.has('tap'), LEAK = search.has('leak');
+const asked = search.get('prop') || (TAP || LEAK ? 'crate' : 'duck');
 const names = asked.split(',');
 
 // What taps can go on besides walls, floor and ceiling. build.js draws them from here.

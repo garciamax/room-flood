@@ -16,6 +16,7 @@ export class Sound {
     const loop = (type, freq, q, rate, from = Math.random() * 3) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(this.lp); s.start(0, from); return { g: g.gain, f: f.frequency }; };
     this.jet = loop('bandpass', 2600, 0.5, 1); this.hose = loop('bandpass', 4200, 0.7, 1.2); this.pour = loop('bandpass', 1100, 0.65, 0.85); this.rush = loop('lowpass', 520, 0.6, 0.8); this.slosh = loop('bandpass', 420, 0.8, 0.5); this.drain = loop('bandpass', 260, 4, 0.7);
     this.tap = loop('bandpass', 1750, 0.55, 0.95, 1.3);   // draws no lot, or everything after it would go another way
+    this.leak = loop('bandpass', 3200, 0.8, 1.1, 2.1);    // nor does this
   }
   pause(off) { if (this.c) off ? this.c.suspend() : this.c.resume(); }
   set(k, v) { if (this.c) this[k].g.setTargetAtTime(v, this.c.currentTime, 0.12); }

@@ -181,7 +181,7 @@ async function boot() {
     S.ms += (Math.min(ms, 3000) - S.ms) * 0.05;
     if (!document.hasFocus()) pace.clear(); else if (pace.frame(ms, time)) resize();
     if (pace.stuck && CAN_LIGHTEN) offer();
-    sound.under(pipe.under); sound.set('jet', (PIPE ? now.valve : taps.loud * 0.7) * 0.22); sound.set('tap', game.spigots.loud * 0.2); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('pour', S.lmb && S.tool === 4 && now.bucket > 0.15 ? 0.28 * now.bucket : 0); sound.set('rush', clamp(now.door * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', now.drain * (sim.volume > 0.05 ? 0.5 : 0));
+    sound.under(pipe.under); sound.set('jet', (PIPE ? now.valve : taps.loud * 0.7) * 0.22); sound.set('tap', game.spigots.loud * 0.2); sound.set('leak', game.seams.loud * 0.2); sound.set('hose', S.lmb && S.tool === 1 ? 0.22 : 0); sound.set('pour', S.lmb && S.tool === 4 && now.bucket > 0.15 ? 0.28 * now.bucket : 0); sound.set('rush', clamp(now.door * 0.9 * (sim.level < 2.1 ? 1 : 0.2), 0, 1)); sound.set('slosh', clamp(sim.activity * 0.7, 0, 0.5)); sound.set('drain', now.drain * (sim.volume > 0.05 ? 0.5 : 0));
     if ((hudT -= real) < 0 && S.playing) { hudT = 0.12; bd = sim.meanDepth * 100; $('#level b').textContent = Math.round(bd); hover = (S.tool === 1 || S.tool === 4) && S.lmb && !S.touch ? null : game.looked(); const h = S.tool === 0 && !player.held && (S.touch || !hover) ? game.aim()?.body : null;
       const tap = hover === 'spigot' && game.spigots.at, { aim } = game.spigots, bad = !!aim && !aim.ok;
       const says = hover && { pipe: S.pipe ? 'Close the valve' : 'Open the valve', drain: S.drain ? 'Plug the drain' : 'Open the drain',

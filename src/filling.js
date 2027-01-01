@@ -136,8 +136,10 @@ export class Filling {
   stainFloor(dt) {
     const { b, h, u, w } = this.sim, { floor, line, mark: M } = this, clean = M[3] === 0;
     const half = (this.half = 1 - (this.half ?? 0)); dt *= 2;      // half the floor each step
+    // Behind a shut door it stands high, and that would show on the front of the door.
+    const { iDoor } = this.sim, shut = this.sim.door < 0.02;
     for (let c = half ? 0 : N >> 1, end = half ? N >> 1 : N; c < end; c++) {
-      const d = h[c]; if (d < FILM) continue;
+      const d = h[c]; if (d < FILM || (shut && c % NX >= iDoor)) continue;
       const top = b[c] + d, i = c * 4;
       // Most of it is as dirty, or as clean, as it gets.
       if (this.done(floor, i, M) && (clean || top < line[c] + 0.002)) continue;

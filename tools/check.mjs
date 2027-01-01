@@ -25,6 +25,7 @@ import { desk, APPROVED, STRICT, drifted } from './lib/compare.mjs';
 import { changes, changedProps, movers, toolsChanged } from './lib/owned.mjs';
 import { tryAsset, assetSheet } from './lib/asset.mjs';
 import { panelWorks } from './lib/try.mjs';
+import { leakPanelWorks } from './lib/leak-panel.mjs';
 import { partsOf, simPart, joinParts } from './lib/parts.mjs';
 import { sceneBefore, openOnce, sceneDiff, mustSimulate } from './lib/quick.mjs';
 import { printNow as printFiles, remember } from './lib/checked.mjs';
@@ -183,6 +184,7 @@ if (browser) {
     ...heavy.map((r) => withTab(webGuard(`phone ${r}`, (s) => takePhone(roomPlans[r], dist, s)))),
     ...props.map((n) => withTab(lab(n))),
     ...(liquids.length ? [withTab(webGuard('tweak panel', () => panelWorks(dist)))] : []),
+    ...(liquids.length ? [withTab(webGuard('leak panel', () => leakPanelWorks(dist)))] : []),
     ...plans.map((l) => withTab(webGuard(`looks ${l.id}`, async (s) => {
       const f = await takeLook(l, dist, s);
       if (!s.cached && !f.fails.length) drawn.push(l.id);

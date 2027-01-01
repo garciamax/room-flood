@@ -1,6 +1,7 @@
 // npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door 6] [--pipe 4] [--fill 1.2] [--wait 2] [--lite]
 // npm run shots -- lab <view> --prop maus     close-ups of props in the lab, which stand in a row at z = 0
 // Add --liquid foam to have the room flood with that instead of its own.
+// Add --leak under,sides,over to open these gaps around the shut door, and --wait for how long.
 // Add --tool 1 --use 3 to hold down a tool for 3 s in every view. With --every 2 only in the first, and 2 s pass before
 // each of the others: give the same view several times to see how something goes on.
 // Add --out <dir> to put the pictures there instead of .check, so that several can run at once.
@@ -21,6 +22,8 @@ const oi = args.indexOf('--out'); if (oi >= 0) setOut(args.splice(oi, 2)[1]);
 const ci = args.indexOf('--cost'), list = ci >= 0; if (list) args.splice(ci, 1);
 const qi = args.indexOf('--liquid'), liquid = qi < 0 ? null : args.splice(qi, 2)[1];
 if (qi >= 0 && !LIQUIDS.some((l) => l.id === liquid)) { console.error(`--liquid takes one of ${LIQUIDS.map((l) => l.id).join(', ')}`); process.exit(2); }
+const gi = args.indexOf('--leak'), leaks = gi < 0 ? [] : (args.splice(gi, 2)[1] ?? '').split(',');
+if (leaks.some((g) => !['under', 'sides', 'over'].includes(g))) { console.error('--leak takes under, sides, over'); process.exit(2); }
 const pi = args.indexOf('--prop'), props = pi < 0 ? [] : (args.splice(pi, 2)[1] ?? '').split(',');
 if (pi >= 0 && props.some((n) => !PROPS[n])) { console.error('--prop takes names from src/props.js'); process.exit(2); }
 const [room, ...views] = args; if (!room || (!views.length && !cut) || views.some((v) => v.split(',').length !== 5 || v.split(',').some((n) => !Number.isFinite(Number(n))))) { console.error('npm run shots -- <room> <x,y,z,yaw,pitch> [more views] [--door s] [--pipe s] [--fill m] [--wait s] [--lite] [--prop id] [--liquid id]'); process.exit(2); }
@@ -28,7 +31,7 @@ if (room !== 'lab' || !props.length) pickRooms([room]);
 const file = path.join(OUT, 'shots.png'); fs.rmSync(file, { force: true }); const dist = await build(); if (!dist) process.exit(1);
 const page = await openRoom(dist, room, { props, width: 1200, height: 750, lite: li >= 0 ? 1 : 0 }), rows = [], cost = [];
 const pour = liquid ? liquidsOf(layoutOf(room).LIQUID?.id).findIndex((l) => l.id === liquid) : 0;
-await step('prepare', () => page.evaluate(`tool.fresh(); flood.game.fill(${pour}); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} ${pipe ? `flood.toggle('pipe'); tool.go(${pipe});` : ''} tool.go(${wait});`), room);
+await step('prepare', () => page.evaluate(`tool.fresh(); flood.game.fill(${pour}); tool.go(0.1); ${fill ? `tool.fill(${fill}, 2);` : ''} ${door ? `flood.S.door = true; tool.go(${door});` : ''} ${pipe ? `flood.toggle('pipe'); tool.go(${pipe});` : ''} ${leaks.map((g) => `flood.game.seams.open.${g} = true;`).join(' ')} tool.go(${wait});`), room);
 if (cut) {
   const L = layoutOf(room), R = L.ROOM;
   // Derive axis splits from the room's own features (cell partition, stairwell) rather than hardcoding one room.

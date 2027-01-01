@@ -7,7 +7,6 @@ import { Filling } from './filling.js';
 
 const G = 9.81, N = NX * NZ, AREA = DX * DX, SUB = 0.0042;
 const WALL = 10, LOW = FLOOD.low ?? 1;           // ground higher than LOW does not count towards the level
-const HEAD = FLOOD.behind > DOOR.y1;            // it stands higher behind the door than the door is
 const over = ({ box: b, round: r }, x, z) => (r ? Math.hypot(x - r[0], z - r[1]) < r[2] : x > b[0] && x < b[1] && z > b[2] && z < b[3]);
 
 // The solver goes over every cell many times a frame, so what it calls there is plain functions outside the class.
@@ -50,6 +49,7 @@ export class WaterSim {
     this.cups = BASINS.map((B) => ({ B, cells: [], edge: [], sunk: false, spill: 0, wet: 0 }));
     this.filling = new Filling(this);             // which liquid it is, and its stains
     this.fronts = [];                             // places that should throw spray
+    this.seams = null;                            // the gaps around the door, see seams.js
     this.iDoor = Math.round((DOOR.x - DOMAIN.x) / DX);
     this.jd0 = Math.round((DOOR.z0 - DOMAIN.z) / DX);
     this.jd1 = Math.round((DOOR.z1 - DOMAIN.z) / DX);
@@ -251,7 +251,7 @@ export class WaterSim {
     this.smooth(dt);
     const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt, gap = DOOR.lift ? this.door * DOOR.lift : 1e9;
     const { other, hold } = this.filling, slow = other ? this.filling.vis : 1.2e-5, stiff = other ? dt * hold : 0;
-    const { iDoor } = this, { rise } = this.filling;
+    const { iDoor } = this, { rise } = this.filling, seams = this.seams?.ready ? this.seams : null;
     // What the water between two cells does: their beds and surfaces, the depth it runs into on either side, its speed.
     // part: how much of the slope goes this way. It is 1 but for what swells.
     const face = (bL, bR, hL, hR, v, part) => {
@@ -271,7 +271,9 @@ export class WaterSim {
       const shut = this.doorBlocks(j); let R = j * NX, o = j * S, bL = b[R], hL = h[R];
       for (let i = 1; i < NX; i++) {
         R++; o++; const bR = b[R], hR = h[R];
-        if (hL + hR === 0 || (i === iDoor && shut)) u[o] = qx[o] = 0;
+        if (seams && i === iDoor && shut && j >= this.jd0 && j < this.jd1) {
+          const v = seams.face(j, bL + hL, bR + hR, dt); qx[o] = seams.q; u[o] = clamp(v, -vmax, vmax);
+        } else if (hL + hR === 0 || (i === iDoor && shut)) u[o] = qx[o] = 0;
         else {
           const v = (u[o] = face(bL, bR, hL, hR, u[o], rise ? rise.share(R - 1, R, NX) : 1));   // not rounded, unlike what u keeps
           if (v === 0) qx[o] = 0;
@@ -387,6 +389,7 @@ export class WaterSim {
 
   layer(texA, i0, i1, j0, j1, inside) {
     const { b, h, foam, wet, flag } = this, hideDoor = this.door < 0.02;
+    const HEAD = FLOOD.behind > DOOR.y1;            // it stands higher behind the door than the door is
     let any = false, x0 = i1, x1 = i0, z0 = j1, z1 = j0;   // and where
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       // A film on top of furniture is left out next to a deep drop, or the surface would climb up from the floor to meet it.

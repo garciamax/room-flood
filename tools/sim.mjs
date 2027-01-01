@@ -408,4 +408,50 @@ if (does('use')) {
   sim.addWater = add; player.step = own; S.playing = false; game.reset();
 }
 
+// The gaps around the shut door.
+if (does('leak')) {
+  const { GAPS, SEAMS } = await import('../src/seams-params.js'), { through } = await import('../src/seams.js');
+  const { LIQUIDS } = await import('../src/config.js'), { seams } = game, high = FLOOD.behind, N = NX * NZ;
+  const grid = () => { let v = 0; for (let c = 0; c < N; c++) v += sim.h[c]; return v * DX * DX; };
+  const all = () => water() + dropVol() + seams.owed;
+  // What is put in or taken out by anything else than the gaps.
+  let other = 0, filled = 0; const counted = (o, name, f) => { const was = o[name]; o[name] = (...a) => { const v = grid(), r = was.apply(o, a); f(grid() - v); return r; }; return () => { o[name] = was; }; };
+  const undo = [counted(sim, 'applyDisplacement', (v) => { other += v; }), counted(sim, 'fillCorridor', (v) => { filled += v; }), counted(seams, 'level', (v) => { filled += v; })];
+  const start = (...on) => { seams.stand(high); game.reset(); off(); for (const g of on) seams.open[g] = true; other = filled = 0; };
+  const fill = (y) => { for (let c = 0; c < N; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(0, y - sim.b[c]); };
+  const sound = (when) => F.check([sim.h, sim.u, sim.w].every((a) => a.every(Number.isFinite)) && sim.h.every((h) => h >= 0), `${when} the water has invalid numbers`);
+
+  start(); F.check(!GAPS.some((g) => seams.open[g]), 'the door leaks from the start'); run(1); F.check(!seams.ready && !seams.loud, 'a tight door does work for its gaps');
+  // Each on its own, and all of it arrives: what the passage was given is in the room or on its way.
+  const flows = {};
+  for (const g of GAPS) {
+    start(g); run(0.5); const a = all(), b = other, f = filled; run(3); const got = all() - a - (other - b), gave = filled - f; flows[g] = (got / 3) * 1000;
+    const due = g !== 'over' || high > DOOR.y1 + 0.02; F.check(due ? got > 0.001 : Math.abs(got) < 0.001, `in 3 s ${(got * 1000).toFixed(1)} l come ${g} the door`);
+    F.check(Math.abs(got - gave) < Math.max(0.004, gave * 0.03), `${g} the door the passage gives ${(gave * 1000).toFixed(1)} l, but ${(got * 1000).toFixed(1)} l arrive`);
+    const others = GAPS.filter((q) => q !== g && seams.flow[q]); F.check(!others.length, `with only ${g} open it comes ${others.join(' and ')} too`); sound(`leaking ${g} the door`);
+  }
+  // A slit as in the books: 0.6 of the free fall, over the whole width.
+  const book = 0.6 * (SEAMS.under / 1000) * Math.sqrt(2 * 9.81 * (high - DOOR.y0)) * (sim.jd1 - sim.jd0) * DX * 1000;
+  F.check(Math.abs(flows.under / book - 1) < 0.15, `under the door come ${flows.under.toFixed(1)} l/s, a slit like that gives ${book.toFixed(1)}`);
+  F.note('leaks l/s', round(GAPS.reduce((v, g) => v + flows[g], 0), 0));
+  // Filled just short of the height the door stops at: it goes on a little, and no higher.
+  start(...GAPS); fill(FLOOD.door - 0.02); run(6); F.check(sim.level < FLOOD.door + 0.06, `the leaks fill the room to ${sim.level.toFixed(2)} m, they should stop at ${FLOOD.door} m`); sound('leaking into a full room');
+  // Nearly nothing behind the door: now the room runs out.
+  // Not where the door is above all the water there can be.
+  const up = Math.min(FLOOD.door, DOOR.y0 + 1); if (up > DOOR.y0 + 0.2) { start(...GAPS); seams.stand(DOOR.y0 + 0.02); fill(up); run(0.5); const a = all(), b = other; run(4); const gone = a - all() + other - b;
+  F.check(gone > 0.01, `with ${(up - DOOR.y0).toFixed(1)} m in the room and nothing behind the door only ${(gone * 1000).toFixed(1)} l leak out in 4 s`); F.check(seams.flow.under < 0 && seams.flow.sides < 0, 'it does not leak out both under the door and at its sides'); sound('leaking out'); }
+  // The door works as ever, and no gap matters while it is open.
+  start(...GAPS); S.door = true; run(4); F.check(sim.volume > 1 && !seams.spots.length, `with its gaps open the door lets in only ${sim.volume.toFixed(2)} m3 in 4 s`); S.door = false; run(DOOR.lift ? 4 : 2); F.check(seams.flow.under !== 0, 'shut again, the door does not leak any more'); sound('opening a leaking door');
+  // Thick things come slowly, loose ones not at all.
+  const speed = (id) => { const l = LIQUIDS.find((q) => q.id === id); return through(1, 0.008, { vis: 3 * l.visc, hold: l.hold, other: true }); };
+  const order = ['water', 'mud', 'slime', 'honey'].map(speed); F.check(order[0] > order[1] && order[1] > order[2] && order[2] > order[3] && order[3] > 0, `through a gap go water, mud, slime and honey at ${order.map((v) => v.toFixed(3)).join(', ')} m/s`);
+  const pour = (id, t) => { start(...GAPS); game.fill(LIQUIDS.findIndex((l) => l.id === id)); const v = all(), o = other; run(t); return all() - v - (other - o); };
+  const honey = pour('honey', 3), earth = pour('earth', 1), paste = pour('toothpaste', 3); pour('paint', 1);
+  const { line } = sim.filling, behind = seams.cells.filter((c) => line[c] > DOOR.y0 + 0.1).length; game.fill(0);
+  F.check(!behind, 'what stands behind the shut door stains the front of it');
+  F.check(honey > 0 && honey * 1000 < flows.under, `${(honey * 1000).toFixed(2)} l of honey leak in 3 s`); F.check(Math.abs(earth) < 0.001, `${(earth * 1000).toFixed(1)} l of earth leak in`); F.check(paste < 0.3, `toothpaste swells again on its way through a gap: ${(paste * 1000).toFixed(0)} l in 3 s`);
+  start(...GAPS); run(0.5); game.reset(); off(); const still = all(), o = other; run(1); F.check(!GAPS.some((g) => seams.open[g]) && all() - still - (other - o) < 0.002, 'a reset does not stop the leaks');
+  for (const u of undo) u(); game.reset();
+}
+
 console.log(JSON.stringify(F));
