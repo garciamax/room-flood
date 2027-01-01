@@ -6,6 +6,7 @@
 //   make(K)       or it is built in code, from the kit
 //   rail, moved   it rolls along x between two ends. moved(body): called after every step
 //   rides         a car of the toy train, see train.js. It looks along +x and stands on wheels
+import agave from './props/agave.js';
 import anchor from './props/anchor.js';
 import apple from './props/apple.js';
 import ball from './props/ball.js';
@@ -23,6 +24,7 @@ import bigteddy from './props/bigteddy.js';
 import binoculars from './props/binoculars.js';
 import biplane from './props/biplane.js';
 import bleach from './props/bleach.js';
+import bluetowel from './props/bluetowel.js';
 import board from './props/board.js';
 import boardgame from './props/boardgame.js';
 import book from './props/book.js';
@@ -37,6 +39,7 @@ import brickyellow from './props/brickyellow.js';
 import broom from './props/broom.js';
 import bucket from './props/bucket.js';
 import caboose from './props/caboose.js';
+import callas from './props/callas.js';
 import candlestick from './props/candlestick.js';
 import captaincap from './props/captaincap.js';
 import cart from './props/cart.js';
@@ -141,6 +144,7 @@ import sedan from './props/sedan.js';
 import shopbasket from './props/shopbasket.js';
 import skittle from './props/skittle.js';
 import soap from './props/soap.js';
+import soappump from './props/soappump.js';
 import spade from './props/spade.js';
 import spintop from './props/spintop.js';
 import sponge from './props/sponge.js';
@@ -164,6 +168,8 @@ import till from './props/till.js';
 import tinrobot from './props/tinrobot.js';
 import tomatoes from './props/tomatoes.js';
 import toolbox from './props/toolbox.js';
+import toolcaddy from './props/toolcaddy.js';
+import torch from './props/torch.js';
 import tote from './props/tote.js';
 import towelroll from './props/towelroll.js';
 import towels from './props/towels.js';
@@ -176,14 +182,17 @@ import trike from './props/trike.js';
 import tugboat from './props/tugboat.js';
 import tyre from './props/tyre.js';
 import ukulele from './props/ukulele.js';
+import weavebox from './props/weavebox.js';
 import wetsign from './props/wetsign.js';
+import whitetowel from './props/whitetowel.js';
+import wrench from './props/wrench.js';
 import xylophone from './props/xylophone.js';
 import yacht from './props/yacht.js';
 
 export const PROPS = {
-  anchor, apple, ball, barrel, barstool, basket, beachball, beam, beans, beerbottle, beercrate, beermug, bell,
-  bigteddy, binoculars, biplane, bleach, board, boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen,
-  brickred, brickyellow, broom, bucket, caboose, candlestick, captaincap, cart, casebook, cement, chair, chalkboard, chest,
+  agave, anchor, apple, ball, barrel, barstool, basket, beachball, beam, beans, beerbottle, beercrate, beermug, bell,
+  bigteddy, binoculars, biplane, bleach, bluetowel, board, boardgame, book, bottle, box, boxbot, brickblue, brickbox, brickgreen,
+  brickred, brickyellow, broom, bucket, caboose, callas, candlestick, captaincap, cart, casebook, cement, chair, chalkboard, chest,
   chopblock, cleaner, cleaver, coach, coal, coaster, coffee, commode, crate, cubeblue, cubegreen, cubered,
   cubewood, cubeyellow, cup, desk, dino, dollhouse, doorbell, driedfish, drum, duck, dumpster, dumpstertruck, dumptruck,
   extinguisher, firetruck, fridge, gas, gondola, greenchair, ham, hammer, hamper, handplane, handsaw,
@@ -191,7 +200,7 @@ export const PROPS = {
   liner, loco, log, mallet, mat, maus, milk, milkcrate, mug, oilcan, oildrum, pallet, pan, penguin, pick, pig,
   pillow, pilsbottle, pizzatruck, plank, plant, plate, plunger, plushbear, pot, pretzel, pubbench, pubtable,
   puzzle, racecar, rings, robotbox, rocket, rockinghorse, roll, salami, sausages, sawhorse, scales, schoolbus, sedan,
-  shopbasket, skittle, soap, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, steamtrain, stool, storage,
-  strawsack, swimring, table, tap, tape, teapot, teddy, till, tinrobot, tomatoes, toolbox, tote, towelroll,
-  towels, toydrum, trafficcone, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, wetsign, xylophone, yacht,
+  shopbasket, skittle, soap, soappump, spade, spintop, sponge, spoon, spray, sprig, spyglass, starball, steak, steamtrain, stool, storage,
+  strawsack, swimring, table, tap, tape, teapot, teddy, till, tinrobot, tomatoes, toolbox, toolcaddy, torch, tote, towelroll,
+  towels, toydrum, trafficcone, trainbox, trashbag, tray, trike, tugboat, tyre, ukulele, weavebox, wetsign, whitetowel, wrench, xylophone, yacht,
 };

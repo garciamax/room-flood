@@ -197,5 +197,17 @@
   "flooded s": 19,
   "drained s": 62,
   "pipe l/s": 587
+ },
+ "washroom": {
+  "triangles": 584663,
+  "draw calls": 265,
+  "download MB": 10.7,
+  "walkable m2": 14.6,
+  "taps run over s": 1,
+  "flooded s": 22,
+  "drained s": 27,
+  "pipe l/s": 146,
+  "taps placed": 8,
+  "phone MB": 8.9
  }
 }
