@@ -33,7 +33,8 @@ const step = () => { game.tick(DT); drops.splats.length = phys.splats.length = 0
 const run = (t) => { for (let i = Math.round(t / DT); i > 0; i--) step(); };
 const pour = (t, kind, tool = 1) => { game.fill(kind); game.pick(tool); S.playing = S.lmb = true; run(t); S.lmb = false; };
 const inRoom = (fn) => { let v = 0; for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor) v += fn(c); return v; };
-const water = () => inRoom((c) => sim.h[c]) * DX * DX, falling = () => { let v = 0; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
+// What was poured: the gas in something that swells does not count.
+const gas = () => (filling.rise ? inRoom((c) => filling.rise.air[c]) * DX * DX : 0), water = () => inRoom((c) => sim.h[c]) * DX * DX - gas(), falling = () => { let v = 0; for (let i = 0; i < drops.n; i++) v += drops.d[i * 10 + 8]; return v; };
 const wetArea = () => inRoom((c) => (sim.h[c] > 0.004 ? 1 : 0)) * DX * DX, foam = () => inRoom((c) => (sim.h[c] > 0.004 ? Math.min(1, sim.foam[c]) : 0)) * DX * DX;
 const sane = (when) => {
   F.check([sim.h, sim.u, sim.w].every((a) => a.every(Number.isFinite)), `${when}: invalid numbers in the water`);
@@ -134,6 +135,29 @@ if (L.loose) {
   for (const s of ['pipe', 'door', 'drain']) { game.toggle(s); F.check(!S[s], `${s} opens with ${L.name}`); }
   game.fill(0); game.toggle('door'); game.pick(1); game.fill(k); run(0.1);
   F.check(!S.door && S.tool === 4, `the door stays open or the hose in hand when ${L.name} is chosen`);
+}
+
+// --- what swells: a little of it becomes a lot, in a round heap, and then sinks down, but not to nothing
+if (L.rise) {
+  const { times, speed, settle, rest } = L.rise, all = () => water() + gas();
+  game.fill(k); game.reset(); away(); run(0.2); for (let i = 0; i < 20; i++) sim.addWater(0, 0, 0.002);
+  const put = water(), raw = () => inRoom((c) => filling.rise.raw[c]) * DX * DX; F.check(Math.abs(all() - put) < 1e-6, `${L.name} has swollen before it had time to`);
+  let peak = 0, at = 0; for (let t = 0; t < 12 / speed; t += DT) { step(); if (all() > peak) { peak = all(); at = t; } }
+  const a = settle, b = speed, when = Math.log(b / a) / (b - a), most = put * (1 + (times - 1) * Math.exp(-a * when) * 1.1), least = put * (1 + (times - 1) * Math.exp(-a * when) * 0.85);
+  F.note('swells to', round(peak / put, 1)); F.note('after s', round(at, 1)); F.check(peak > least && peak < most, `${(put * 1000).toFixed(0)} l of ${L.name} became ${(peak * 1000).toFixed(0)} l, it should be about ${((least + most) * 500).toFixed(0)}`);
+  F.check(raw() < 0.01 * put, `${L.name} has not finished after ${round(12 / speed, 0)} s`);
+  sim.pack(); const odd = sim.texB.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0); F.check(!odd, `${odd} invalid numbers in what the picture is drawn from`);
+  // As far along the axes as across them: how far it reaches, in cells, both ways.
+  const on = (i, j) => sim.h[sim.cell(0, 0) + i + j * NX] > 0.03, reach = (p, q) => { let n = 0; while (n < 60 && on(p * n, q * n)) n++; return n * Math.hypot(p, q); };
+  const flat = [[1, 0], [-1, 0], [0, 1], [0, -1]].map((d) => reach(...d)), slant = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map((d) => reach(...d)), sum = (l) => l.reduce((p, q) => p + q, 0);
+  const round4 = sum(slant) / sum(flat); F.note('roundness', round(round4, 2)); F.check(round4 > 0.8 && round4 < 1.25, `a heap of ${L.name} is not round: aslant it reaches ${round4.toFixed(2)} times as far as straight on`);
+  // Only the gas leaves from here on: the heap lies still, so the flow need not be worked out for a minute and a half.
+  for (let t = 0; t < 4 / settle; t += DT) sim.grow(DT); run(0.5); const end = all() / put, due = 1 + (times - 1) * rest; F.note('sinks to', round(end, 1));
+  F.check(end > due * 0.95 && end < due + (times - 1) * 0.12, `${L.name} sinks to ${end.toFixed(1)} times what was poured, it should be a little over ${due.toFixed(1)}`);
+  F.check(Math.abs(water() - put) < 0.01 * put, `swelling loses ${L.name}: ${(put * 1000).toFixed(1)} l became ${(water() * 1000).toFixed(1)} l without the gas`); sane('swollen');
+  // Full to the top it stops: nothing goes through the ceiling.
+  game.reset(); for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 1) { sim.h[c] = 1; filling.rise.raw[c] = 1; }
+  run(6); const top = Math.max(...sim.h.map((h, c) => (c % NX < sim.iDoor && sim.b[c] < 1 ? sim.b[c] + h : 0))); F.check(top < ROOM.h + 0.02, `${L.name} swells through the ceiling, up to ${top.toFixed(2)} m`); game.reset();
 }
 
 // --- a reset cleans everything up, but keeps the choice

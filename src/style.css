@@ -58,7 +58,7 @@ h1{font-size:clamp(44px,7vw,88px);line-height:1;letter-spacing:-.03em;font-weigh
 #keys dt,#thumbs dt{font:600 12px/1.7 ui-monospace,Menlo,monospace}
 #keys dd,#thumbs dd{margin:0;color:var(--dim)}
 @media (max-width:900px){#tools{bottom:84px}#liquids{bottom:140px}}
-@media (max-width:1365px){body:not(.touch) #hud #liquids button{gap:5px;padding:6px 8px}}
+@media (max-width:1439px){body:not(.touch) #hud #liquids button{gap:4px;padding:6px 5px;font-size:12px}}
 @media (max-width:1279px){body:not(.touch) #liquids span{display:none}}
 @media (max-width:800px){body:not(.touch) #hud #liquids button{padding:6px}}
 @media (max-width:800px){body:not(.touch) #tools{gap:2px}body:not(.touch) #hud #tools button{padding:8px}body:not(.touch) #tools kbd{margin-right:5px}}

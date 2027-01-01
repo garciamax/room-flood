@@ -5,6 +5,7 @@
 //   key     where it is in src/liquids.js: jet.speed is speed inside jet, absorb.0 the first of three
 //   type    left out for a number; 'light' for red, green and blue in linear light, 'css' for a colour as in CSS
 //   log     the slider goes by powers, for what spans a thousandfold
+//   only    just for liquids that have it at all: what swells
 //   water   plain water has it too. The rest of water is set by each room or fixed in the solver
 export const PARAMS = [
   { key: 'visc', group: 'Movement', name: 'Thickness', unit: 'm²/s', min: 1e-6, max: 0.3, log: true, hint: 'Kinematic viscosity. Water has 0.000004, slime 0.03' },
@@ -15,6 +16,13 @@ export const PARAMS = [
   { key: 'fizz', group: 'Foam and spray', name: 'Foam made', unit: '× water', min: 0, max: 6, hint: 'How easily it foams' },
   { key: 'fade', group: 'Foam and spray', name: 'Foam fading', unit: '1/s', min: 0.02, max: 5, log: true, hint: 'How fast the foam goes. Low keeps a head like beer' },
   { key: 'lather', group: 'Foam and spray', name: 'Foam always there', unit: '', min: 0, max: 1.4, hint: 'How heaped and dull it is even when it lies still, in the foam colour. Only foam, earth and snow have it' },
+  { key: 'rise.times', group: 'Swelling', name: 'Swells to', unit: '×', min: 1, max: 60, log: true, only: true, hint: 'How many times as much it becomes' },
+  { key: 'rise.speed', group: 'Swelling', name: 'Reaction', unit: '1/s', min: 0.05, max: 5, log: true, only: true, hint: 'How much of it turns into foam each second. 0.6: most of it within 4 s' },
+  { key: 'rise.settle', group: 'Swelling', name: 'Sinking down', unit: '1/s', min: 0.001, max: 1, log: true, only: true, hint: 'How much of the gas leaves each second. 0.04: most of it within a minute' },
+  { key: 'rise.rest', group: 'Swelling', name: 'What stays', unit: '', min: 0, max: 1, only: true, hint: 'How much of the gas never leaves. 1: it does not sink down' },
+  { key: 'stripe.color', group: 'Stripes', name: 'Stripe colour', type: 'css', only: true, hint: 'The second colour, between the foam' },
+  { key: 'stripe.cover', group: 'Stripes', name: 'Stripe strength', unit: '', min: 0, max: 1, only: true, hint: '0 has no stripes' },
+  { key: 'stripe.every', group: 'Stripes', name: 'Stripe every', unit: 'l', min: 0.5, max: 200, log: true, only: true, hint: 'Litres poured from one stripe to the next, before they swell' },
   { key: 'splash', group: 'Foam and spray', name: 'Splashing', unit: '× water', min: 0, max: 2, water: true, hint: 'How much it sprays' },
   { key: 'jet.speed', group: 'Hose and bucket', name: 'Stream speed', unit: '× water', min: 0.2, max: 1.5, water: true, hint: 'How fast it leaves the hose' },
   { key: 'jet.spread', group: 'Hose and bucket', name: 'Stream spread', unit: '× water', min: 0, max: 3, water: true, hint: 'How far the stream fans out' },
@@ -32,7 +40,8 @@ export const PARAMS = [
 ];
 const BY = new Map(PARAMS.map((p) => [p.key, p]));
 
-export const paramsOf = (liquid) => (liquid.id === 'water' ? PARAMS.filter((p) => p.water) : PARAMS);
+const has = (l, p) => (l.id === 'water' ? p.water : !p.only || p.key.split('.')[0] in l);
+export const paramsOf = (liquid) => PARAMS.filter((p) => has(liquid, p));
 export const read = (liquid, key) => key.split('.').reduce((o, k) => o[k], liquid);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -40,6 +49,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function wrong(liquid, key, value) {
   const p = BY.get(key), all = paramsOf(liquid);
   if (!p) return `there is no setting "${key}". Settings: ${all.map((q) => q.key).join(', ')}`;
+  if (!all.includes(p) && liquid.id !== 'water') return `${liquid.id} does not swell, so ${key} does nothing`;
   if (!all.includes(p)) return `${key} does nothing for plain water, which each room and the solver set. It has: ${all.map((q) => q.key).join(', ')}`;
   if (p.type === 'css') return /^#[0-9a-f]{6}$/i.test(value) ? null : `${key} is a colour like #6b4a2c, not ${JSON.stringify(value)}`;
   if (p.type === 'light') {

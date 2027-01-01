@@ -131,8 +131,8 @@ export class Pipeline {
           #endif
           vec2 suv = gl_FragCoord.xy / uRes, fuv = floodUV(vP.xz); vec4 w = texture2D(uWater, fuv), ax = texture2D(uAux, fuv);
           if (w.w < .0006) discard;
-          #ifdef LATHER                                // its edge is ragged
-          if (w.w < .022 * min(uLather, 1.) * (vnoise(vP.xz * 9.) * .7 + vnoise(vP.xz * 31.) * .3)) discard;
+          #ifdef LATHER                                // its edge is ragged, but for what has stripes
+          if (uStripe.a <= 0. && w.w < .022 * min(uLather, 1.) * (vnoise(vP.xz * 9.) * .7 + vnoise(vP.xz * 31.) * .3)) discard;
           #endif
           vec3 V = uCam - vP; float dist = length(V); V /= dist;
           vec2 g = w.xy / (1. + dist * .06); vec3 n = normalize(vec3(-g.x, 1., -g.y));
@@ -187,9 +187,16 @@ export class Pipeline {
           #ifdef LATHER
           if (!below) {
             vec3 ln = normalize(vec3(-w.x, 1., -w.y)), t = turns();
-            float cell = mix(foamTex((vP.xz - fl * t.x) * 3.5), foamTex((vP.xz - fl * t.y) * 3.5), t.z);
-            float fine = smoothstep(5., 1., dist), dent = heapsAt(vP.xz, fl);
-            vec3 lit = latherLit(ln, sun, uAmb) * mix(.84, 1.06, smoothstep(.25, .7, dent)) * (1. - .24 * fine * smoothstep(.2, .7, cell));
+            float wet = step(.001, uStripe.a), many = mix(3.5, 8., wet);   // with stripes: fresh, wet and with finer bubbles
+            float cell = mix(foamTex((vP.xz - fl * t.x) * many), foamTex((vP.xz - fl * t.y) * many), t.z);
+            float fine = smoothstep(5., 1., dist) * mix(1., ln.y * ln.y * ln.y, wet), dent = heapsAt(vP.xz, fl);
+            vec3 lit = latherLit(ln, sun, uAmb) * mix(.84, 1.06, smoothstep(.25, .7, dent)) * (1. - mix(.24, .2, wet) * fine * smoothstep(.2, .7, cell));
+            float band = wavy(texture2D(uFlow, fuv).a, vP.xz), fat = fwidth(band);
+            if (wet > 0.) {
+              lit *= striped(band, fat);
+              float gl = pow(max(dot(ln, normalize(V + SUN_L)), 0.), 60.), rim = pow(1. - max(dot(ln, V), 0.), 4.);
+              lit += uSunColor * sun * gl * .09 + vec3(.68, .72, .72) * uAmb * (rim * .22 + .1 * pow(max(ln.y, 0.), 30.) * gl);
+            }
             col = mix(col, lit, min(uLather, 1.) * smoothstep(.001, .02, w.w));
           }
           #endif

@@ -87,6 +87,25 @@ export class WaterGPU {
           vec2 q = PLAN(vUv), fl = texture2D(uFlow, vUv).xy; const vec2 e = vec2(.012, 0.);
           float up = .09 * min(uLather, 1.) * smoothstep(0., .15, h), l0 = heapsAt(q, fl);
           g += up * vec2(heapsAt(q + e.xy, fl) - l0, heapsAt(q + e.yx, fl) - l0) / e.x; r.x += up * l0;   // only up: below the level the walls look wet
+          if (uStripe.a > 0.) {
+            vec2 D = 1. / vec2(${DOMAIN.w.toFixed(3)}, ${DOMAIN.d.toFixed(3)});
+            float v0 = texture2D(uFlow, vUv).a, vx = texture2D(uFlow, vUv + e.xy * D).a, vy = texture2D(uFlow, vUv + e.yx * D).a;
+            float wide = .5 / max(length(vec2(vx, vy) - v0) / e.x, 1.);
+            float high = .22 * wide * smoothstep(.03, .09, wide) * smoothstep(0., .12, h), r0 = ropes(v0, q);
+            g += high * vec2(ropes(vx, q + e.xy) - r0, ropes(vy, q + e.yx) - r0) / e.x; r.x += high * r0;
+            // Its rim, smoother than the cells it is counted in, and round down to the floor. What stands higher is a wall.
+            float in4 = 0., deep = 0.;
+            for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+              ivec2 n = clamp(b + ivec2(i-1, j-1), ivec2(0), N - 1);
+              float hn = texelFetch(uExact, n, 0).y; deep = max(deep, hn);
+              if (hn > .004 || texelFetch(uFlow, n, 0).z > max(r.x - .01, bc + .06)) in4 += wx[i] * wy[j];
+            }
+            if (bc < r.x + .06) {                      // not in a wall, which would be covered up to its top
+            h = in4 < .18 ? 0. : max(h, deep * min(in4, .5));
+            r.x = mix(bc + .01, max(r.x, bc + .01), sqrt(smoothstep(.18, .9, in4)));   // above the unevenness of the floor
+            g *= mix(.25, 1., smoothstep(.45, 1., in4));   // the steps of the cells would show as dents
+            }
+          }
           #endif
           gl_FragColor = vec4(clamp(g, -6., 6.), r.x + texture2D(uState, vUv).r, h);
         }` });
@@ -131,7 +150,7 @@ export class WaterGPU {
   tint() {
     const { filling } = this.sim, { on, stained } = filling; U.uMixed.value = on ? 1 : 0; U.uStained.value = stained ? 1 : 0; U.uLather.value = 0;
     if (on) {
-      const { sigma, cloud, body, calm, scatter, own, froth, lather } = filling.look(); U.uLather.value = lather;
+      const { sigma, cloud, body, calm, scatter, own, froth, lather, stripe } = filling.look(); U.uLather.value = lather; U.uStripe.value.set(...stripe);
       U.uLiqA.value.set(...sigma, cloud); U.uLiqB.value.set(...body, calm); U.uLiqC.value.set(...scatter, own); U.uLiqF.value.set(...froth);
       // The ripples get a shader of their own too. One with a switch will not do: the noise in it comes out different
       // after the smallest change to it, and with it all the light under water.

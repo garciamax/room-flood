@@ -16,7 +16,7 @@ const spread = (a) => { const m = mean(a); return a.length > 1 ? a.reduce((p, q)
 const middle = (runs, k) => { const l = runs.map((r) => r.summary.numbers[k]).filter((v) => v !== null); return l.length * 2 > runs.length ? { mean: mean(l), var: spread(l) / l.length } : null; };
 
 // A difference smaller than this is nothing a person would see, however sure it is.
-const LEAST = [[/wet area|foam/, 0.1], [/depth/, 0.05], [/motion/, 1], [/after/, 0.15], [/roughness|drifts|fastest/, 0.02], [/under/, 1], [/tilt/, 1]];
+const LEAST = [[/wet area|foam/, 0.1], [/depth|highest/, 0.05], [/litres/, 1], [/motion/, 1], [/after/, 0.15], [/roughness|drifts|fastest/, 0.02], [/under/, 1], [/tilt/, 1]];
 const usual = (k) => LEAST.find(([name]) => name.test(k))[1];
 
 // [name, before, now, what to make of it]. was: runs with the settings of src/liquids.js, or null.

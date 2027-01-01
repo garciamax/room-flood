@@ -42,7 +42,7 @@ export class WaterSim {
     this.disp = new Float32Array(N);
     this.dispNew = new Float32Array(N);
     this.texA = new Float32Array(N * 4);          // surface, depth, foam, wet line
-    this.texB = new Float32Array(N * 4);          // velocity x,z, bed height, -
+    this.texB = new Float32Array(N * 4);          // velocity x,z, bed height, stripes
     this.texC = new Float32Array(N * 4);          // texA for the insides of baths and sinks
     this.flag = new Uint8Array(N);
     this.cup = new Uint8Array(N);                 // number of the vessel over a cell, from 1
@@ -132,7 +132,7 @@ export class WaterSim {
 
   addWater(x, z, vol, vx = 0, vz = 0, foam = 0) {
     if (this.level > FLOOD.max) return;
-    foam *= this.filling.fizz;
+    const { rise } = this.filling; foam *= this.filling.fizz; if (rise) rise.pour(vol);
     let c = this.cell(x, z);
     if (this.b[c] > 1.5) {                         // runs off tall furniture
       const s = SOLIDS.find((o) => o.shed && over(o, x, z)); if (s) c = this.cell(s.shed.x ?? x, s.shed.z ?? z);
@@ -146,8 +146,9 @@ export class WaterSim {
       const n = ii + jj * NX;
       const t = (di ? 0.25 : 0.5) * (dj ? 0.25 : 0.5);
       const to = off || this.b[n] > this.b[c] + 0.1 ? c : n;
-      if (to !== n) { this.h[c] += (vol * t) / AREA; continue; }
+      if (to !== n) { const d = (vol * t) / AREA; if (rise) rise.add(c, d); this.h[c] += d; continue; }
       const add = (vol * t) / AREA, mix = add / (this.h[n] + add + 1e-6);
+      if (rise) rise.add(n, add);
       this.h[n] += add;
       this.foam[n] = Math.min(1.5, this.foam[n] + foam * t);
       const a = ii + jj * (NX + 1);
@@ -250,16 +251,17 @@ export class WaterSim {
     this.smooth(dt);
     const { b, h, u, w, qx, qz, k } = this, S = NX + 1, a = (G * dt) / DX, vmax = (0.45 * DX) / dt, gap = DOOR.lift ? this.door * DOOR.lift : 1e9;
     const { other, hold } = this.filling, slow = other ? this.filling.vis : 1.2e-5, stiff = other ? dt * hold : 0;
-    const { iDoor } = this;
+    const { iDoor } = this, { rise } = this.filling;
     // What the water between two cells does: their beds and surfaces, the depth it runs into on either side, its speed.
-    const face = (bL, bR, hL, hR, v) => {
+    // part: how much of the slope goes this way. It is 1 but for what swells.
+    const face = (bL, bR, hL, hR, v, part) => {
       const bm = bL > bR ? bL : bR, eL = bL + hL, eR = bR + hR;
       v -= a * ((eR > bm ? eR : bm) - (eL > bm ? eL : bm));
       const up = v > 0 ? eL - bm : eR - bm;
       if (up <= 0) return 0;
       if (up < 0.0016 && (v > 0 ? hR : hL) < 0.0003) return 0;   // surface tension holds thin edges
       if (stiff > 0) {                              // it only gives way to a push it cannot hold
-        const s = stiff / (up + 0.002); if (v > s) v -= s; else if (v < -s) v += s; else return 0;
+        const s = (stiff / (up + 0.002)) * part; if (v > s) v -= s; else if (v < -s) v += s; else return 0;
       }
       const av = v < 0 ? -v : v;
       v /= 1 + dt * (0.06 + (0.005 * av) / (up + 0.002) + slow / (up * up + 1e-6));
@@ -271,7 +273,7 @@ export class WaterSim {
         R++; o++; const bR = b[R], hR = h[R];
         if (hL + hR === 0 || (i === iDoor && shut)) u[o] = qx[o] = 0;
         else {
-          const v = (u[o] = face(bL, bR, hL, hR, u[o]));   // not rounded, unlike what u keeps
+          const v = (u[o] = face(bL, bR, hL, hR, u[o], rise ? rise.share(R - 1, R, NX) : 1));   // not rounded, unlike what u keeps
           if (v === 0) qx[o] = 0;
           else {
             const bm = bL > bR ? bL : bR, d = v > 0 ? bL + hL - bm : bR + hR - bm;
@@ -284,7 +286,7 @@ export class WaterSim {
     for (let R = NX; R < N; R++) {
       const L = R - NX, hL = h[L], hR = h[R];
       if (hL + hR === 0) { w[R] = qz[R] = 0; continue; }
-      const bL = b[L], bR = b[R]; const v = (w[R] = face(bL, bR, hL, hR, w[R]));
+      const bL = b[L], bR = b[R]; const v = (w[R] = face(bL, bR, hL, hR, w[R], rise ? rise.share(L, R, 1) : 1));
       if (v === 0) { qz[R] = 0; continue; }
       const bm = bL > bR ? bL : bR;
       qz[R] = v * (v > 0 ? bL + hL - bm : bR + hR - bm);
@@ -295,6 +297,7 @@ export class WaterSim {
       const out = (qx[o + 1] > 0 ? qx[o + 1] : 0) - (qx[o] < 0 ? qx[o] : 0) + (qz[c + NX] > 0 ? qz[c + NX] : 0) - (qz[c] < 0 ? qz[c] : 0);
       k[c] = out * r > h[c] ? h[c] / (out * r) : 1;
     }
+    if (rise) rise.carry(r);
     for (let j = 0; j < NZ; j++) for (let i = 1; i < NX; i++) {
       const o = i + j * S; let q = qx[o]; if (q === 0) continue;
       const R = i + j * NX; q *= r * (q > 0 ? k[R - 1] : k[R]); h[R - 1] -= q; h[R] += q;
@@ -326,13 +329,18 @@ export class WaterSim {
 
   step(dt) {
     if (this.door > 0.01) { if (this.level < FLOOD.door) this.fillCorridor(FLOOD.rate * dt); } else this.fillCorridor(1.2 * dt);
-    this.drained = this.drain > 0 ? this.runDrain(dt) : 0;
+    const { rise } = this.filling; if (rise) rise.before();
+    this.drained = this.drain > 0 ? this.runDrain(dt) : 0; if (rise) rise.after();
     this.advect(dt);
     const n = Math.max(1, Math.ceil(dt / SUB));
     this.filling.use();
     for (let s = 0; s < n; s++) this.substep(dt / n);
+    if (this.filling.rise) this.grow(dt);
     this.analyse(dt); this.filling.step(dt);
   }
+
+  // A liquid that turns into foam by itself; see swelling.js.
+  grow(dt) { this.filling.rise.grow(dt); }
 
   // Foam, wet line, spray sites and level statistics.
   analyse(dt) {
@@ -369,6 +377,7 @@ export class WaterSim {
   pack() {
     const { b, u, w, texA, texB } = this, S = NX + 1;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const c = i + j * NX, q = c * 4, o = i + j * S; texB[q] = (u[o] + u[o + 1]) / 2; texB[q + 1] = (w[c] + w[c + NX]) / 2; texB[q + 2] = b[c]; texB[q + 3] = 0; }
+    if (this.filling.rise) this.filling.rise.show(texB);
     this.layer(texA, 0, NX, 0, NZ, false);
     for (const { B, box, cells, sunk, wet } of this.cups) {
       this.layer(this.texC, ...box, true);

@@ -27,7 +27,7 @@ export class Recorder {
     const counted = (name) => this.wrap(sim, name, (was) => (...a) => {
       const before = this.total(); was(...a); this.due += this.total() - before;
     });
-    counted('fillCorridor'); counted('applyDisplacement');
+    counted('fillCorridor'); counted('applyDisplacement'); counted('grow');
     this.wrap(sim, 'addWater', (was) => (x, z, vol, ...rest) => {
       const full = sim.level > FLOOD.max; was(x, z, vol, ...rest);
       if (!full) { this.due += vol; this.came += vol; this.at ??= [x, z]; }
@@ -64,20 +64,20 @@ export class Recorder {
 
   row() {
     const { sim } = this, { h, u, w, b, foam, iDoor, filling: { dens } } = sim, far = [];
-    let area = 0, vol = 0, energy = 0, froth = 0, rough = 0, n = 0, fast = 0, bad = 0;
+    let area = 0, vol = 0, energy = 0, froth = 0, rough = 0, n = 0, fast = 0, bad = 0, high = 0;
     for (let c = NX; c < h.length - NX; c++) {
       if (!Number.isFinite(h[c])) { bad++; continue; }
       const i = c % NX, d = h[c]; if (i < 1 || i >= iDoor - 1 || d <= 0) continue; vol += d;
       if (d < WET) continue;
       const j = (c / NX) | 0, o = i + j * S, vx = (u[o] + u[o + 1]) / 2, vz = (w[c] + w[c + NX]) / 2, v2 = vx * vx + vz * vz;
-      area++; energy += 500 * dens * d * v2; fast = Math.max(fast, v2); froth += Math.min(1, foam[c]);
+      high = Math.max(high, d); area++; energy += 500 * dens * d * v2; fast = Math.max(fast, v2); froth += Math.min(1, foam[c]);
       if (this.at) far.push(Math.hypot(DOMAIN.x + (i + 0.5) * DX - this.at[0], DOMAIN.z + (j + 0.5) * DX - this.at[1]));
       for (const m of [c + 1, c + NX]) if (h[m] > WET) { rough += Math.abs(b[c] + d - b[m] - h[m]); n++; }
     }
     // Against what is in the room, without the reservoir behind the door.
     const there = this.total(), amount = Math.max(this.came, vol * AREA, 0.01);
     return {
-      t: this.t, area: area * AREA, litres: vol * AREA * 1000, depth: area ? (vol / area) * 100 : 0,
+      t: this.t, area: area * AREA, litres: vol * AREA * 1000, depth: area ? (vol / area) * 100 : 0, high: high * 100,
       energy: energy * AREA, speed: Math.sqrt(fast), foam: froth * AREA, rough: n ? (rough / n) * 100 : 0,
       // Nearly the farthest: a single thrown drop does not count.
       reach: far.length ? far.sort((p, q) => p - q)[Math.floor(far.length * 0.95)] : 0,
@@ -120,6 +120,7 @@ export function summary(rows, k = 0) {
   const end = rows.at(-1), late = rows.filter((r) => r.t > end.t - 2), all = (f) => rows.map(f), warn = [];
   const out = {
     'wet area, m2': end.area, [`reaches ${REACH} m after, s`]: rows.find((r) => r.reach >= REACH)?.t ?? null, 'depth, cm': end.depth,
+    'litres at most': most(all((r) => r.litres)), 'litres at the end': end.litres, 'highest at most, cm': most(all((r) => r.high)), 'highest at the end, cm': end.high,
     'motion at most, J': most(all((r) => r.energy)), 'motion at the end, J': mean(late.map((r) => r.energy)),
     'foam at most, m2': most(all((r) => r.foam)), 'foam at the end, m2': end.foam, 'roughness, cm': mean(all((r) => r.rough)),
   };

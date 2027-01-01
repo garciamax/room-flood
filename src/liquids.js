@@ -21,6 +21,10 @@
 //            heaped and dull in the colour of froth, so earth and snow have it too
 //   splash   how much it sprays, 1 is like water
 //   jet      what it does to the stream: speed, spread, size of the drops and mist, each times this
+// Only for what turns into foam after it was poured; see swelling.js
+//   rise     times: how many times as much it becomes. speed: how much of it turns each second. settle: how much of
+//            the gas leaves each second, until only rest of it is there, 0 to 1
+//   stripe   colour as in CSS, how well it covers, and how many litres are poured from one stripe to the next
 // What it leaves
 //   stain    colour as in CSS and how well it covers, 0 to 1. Water washes it off
 const WATER_JET = { speed: 1, spread: 1, size: 1, mist: 1 };
@@ -94,6 +98,14 @@ export const LIQUIDS = [
     absorb: [0.3, 0.2, 0.15], cloud: 90, body: [0.86, 0.9, 0.93], froth: [1.05, 1.06, 1.08], calm: 1,
     visc: 0.004, hold: 0.4, dens: 0.08, grip: 0.6, loose: 0, fizz: 1, fade: 0.05, lather: 1.2, splash: 0.05,
     jet: { speed: 0.6, spread: 0.6, size: 2.2, mist: 0.1 }, stain: { color: '#eef2f4', cover: 0.15 },
+  },
+  {
+    // Elephant toothpaste: peroxide, soap and something that sets it off. A splash of it becomes a hill of hot foam.
+    id: 'toothpaste', name: 'Toothpaste', swatch: '#ff5a36',
+    absorb: [0.3, 0.3, 0.3], cloud: 120, body: [0.93, 0.86, 0.83], froth: [1.05, 1.0, 0.97], calm: 1,
+    visc: 0.006, hold: 0.6, dens: 0.15, grip: 1.5, loose: 0, fizz: 1, fade: 0.05, lather: 1.2, splash: 0.1,
+    rise: { times: 18, speed: 0.6, settle: 0.04, rest: 0.25 }, stripe: { color: '#f0421c', cover: 0.9, every: 22 },
+    jet: { speed: 0.7, spread: 0.5, size: 1.8, mist: 0.1 }, stain: { color: '#ef6a48', cover: 0.3 },
   },
   {
     // Loose garden soil. Dull like foam, in brown: it lies where it lands, and people walk on top of it.

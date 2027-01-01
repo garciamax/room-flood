@@ -11,7 +11,7 @@ const L = new THREE.Vector3(...SUN).normalize();
 export const U = {
   uWater: { value: null },                 // hi-res: gradient.xy, surface, depth
   uAux: { value: null },                   // sim-res: surface, depth, foam, wet line
-  uFlow: { value: null },                  // sim-res: velocity.xy
+  uFlow: { value: null },                  // sim-res: velocity.xy, bed height, stripes
   uWater2: { value: null }, uAux2: { value: null },   // the same two for the insides of baths and sinks
   uCaustic: { value: null },
   uSunShadow: { value: new THREE.Matrix4() },
@@ -24,6 +24,7 @@ export const U = {
   uMixed: { value: 0 }, uStained: { value: 0 }, uStain: { value: null },
   uLiqA: { value: new THREE.Vector4() }, uLiqB: { value: new THREE.Vector4() }, uLiqC: { value: new THREE.Vector4() }, uLiqF: { value: new THREE.Vector3() },
   uLather: { value: 0 },                   // how much of the liquid is foam all through; see LATHER
+  uStripe: { value: new THREE.Vector4() },  // the second colour of that foam, and how well it covers
 };
 const CLEAN = { colour: { value: new THREE.Vector4(0, 0, 0, 0) }, line: { value: new THREE.Vector4(0, 0, 0, 0) } };
 
@@ -73,10 +74,22 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 // The pattern goes with the flow, in two turns that fade into each other, and rests when the foam does.
 export const LATHER = /* glsl */`
 #ifdef LATHER
-uniform float uLather;
+uniform float uLather; uniform vec4 uStripe;
 float heaps(vec2 p){ return vnoise(p * 3.) * .62 + vnoise(p * 7. + 7.) * .3 + vnoise(p * 19. + 19.) * .08; }
 vec3 turns(){ vec2 t = fract(uTime * .8 + vec2(0., .5)); return vec3(t * .5, abs(t.x * 2. - 1.)); }
 float heapsAt(vec2 p, vec2 flow){ vec3 t = turns(); return mix(heaps(p - flow * t.x), heaps(p - flow * t.y), t.z); }
+// The stripes, from their number at this spot: that runs on smoothly, so they stay sharp however much it blurs.
+// w: how much of one a pixel covers.
+float wavy(float ring, vec2 p){ return ring + (heaps(p * 1.3) - .5) * .5; }
+vec3 striped(float v, float w){
+  float t = abs(fract(v) * 2. - 1.);
+  float s = mix(smoothstep(.5 - w - .03, .5 + w + .03, t), .5, smoothstep(.35, .9, w));
+  return mix(vec3(1.), uStripe.rgb / max(uLiqF, .01), s * uStripe.a);
+}
+// Each stripe is a rope of foam, round on top. wide: metres from one to the next.
+float ropes(float ring, vec2 p){
+  float t = abs(fract(wavy(ring, p) * 2. + .5) * 2. - 1.); return sqrt(max(0., 1. - t * t * .85));
+}
 // Light on it. It shines through a little, so what faces away from the sun is not black.
 vec3 latherLit(vec3 n, float sun, float amb){
   vec3 sky = vec3(.68, .72, .72) * SHADE * amb * 1.15 * (.6 + .4 * n.y + .16 * n.x - .16 * n.z);

@@ -7,6 +7,7 @@
 // ceiling on sheets of their own. They are packed as layers of one texture; see LAYER.
 import * as THREE from 'three';
 import { ROOM, WELL, WINDOW, LIGHT, DX, NX, NZ, LIQUID, LIQUIDS, clamp } from './config.js';
+import { Swelling } from './swelling.js';
 
 const N = NX * NZ, BANK = 0.0004, FILM = 0.0015, FADE = 0.5;
 const SAME = 0.003;                              // closer than this, the screen shows no difference
@@ -26,10 +27,16 @@ export function refresh() { LIQUIDS.forEach((l, k) => STAIN[k].set(stainOf(l)));
 export const OWN = {
   sigma: LIGHT.sigma ?? [0.42, 0.13, 0.11], scatter: LIGHT.scatter ?? [0.05, 0.115, 0.105],
   cloud: 0, body: [0, 0, 0], calm: 0, froth: LIQUID.white, lather: 0, own: 1,
+  stripe: [0, 0, 0, 0],
+};
+// The colour of its stripes, and how well they cover.
+const stripeOf = (l) => {
+  if (!l.stripe) return OWN.stripe; const { r, g, b } = new THREE.Color(l.stripe.color);
+  return [r, g, b, l.stripe.cover];
 };
 const lookOf = (k) => {
   if (!k) return OWN; const { absorb: sigma, cloud, body, calm, froth, lather } = LIQUIDS[k];
-  return { sigma, cloud, body, calm, froth, lather, scatter: [0, 0, 0], own: 0 };
+  return { sigma, cloud, body, calm, froth, lather, scatter: [0, 0, 0], own: 0, stripe: stripeOf(LIQUIDS[k]) };
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 // What spans a thousandfold goes by powers, or it would all happen in the first moment.
@@ -37,6 +44,7 @@ const power = (a, b, t) => Math.exp(lerp(Math.log(Math.max(a, 0.02)), Math.log(M
 function between(a, b, t) {
   const p = a.cloud * (1 - t), q = b.cloud * t, each = (f, k) => a[k].map((v, i) => f(v, b[k][i], t));
   return {
+    stripe: each(lerp, 'stripe'),
     sigma: each(power, 'sigma'), scatter: each(lerp, 'scatter'), froth: each(lerp, 'froth'), cloud: power(a.cloud, b.cloud, t),
     body: a.body.map((v, i) => (v * p + b.body[i] * q) / Math.max(1e-6, p + q)), calm: lerp(a.calm, b.calm, t), lather: lerp(a.lather, b.lather, t), own: lerp(a.own, b.own, t),
   };
@@ -58,13 +66,14 @@ export class Filling {
     this.fizz = own ? LIQUID.fizz : l.fizz; this.dens = own ? 1 : l.dens; this.grip = own ? 0 : l.grip;
     this.lather = own ? 0 : l.lather;
     this.loose = own ? 0 : l.loose;                // above 0: grains, not a liquid
+    this.rise = own || !l.rise ? null : (this.swelling ??= new Swelling(this.sim)).with(l);
     // How hard it pushes, brakes and carries next to water: less if it is lighter, never more.
     this.heft = Math.min(1, this.dens);
   }
 
   pick(k) {
     if (k === this.now) return;
-    this.from = this.look(); this.t = 0; this.now = k; this.use(); this.runs = []; if (this.mark[3] > 0) this.start();
+    this.from = this.look(); this.t = 0; this.now = k; this.swelling?.clear(); this.use(); this.runs = []; if (this.mark[3] > 0) this.start();
   }
 
   // Another liquid is here, or the last of it is still fading.
@@ -73,7 +82,7 @@ export class Filling {
   look() { const to = lookOf(this.now); return this.t < 1 ? between(this.from, to, this.t) : to; }
 
   // The liquid stays the same, the room is clean again.
-  reset() { this.wipe(); if (this.mark[3] > 0) this.start(); }
+  reset() { this.swelling?.clear(); this.wipe(); if (this.mark[3] > 0) this.start(); }
 
   wipe() {
     if (!this.stained) return; this.stained = false; this.runs = [];

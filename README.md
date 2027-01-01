@@ -19,7 +19,7 @@ There are twenty places: a sunny living room, a kitchen where the tap has blown 
 | Open or close a tap you placed | E while looking at it | tap it; with the tap in hand this goes from full to half, a fifth and off |
 | Open it further or less | Shift + wheel, or - and = | as above |
 | Take it off again | X while looking at it | Tap, look at it, then the round button |
-| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey, oil, foam, earth or snow | Q for the next, Shift+Q for the one before | row under the top bar |
+| The liquid in the room, all of it at once: water, slime, beer, mud, blue paint, cola, tea, milk, honey, oil, foam, toothpaste, earth or snow | Q for the next, Shift+Q for the one before | row under the top bar |
 | Flood door (or sluice gate), burst pipe, floor drain on or off | F, P, G, or E while looking at one | top bar, or tap it |
 | Slow motion, reset | T, R | top bar |
 | In the kids room and the toy store: start or stop the train | E while looking at the engine | tap it |
@@ -57,6 +57,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/water-sim.js`: shallow-water solver (CPU, 5 cm grid; a big room can ask for a larger area with coarser cells, GRID in its layout), the source of truth for depth and flow
 - `src/liquids.js`: the settings of every liquid: colour, cloudiness, foam, thickness, weight, stains
 - `src/filling.js`: which liquid fills the room, how one turns into the next, and the stains they leave on floor, walls and things
+- `src/swelling.js`: elephant toothpaste: what was poured swells to many times as much, carries its stripes along and sinks down again
 - `src/coat.js`: draws those stains on things
 - `src/water-gpu.js`: fine ripples, surface normals and caustics
 - `src/pipeline.js`: rendering (reflection, refraction, underwater, droplets, bloom)

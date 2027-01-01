@@ -44,4 +44,6 @@ const SCENES = {
 const recorder = new Recorder({ sim, phys, drops: game.drops }); SCENES[scene](recorder);
 // The first second is left out: until then the machine is still compiling the code.
 const { rows } = recorder; recorder.steps.splice(0, 60);
-console.log(JSON.stringify({ rows, pace: recorder.pace(), summary: summary(rows) })); process.exit(0);
+// Leaves only once all of it is written: a long run is more than a pipe takes at once.
+const said = JSON.stringify({ rows, pace: recorder.pace(), summary: summary(rows) });
+process.stdout.write(`${said}\n`, () => process.exit(0));

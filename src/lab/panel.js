@@ -17,6 +17,7 @@ const short = (v) => Number(v.toPrecision(3));
 // What the small curves show, from the rows of the recorder.
 const CURVES = [
   ['Wet area', 'm²', (r) => r.area], ['Depth', 'cm', (r) => r.depth], ['Motion', 'J', (r) => r.energy], ['Foam', 'm²', (r) => r.foam],
+  ['Amount', 'l', (r) => r.litres], ['Highest', 'cm', (r) => r.high],
   ['under', '%', (r) => r.things[0]?.under, true], ['speed', 'm/s', (r) => r.things[0]?.speed, true],
 ];
 
