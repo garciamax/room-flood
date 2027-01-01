@@ -98,8 +98,8 @@ export async function liquidLooks(dist, id, saw = () => {}) {
       F.check(p.mean > 0.004 && p.mean < 0.97, `the picture "${name}" is blank (brightness ${p.mean.toFixed(3)})`);
     }
     // The buttons: there whatever the hands hold, and Q goes on to the next.
-    const w = await page.evaluate(`(() => { const box = document.querySelector('#liquids'), S = flood.S, q = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }));
-      T = tool; T.fresh(); S.playing = true; document.querySelector('#hud').hidden = false; for (const i of [0, 1, 3]) { flood.pick(i); if (!box.getClientRects().length) return 'the liquids do not show with tool ' + i; }
+    const w = await page.evaluate(`(() => { const box = document.querySelector('#liquids'), now = document.querySelector('#now'), S = flood.S, q = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }));
+      T = tool; T.fresh(); S.playing = true; document.querySelector('#hud').hidden = false; for (const i of [0, 1, 3]) { flood.pick(i); if (!now.getClientRects().length) return 'the liquid does not show with tool ' + i; }
       box.children[${k}].click(); if (S.liquid !== ${k}) return 'its button does not choose it'; q(); if (S.liquid !== ${(k + 1) % LIQUIDS.length}) return 'Q does not go on to the next'; return T.screen(); })()`);
     F.check(!w, w);
     // The names need room beside the switches, on every width of a computer screen.

@@ -73,7 +73,7 @@ export async function playRoom(dist, room, { seeds = [1, 2], seconds = 14, getMo
         flood.toggle('cell'); tool.go(3); return [at, open, cell.locked]; })()`));
       F.check(at === 'cell', `looking at the cell door, the game sees ${at}`); F.check(Math.abs(open - swing) < 0.1 && shut, `E opens the cell door to ${open.toFixed(2)} of ${swing}, and then it is ${shut ? 'shut' : 'not shut'} again`);
     }
-    { const w = await step('frames', () => page.evaluate('tool.frames()')); F.check(!w, `playing: ${w}`); if (room === 'living') await monitorPicture(page, room); }
+    { const w = await step('frames', () => page.evaluate('tool.frames()')); F.check(!w, `playing: ${w}`); const u = await page.evaluate('tool.menu()'); F.check(!u, `menu: ${u}`); if (room === 'living') await mouseMenu(page, F); if (room === 'living') await monitorPicture(page, room); }
     for (const s of seeds) { const w = await step('random play', () => page.evaluate(`tool.play(${s}, ${seconds})`), `seed ${s}`); F.check(!w, `random play: ${w?.wrong}${w?.at ? ` after ${w.at} s. Last: ${w.last.join(', ')}` : ''}. Again: npm run play ${room} ${s} ${seconds}`); }
     // The stills below are compared with those of a page on which nobody played.
     const left = await step('mark', () => page.evaluate('tool.marked()'));
@@ -147,9 +147,27 @@ export const takePhone = ({ room, phone: { how, plan } }, dist, s = {}) => reuse
   },
 });
 
+// With a real mouse: the game holds it, Tab lets it go, and gives it back.
+async function mouseMenu(page, F) {
+  const held = (on, ms = 2000) => page.until(`!!document.pointerLockElement === ${on}`, ms), open = (on) => page.until(`document.querySelector('#panel').hidden === ${!on}`, 1000);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await page.evaluate('tool.fresh()'); await page.evaluate(`document.querySelector('#cover').style.display = 'none'; flood.S.noLock = false`);
+  await page.click(300, 200); F.check(await held(true), 'a click does not take the mouse into the game');
+  await page.key('Tab', 'down'); F.check(await open(true) && await held(false), 'Tab does not open the menu and let the mouse go');
+  await sleep(450); await page.key('Tab', 'up'); F.check(await open(false) && await held(true), 'letting go of Tab does not go back into the game');
+  await page.key('Tab', 'down'); await page.key('Tab', 'up'); await sleep(100); F.check(await open(true), 'a short Tab does not keep the menu open');
+  for (const [w, h] of [[1280, 800], [1920, 1080], [1040, 700], [800, 500], [720, 480]]) {
+    await page.resize(w, h); const bad = await page.evaluate('tool.screen()'); F.check(!bad, `with the menu open: ${bad}`);
+    fs.mkdirSync(path.join(OUT, 'now'), { recursive: true }); fs.writeFileSync(path.join(OUT, 'now', `menu-open-${w}x${h}.png`), await page.screenshot());
+  }
+  await page.key('Tab', 'down'); await page.key('Tab', 'up'); F.check(await open(false) && await held(true), 'a second Tab does not go back into the game');
+  for (const [w, h] of [[1280, 800], [1040, 700], [720, 480]]) { await page.resize(w, h); const bad = await page.evaluate('tool.screen()'); F.check(!bad, bad); fs.writeFileSync(path.join(OUT, 'now', `menu-shut-${w}x${h}.png`), await page.screenshot()); }
+  await page.evaluate('document.exitPointerLock()'); await held(false); await page.resize(800, 500);
+}
+
 // What the performance monitor looks like over a running room, in .check/now. Pressing it again hides it.
 async function monitorPicture(page, room) {
-  const press = `document.querySelector(document.body.classList.contains('touch') ? '#stats' : '#perf').click()`;
+  const press = `document.querySelector('#perf').click()`;
   await page.evaluate(press);
   // Frames of 20 ms, with a pause after each: only then can the graphics card say how long it took.
   await page.evaluate(`(async () => {
@@ -170,9 +188,20 @@ async function thumbs(page, F, room) {
   const [x, y] = await page.evaluate(`(() => { const r = document.querySelector('#use').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
   up = await page.finger([[x, y]]); await go(0.1); await up(); F.check((await at()).things > d.things, 'the round button does not throw');
   for (const [w, h] of [[390, 780], [360, 640], [780, 390]]) { await page.resize(w, h); const bad = await page.evaluate('flood.player.swim = true, document.querySelector("#dive").hidden = false, tool.screen()'); F.check(!bad, bad);
-    await page.evaluate(`document.querySelector('#stats').click()`);
-    const seen = await page.evaluate(`document.querySelector('#monitor').hidden ? 'Stats does not show the performance monitor' : tool.screen()`);
-    F.check(!seen, seen); await page.evaluate(`document.querySelector('#stats').click()`);
+    // Each of the three buttons opens its part from below, with nothing cut off, and a tap beside it closes it.
+    for (const [open, inside] of [['#now', '#liquids'], ['#flows', '#sources'], ['#menu', '#more']]) {
+      const spot = await page.evaluate(`(() => { const r = document.querySelector('${open}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      await (await page.finger([spot]))(); const on = await page.until(`document.querySelector('${inside}').getClientRects().length > 0`, 1500);
+      F.check(on, `at ${w}x${h} a tap on ${open} does not open ${inside}`); const cut = await page.evaluate('tool.screen()'); F.check(!cut, `with ${inside} open: ${cut}`);
+      const small = await page.evaluate(`[...document.querySelectorAll('#hud button')].filter((b) => b.getClientRects().length && (b.offsetHeight < 44 || b.offsetWidth < 40 || b.scrollWidth > b.clientWidth + 1)).map((b) => b.textContent + ' ' + b.offsetWidth + 'x' + b.offsetHeight)`);
+      F.check(!small.length, `at ${w}x${h} too small for a thumb or its text: ${small.join(', ')}`);
+      if (room === 'living') fs.writeFileSync(path.join(OUT, 'now', `menu-phone-${inside.slice(1)}-${w}x${h}.png`), await page.screenshot());
+      const drops = await at(); await (await page.finger([[w / 2, h * 0.27]]))(); await page.until(`document.querySelector('#panel').hidden`, 1500);
+      F.check(await page.evaluate(`document.querySelector('#panel').hidden`) && (await at()).things === drops.things, `a tap beside ${inside} does not just close it`);
+    }
+    await page.evaluate(`document.querySelector('#perf').click()`);
+    const seen = await page.evaluate(`document.querySelector('#monitor').hidden ? 'Performance does not show the performance monitor' : tool.screen()`);
+    F.check(!seen, seen); await page.evaluate(`document.querySelector('#perf').click()`);
     if (room === 'living') await monitorPicture(page, room); }
 }
 

@@ -147,6 +147,9 @@ export async function openPage(url, { width = 800, height = 500, mobile = false,
       for (const p of points.slice(1)) { await sleep(ms); await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(p) }); }
       return () => send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    return { evaluate, until, resize, screenshot, reload, touchable, finger, errors, close };
+    // A real click and a real key: only these may take the mouse.
+    const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
+    const key = (code, way) => send('Input.dispatchKeyEvent', { type: way === 'down' ? 'rawKeyDown' : 'keyUp', code, key: code, windowsVirtualKeyCode: { Tab: 9 }[code] });
+    return { click, key, evaluate, until, resize, screenshot, reload, touchable, finger, errors, close };
   } catch (e) { await close(); throw e; }
 }

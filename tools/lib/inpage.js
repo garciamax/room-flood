@@ -167,6 +167,22 @@
     const bad = T.screen(); press();
     return bad ?? (box.hidden && info.autoReset ? null : 'I does not turn the performance monitor off');
   };
+  // Everything in the menu, by key and by button.
+  T.menu = () => {
+    const f = window.flood, { S } = f, $ = (s) => document.querySelector(s), panel = $('#panel'), { seams } = f.game; T.fresh(); S.playing = true; S.touch = false;
+    const key = (code, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true })), by = (box, n) => $(box).children[n];
+    const on = (b) => b.getAttribute('aria-pressed') === 'true', seen = (e) => e.getClientRects().length > 0;
+    if (!panel.hidden) return 'it is open from the start'; if (!seen($('#sources')) || !seen($('#now'))) return 'the switches or the liquid do not show';
+    for (const [n, k, id] of [[0, 'KeyF', 'door'], [1, 'KeyK', 'gaps'], [2, 'KeyP', 'pipe'], [3, 'KeyG', 'drain']]) {
+      key(k); if (!S[id] || !on(by('#sources', n))) return `${k} does not turn on ${id}`; by('#sources', n).click(); if (S[id] || on(by('#sources', n))) return `its button does not turn off ${id}`;
+    }
+    key('KeyK'); if (!Object.values(seams.open).every(Boolean)) return 'the leaky door leaves a gap shut';
+    f.reset(); if (S.gaps || on(by('#sources', 1))) return 'a reset leaves the door leaking';
+    key('Tab'); key('Tab', 'keyup'); if (panel.hidden) return 'Tab does not open it'; if (!panel.contains($('#sources'))) return 'the switches are not in it';
+    const l = $('#liquids').children; l[1].click(); if (!on(l[1]) || on(l[0]) || $('#now span').textContent !== l[1].textContent) return 'a liquid cannot be chosen'; l[0].click();
+    by('#more', 0).click(); if (!S.slow) return 'slow motion cannot be turned on'; by('#more', 0).click(); if (panel.hidden) return 'it closes by itself';
+    key('Escape'); if (!panel.hidden) return 'Esc does not close it'; if (panel.contains($('#sources'))) return 'the switches stay in it'; T.fresh(); return null;
+  };
   // Buttons that are cut off or lie on top of each other.
   T.screen = () => {
     const list = [...document.querySelectorAll('#hud button, #touch button, #level, #monitor')].filter((b) => b.getClientRects().length && b.textContent.trim()).map((b) => [b.textContent.trim().slice(0, 20), b.getBoundingClientRect(), getComputedStyle(b).borderRadius === '50%', b.id === 'monitor']);
@@ -222,7 +238,7 @@
   T.play = (s, seconds) => {
     const f = window.flood; T.fresh(s); const rest = f.sim.h.slice(), was = JSON.stringify(T.switches()), log = [], R = (trail.clear(), Math.random), view = document.querySelector('#view');
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code })), { mouse } = T;
-    const acts = [['door', () => key('keydown', 'KeyF'), 2], ['pipe', () => key('keydown', 'KeyP'), 2], ['drain', () => key('keydown', 'KeyG'), 2], ['use', () => key('keydown', 'KeyE'), 2], ['slow', () => key('keydown', 'KeyT'), 1], ['reset', () => key('keydown', 'KeyR'), 0.4],
+    const acts = [['door', () => key('keydown', 'KeyF'), 2], ['gaps', () => key('keydown', 'KeyK'), 2], ['pipe', () => key('keydown', 'KeyP'), 2], ['drain', () => key('keydown', 'KeyG'), 2], ['use', () => key('keydown', 'KeyE'), 2], ['slow', () => key('keydown', 'KeyT'), 1], ['reset', () => key('keydown', 'KeyR'), 0.4],
       ['tool', () => key('keydown', `Digit${1 + ((R() * 6) | 0)}`), 5], ['liquid', () => key('keydown', 'KeyQ'), 3], ['press', () => mouse(view, 'mousedown'), 6], ['release', () => mouse(window, 'mouseup'), 4], ['throw', () => mouse(view, 'mousedown', 2), 2],
       ['put a tap', () => { key('keydown', 'Digit6'); mouse(view, 'mousedown'); mouse(window, 'mouseup'); }, 5],
       ['unscrew', () => key('keydown', 'KeyX'), 1], ['turn the tap', () => key('keydown', R() < 0.6 ? 'Minus' : 'Equal'), 1],
@@ -241,5 +257,5 @@
     f.tick(DT); if (f.view.shown.size) return { wrong: `${f.view.shown.size} taps stay in the picture after a reset` };
     return null;
   };
-  T.switches = () => { const { S } = window.flood; return Object.fromEntries(['pipe', 'door', 'drain', 'slow', ...['train', 'cell'].filter((k) => k in S), ...T.rules.taps].map((k) => [k, S[k]])); };
+  T.switches = () => { const { S } = window.flood; return Object.fromEntries(['pipe', 'door', 'gaps', 'drain', 'slow', ...['train', 'cell'].filter((k) => k in S), ...T.rules.taps].map((k) => [k, S[k]])); };
 })();

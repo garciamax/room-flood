@@ -98,6 +98,7 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/seams.js`: what leaks through the gaps around the shut door: under it, at its sides and over it. Each has a switch of its own, and all are shut at the start. In a room `K` opens all three, the sandbox opens them one by one
 - `src/seams-params.js`: how wide those gaps are and how the spray looks, with range and unit
 - `src/lab/leak-panel.js`: the sandbox for them, `?room=lab&leak`: switches, sliders and how much comes through. `J` opens and closes it. `node tools/lib/leak-panel.mjs` tries the panel in a browser
+- `src/menu.js`: what lies over the picture: tools, the liquid, the switches, and the panel that Tab (or a button on a phone) opens
 - `src/glass.js`: the mirror on the wall
 - `src/opening.js`: where the sun comes in, a window or a street grate
 

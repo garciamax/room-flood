@@ -2,7 +2,6 @@
 // What happens in the room is in game.js.
 import * as THREE from 'three';
 import { ROOM_ID, ROOM_NAME, PIPE, menuURL, NAMES, FIXTURES, PROBE, CELL, LIQUIDS, clamp } from './config.js';
-import { LIQUIDS as MENU } from './liquids.js';
 import { floodify } from './shared.js';
 import { WaterSim } from './water-sim.js';
 import { WaterGPU } from './water-gpu.js';
@@ -13,6 +12,7 @@ import { Sound } from './audio.js';
 import { TOUCH, LITE, GPU, CAN_LIGHTEN, lighten } from './device.js';
 import { Pace } from './pace.js';
 import { Monitor } from './monitor.js';
+import { createMenu } from './menu.js';
 import { touchControls } from './touch.js';
 import { createGame } from './game.js';
 import { coatThings } from './coat.js';
@@ -92,27 +92,17 @@ async function boot() {
   const reset = () => { game.reset(); gpu.clear(); };
 
   // --- interface
-  const TOOLS = ['Hands', 'Hose', 'Splash', 'Toss', 'Bucket', 'Tap'], VERBS = ['Grab', 'Spray', 'Splash', 'Toss', 'Pour', 'Place'],
-    SW = [['F', NAMES.door[0], 'door', NAMES.door[1]], ['P', NAMES.pipe[0], 'pipe', NAMES.pipe[1]], ['G', 'Floor drain', 'drain', 'Drain'], ['T', 'Slow motion', 'slow', 'Slow'], ['R', 'Reset', () => reset(), 'Reset'], ['M', 'Other rooms', () => { location.href = menuURL(); }, 'Rooms'],
-    ['I', 'Performance', () => monitor.toggle(), 'Stats']];
-  const btn = (box, k, label, fn, short = label) => { const b = document.createElement('button'); b.innerHTML = `<kbd>${k}</kbd><span class="long">${label}</span><span class="short">${short}</span>`; b.onclick = () => { fn(); b.blur(); }; box.append(b); return b; };
-  const tb = TOOLS.map((t, i) => btn($('#tools'), i + 1, t, () => pick(i))), sb = SW.map(([k, l, p, s]) => btn($('#switches'), k, l, () => (typeof p === 'string' ? toggle(p) : p()), s));
-  // On a phone the row of switches is full, so there it has a button of its own.
-  sb.at(-1).id = 'perf'; $('#stats').onclick = () => monitor.toggle();
-  const monitor = new Monitor(renderer, $('#monitor'), [sb.at(-1), $('#stats')], () => ({ things: phys.bodies.length, drops: drops.n }));
-  // Always in the order of liquids.js, water first, whatever the room floods with.
-  const menu = MENU.map((m) => LIQUIDS.findIndex((l) => l.id === m.id));
-  const lb = menu.map((i) => {
-    const l = LIQUIDS[i];
-    const b = document.createElement('button'); b.innerHTML = `<i style="background:${l.swatch}"></i><span>${l.name}</span>`;
-    b.setAttribute('aria-label', l.name); b.onclick = () => { fill(i); b.blur(); }; $('#liquids').append(b); return b;
-  });
+  const VERBS = ['Grab', 'Spray', 'Splash', 'Toss', 'Pour', 'Place'];
+  // Back into the game after the panel. Where the browser refuses, the next click does it.
+  const relock = async () => { try { await canvas.requestPointerLock(); } catch { /* the click */ } };
+  const menu = createMenu({ game, reset, lock: relock, rooms: () => { location.href = menuURL(); }, stats: () => monitor.toggle() });
+  const monitor = new Monitor(renderer, $('#monitor'), [menu.perf], () => ({ things: phys.bodies.length, drops: drops.n }));
   const paint = () => {
-    lb.forEach((b, i) => b.setAttribute('aria-pressed', menu[i] === S.liquid));
-    const L = LIQUIDS[S.liquid], plain = L.id === 'water'; bw.color.set(plain ? 0x163842 : L.swatch); bw.metalness = plain ? 0.28 : 0;
-    tb.forEach((b, i) => { b.disabled = !game.usable(i); b.setAttribute('aria-pressed', i === S.tool); });
-    sb.forEach((b, i) => { b.disabled = game.shut(SW[i][2]); }); sb.forEach((b, i) => typeof SW[i][2] === 'string' && b.setAttribute('aria-pressed', S[SW[i][2]])); nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0; };
-  const gate = NAMES.door[1].toLowerCase();
+    menu.paint(); const L = LIQUIDS[S.liquid], plain = L.id === 'water';
+    bw.color.set(plain ? 0x163842 : L.swatch); bw.metalness = plain ? 0.28 : 0;
+    nozzle.visible = S.tool === 1; bucket.visible = S.tool === 4; hudT = 0;
+  };
+  const { gate } = menu;
   let hudT = 0, hover = null;
 
   // --- input
@@ -120,8 +110,8 @@ async function boot() {
   addEventListener('keydown', (e) => {
     if (S.playing && TURN[e.code] && !e.metaKey && !e.ctrlKey) { game.turn(TURN[e.code]); return; }   // held down, it goes on
     if (e.repeat || e.metaKey) return; key[e.code] = true; if (!S.playing) { if (e.code === 'Enter' && !$('#play').hidden) play(); return; }
-    if (e.code === 'KeyQ') fill(menu.at((menu.indexOf(S.liquid) + (e.shiftKey ? -1 : 1)) % menu.length));
-    if (/^Digit[1-6]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
+    if (e.code === 'KeyQ') menu.next(e.shiftKey ? -1 : 1);
+    if (/^Digit[1-6]$/.test(e.code)) pick(+e.code[5] - 1); const m = { KeyF: 'door', KeyK: 'gaps', KeyP: 'pipe', KeyG: 'drain', KeyT: 'slow' }[e.code]; if (m) toggle(m);
     if (e.code === 'KeyX') game.unscrew();
     if (e.code === 'KeyE') { const it = game.looked(); if (it) toggle(it); } if (e.code === 'KeyL' && !$('#slow').hidden) lighten(); if (e.code === 'KeyR') reset(); if (e.code === 'KeyI') monitor.toggle(); if (e.code === 'KeyM') location.href = menuURL(); if (e.code === 'Space') e.preventDefault();
   });
@@ -149,7 +139,7 @@ async function boot() {
 
 
   // --- touch (follows whatever was used last, so a laptop with a touchscreen gets both)
-  const setTouch = (on) => { S.touch = on; document.body.classList.toggle('touch', on); };
+  const setTouch = (on) => { S.touch = on; document.body.classList.toggle('touch', on); menu.place(); };
   addEventListener('pointerdown', (e) => setTouch(e.pointerType !== 'mouse'), true); setTouch(TOUCH);
   touchControls(key, {
     turn: (x, y) => { player.yaw += x; player.pitch = clamp(player.pitch + y, -1.54, 1.54); player.look(); },
