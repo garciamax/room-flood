@@ -199,16 +199,17 @@
   "pipe l/s": 587
  },
  "washroom": {
-  "triangles": 584663,
-  "draw calls": 265,
-  "download MB": 10.7,
-  "walkable m2": 14.6,
+  "triangles": 1009566,
+  "draw calls": 304,
+  "download MB": 10.8,
+  "walkable m2": 14.5,
   "taps run over s": 1,
   "flooded s": 22,
-  "drained s": 27,
+  "drained s": 28,
   "pipe l/s": 146,
   "taps placed": 8,
-  "phone MB": 8.9
+  "leaks l/s": 59,
+  "phone MB": 9
  },
  "hold": {
   "triangles": 1457578,

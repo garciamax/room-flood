@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { BASINS, ROOM } from '../../config.js';
 import { bowl, loft } from '../../basins.js';
-import { lathe, merge } from '../../shapes.js';
+import { merge } from '../../shapes.js';
 import { block, rod, swept, upright } from '../../lean.js';
 import { CISTERN, SHOWER, TAP, TRAP } from './layout.js';
 import { planar } from './parts.js';
@@ -59,26 +59,30 @@ export function addShower(scene, { keep }, M) {
   return { shower: (k) => { knob.rotation.z = k * 1.5; } };
 }
 
-export function addToilet(scene, { keep, slab }, M) {
-  const B = LOO, y = B.rim, [cx, cz] = B.at, end = Math.min(...B.half) - 0.01, [a, b, c, back, top] = CISTERN;
+// Built as if the wall were at z = 0 and the room in front of it, then turned to the wall of the door.
+export function addToilet(scene, G, M) {
+  const [x0, , z0, z1, top] = CISTERN, mid = LOO.at[1], wall = ROOM.x1, back = wall - x0, half = (z1 - z0) / 2;
+  const turn = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(wall, 0, mid);
+  const keep = (mat, ...list) => G.keep(mat, ...list.map((g) => g.applyMatrix4(turn)));
+  const cz = wall - LOO.at[0], B = { ...LOO, at: [0, cz], half: [LOO.half[1], LOO.half[0]] };
+  const y = B.rim, end = Math.min(...B.half) - 0.01;
   const out = [[end, 0.115], [0.11, 0.117], [0.075, 0.128], [0.045, 0.165], [0.022, 0.23], [0.008, 0.31], [0.002, y - 0.03], [0.001, y - 0.008], [0.006, y - 0.001]];
   const [skin, lip] = loft(B, [...out, [0.016, y], [B.wall - 0.008, y], [B.wall - 0.002, y - 0.003], ...inside(B, 18), [end, B.floor]], [out.length - 1], 120);
   keep(M.chinaOut, skin); keep(M.china, lip);
-  keep(M.chinaOut, new RoundedBoxGeometry(0.3, 0.285, cz - 0.1 - back, 4, 0.025).translate(cx, 0.262, (back + cz - 0.1) / 2));
+  keep(M.chinaOut, new RoundedBoxGeometry(0.3, 0.285, cz - 0.1 - back, 4, 0.025).translate(0, 0.262, (back + cz - 0.1) / 2));
   // seat down, lid up
   keep(M.seat, loft(B, [[0.002, y + 0.006], [-0.004, y + 0.012], [-0.002, y + 0.02], [0.012, y + 0.026], [0.04, y + 0.025], [0.056, y + 0.018], [0.058, y + 0.01], [0.05, y + 0.006], [0.002, y + 0.006]], [], 100, true)[0]);
   const lid = loft({ ...B, at: [0, 0] }, [[end, 0], [0.01, 0], [0, 0.005], [0, 0.013], [0.01, 0.018], [end, 0.02]], [], 100)[0];
-  keep(M.seat, lid.rotateX(-Math.PI / 2 - 0.1).rotateY(Math.PI).translate(cx, y + 0.29, cz - 0.265));
-  keep(M.chrome, rod(0.01, [cx - 0.09, y + 0.022, cz - 0.235], [cx + 0.09, y + 0.022, cz - 0.235], 14));
-  // the low wall with the cistern in it, a marble top, and the plate to flush
-  slab(M.navy, a, b, 0, top - 0.03, c, back); slab(M.marbleWhite, a - 0.015, b + 0.015, top - 0.03, top, c, back + 0.015);
-  keep(M.brass, block(cx - 0.12, cx + 0.12, 0.92, 1.07, back, back + 0.008, 0.003));
-  const key = (x, w) => moving(scene, [x, 0.995, back + 0.008], [[M.brass, block(-w, w, -0.055, 0.055, -0.002, 0.005, 0.002)]]);
-  const big = key(cx - 0.035, 0.066); key(cx + 0.073, 0.034);
-  // paper on a brass bar
-  const px = b - 0.1, pz = back + 0.075, py = 0.75;
-  keep(M.brass, rod(0.006, [px - 0.075, py, pz], [px + 0.07, py, pz], 12), rod(0.006, [px - 0.072, py, pz], [px - 0.072, py, back], 12), rod(0.02, [px - 0.072, py, back + 0.006], [px - 0.072, py, back], 20));
-  keep(M.paper, lathe([[0.02, 0], [0.052, 0], [0.053, 0.003], [0.053, 0.097], [0.052, 0.1], [0.02, 0.1], [0.02, 0]], 40).rotateZ(Math.PI / 2).translate(px + 0.05, py - 0.014, pz));
-  keep(M.paper, block(px - 0.049, px + 0.049, py - 0.15, py - 0.01, pz + 0.0515, pz + 0.053, 0.0005));
-  return { toilet: (k) => { big.position.z = back + 0.008 - k * 0.004; } };
+  keep(M.seat, lid.rotateX(-Math.PI / 2 - 0.1).rotateY(Math.PI).translate(0, y + 0.29, cz - 0.265));
+  keep(M.chrome, rod(0.01, [-0.09, y + 0.022, cz - 0.235], [0.09, y + 0.022, cz - 0.235], 14));
+  // the white box with the cistern in it, its lid, and the plate to flush
+  keep(M.seat, block(-half, half, 0, top - 0.034, 0, back, 0.008), block(-half, half, top - 0.03, top, 0, back, 0.006));
+  keep(M.dark, block(-half + 0.006, half - 0.006, top - 0.04, top - 0.02, 0, back - 0.006, 0.001));
+  keep(M.brass, block(-0.12, 0.12, 0.92, 1.07, back, back + 0.008, 0.003));
+  const key = (x, w) => {
+    const g = moving(scene, [x0 - 0.008, 0.995, mid + x], [[M.brass, block(-w, w, -0.055, 0.055, -0.002, 0.005, 0.002)]]);
+    g.rotation.y = -Math.PI / 2; return g;
+  };
+  const big = key(-0.035, 0.066); key(0.073, 0.034);
+  return { toilet: (k) => { big.position.x = x0 - 0.008 + k * 0.004; } };
 }

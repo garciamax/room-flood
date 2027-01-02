@@ -3,7 +3,8 @@ import { DOOR, ROOM, WINDOW } from '../../config.js';
 import { makeKit } from '../../kit.js';
 import { terry } from '../../shapes.js';
 import { addCupboards, addGlass, addMirror, addSpots, addTowels } from './joinery.js';
-import { CISTERN, FRONT } from './layout.js';
+import { addDoorWall } from './doorwall.js';
+import { FRONT, PANE } from './layout.js';
 import { gather } from './parts.js';
 import { blackMarble, blueTiles, floorTiles, ribbedTiles, waveTiles, whiteMarble, whiteTiles } from './textures.js';
 import { addShower, addSink, addToilet } from './water.js';
@@ -27,6 +28,10 @@ export async function build(scene, renderer) {
     brass: metal(0xdba650, 0.24), chrome: metal(0xc9ced6, 0.12), steel: metal(0x8f9bb0, 0.28), paper: std({ color: 0xf7f5f0, roughness: 0.95, side: THREE.DoubleSide }, wet(0.6)),
     glow: std({ color: 0xffffff, emissive: 0xe6efff, emissiveIntensity: 6 }, wet(0)),
   };
+  M.pale = std({ color: 0xe9e8f0, roughness: 0.42 }, wet(0.1));
+  M.frost = std({ color: 0xf4f8ff, emissive: 0xe4eeff, emissiveIntensity: 2.4, roughness: 0.5 }, wet(0));
+  // the frame round it, with some of its light on it
+  M.sash = std({ color: 0xf0f1f6, emissive: 0xdfe8fb, emissiveIntensity: 0.3, roughness: 0.4 }, wet(0.05));
   paint.color.set(0x1a2030); doorPaint.color.set(0x1b3468);
 
   // --- the shell
@@ -34,7 +39,9 @@ export async function build(scene, renderer) {
   slab(M.floor, x0 - T, d.end + T, -T, 0, z0 - T, z1 + T); slab(plaster, x0 - T, x1 + T, h, h + T, z0 - T, z1 + T);
   slab(plaster, x0 - T, x0, 0, h, z0 - T, z1 + T); slab(plaster, x0, x1 + T, 0, h, z1, z1 + T);
   slab(plaster, x0, w.x0, 0, h, z0 - T, z0); slab(plaster, w.x1, x1 + T, 0, h, z0 - T, z0); slab(plaster, w.x0, w.x1, 0, w.y0, z0 - T, z0); slab(plaster, w.x0, w.x1, w.y1, h, z0 - T, z0);
-  slab(plaster, x1, px, 0, h, z0, d.z0); slab(plaster, x1, px, 0, h, d.z1, z1); slab(plaster, x1, px, d.y1, h, d.z0, d.z1);
+  slab(plaster, x1, px, 0, h, z0, d.z0); slab(plaster, x1, px, d.y1, h, d.z0, d.z1);
+  const q = PANE; slab(plaster, x1, px, 0, h, d.z1, q.z0); slab(plaster, x1, px, 0, h, q.z1, z1);
+  slab(plaster, x1, px, 0, q.y0, q.z0, q.z1); slab(plaster, x1, px, q.y1, h, q.z0, q.z1);
   slab(conc, px, d.end + T, 0, h, d.z0 - T, d.z0); slab(conc, px, d.end + T, 0, h, d.z1, d.z1 + T); slab(conc, d.end, d.end + T, 0, h, d.z0, d.z1); slab(conc, px, d.end, d.y1, d.y1 + T, d.z0, d.z1);
 
   // --- tiles: waves over a plain foot on the wall of the sink, blue with a pale strip in the shower
@@ -42,10 +49,9 @@ export async function build(scene, renderer) {
   slab(M.wave, FRONT, x1, foot, h, z1 - t, z1); slab(M.foot, FRONT, x1, 0, foot, z1 - t - 0.004, z1);
   slab(M.blue, x0, FRONT - 0.02, 0, h, z1 - t, z1);
   slab(M.blue, x0, x0 + t, 0, h, -0.05, mid[0]); slab(M.ribbed, x0, x0 + t + 0.004, 0, h, ...mid); slab(M.blue, x0, x0 + t, 0, h, mid[1], z1);
-  for (const [a, b] of [[FRONT, CISTERN[0]], [CISTERN[1], x1]]) slab(M.foot, a, b, 0, foot, z0, z0 + t);
-  slab(M.foot, x1 - t, x1, 0, foot, z0, d.z0 - 0.07); slab(M.foot, x1 - t, x1, 0, foot, d.z1 + 0.07, z1);
+  slab(M.foot, FRONT, x1, 0, foot, z0, z0 + t);
 
-  addGlass(scene, K, G, M); addCupboards(G, M); addTowels(G, M);
+  addGlass(scene, K, G, M); addCupboards(G, M); addTowels(G, M); addDoorWall(scene, K, G, M);
   const glass = addMirror(scene, G, M), turns = { ...addSink(scene, G, M), ...addShower(scene, G, M), ...addToilet(scene, G, M) };
   addSpots(G, M, [[-1.08, 0.45], [-1.08, 1.3], [0.4, -0.6], [0.4, 1], [1.9, -0.6], [1.9, 1], [3.3, -0.6], [3.3, 1]]);
   G.done();

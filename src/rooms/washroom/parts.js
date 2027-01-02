@@ -13,11 +13,13 @@ export function planar(shape) {
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
 }
 
+export const brick = (x0, x1, y0, y1, z0, z1) => planar(
+  new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+
 export function gather(scene) {
   const all = new Map();
   const keep = (mat, ...list) => { if (!all.has(mat)) all.set(mat, []); all.get(mat).push(...list.map(plain)); };
-  const slab = (mat, x0, x1, y0, y1, z0, z1) => keep(mat, planar(
-    new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
+  const slab = (mat, ...sides) => keep(mat, brick(...sides));
   const done = () => { for (const [mat, list] of all) merge(list, mat, scene); };
   return { keep, slab, done };
 }
