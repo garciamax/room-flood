@@ -2,13 +2,13 @@
 //   flood    at rest, where one can walk, taps, flood, drain, reset: one long story, and most of the time
 //   use      pipe, throwing, bucket, standing up from swimming, shoving
 //   leak     the gaps around the shut door
-//   moving   train, bell, ship's wheel, hooks and barred door, only in rooms that have one
+//   moving   train, bell, ship's wheel, hooks, hammocks and barred door, only in rooms that have one
 import path from 'node:path';
 import { ROOT, LAYOUTS } from './util.mjs';
 import { reuse } from './reuse.mjs';
 
 export const PARTS = ['flood', 'use', 'leak', 'moving'];
-export const partsOf = (r) => PARTS.filter((p) => p !== 'moving' || ['TRAIN', 'BELL', 'HELM', 'HOOKS', 'CELL'].some((k) => LAYOUTS[r][k]));
+export const partsOf = (r) => PARTS.filter((p) => p !== 'moving' || ['TRAIN', 'BELL', 'HELM', 'HOOKS', 'SLINGS', 'CELL'].some((k) => LAYOUTS[r][k]));
 
 export const simPart = (r, part, s = {}) => reuse(s, { kind: 'sim', args: [part], tools: ['tools/sim.mjs'], room: r },
   (watch) => simulate(watch, r, part), { good: (d) => !d.fails.length });

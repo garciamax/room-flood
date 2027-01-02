@@ -10,7 +10,7 @@ import { PARAMS, Tweaks, paramsOf, read, wrong } from '../../src/lab/params.js';
 import { SPIGOT, SPIGOT_PARAMS, OUTLET, OUT_DIR, BORE, SpigotTweaks, wrongSpigot } from '../../src/spigot-params.js';
 
 const NEED = ['name', 'ROOM', 'DOOR', 'WINDOW', 'DRAIN', 'STEPS', 'SOLIDS', 'FLOOD', 'LIGHT', 'START', 'LAYOUT', 'TOSS'];
-const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'HELM', 'HOOKS', 'CELL', 'LIQUID', 'GRID'];
+const MAY = ['NAMES', 'PIPE', 'RAMPS', 'BANKS', 'HUNG', 'CUPBOARDS', 'ROCKS', 'HEAPS', 'BASINS', 'FIXTURES', 'DRIPS', 'ROUGH', 'PROBE', 'WELL', 'VAULT', 'SUN', 'TRAIN', 'BELL', 'HELM', 'HOOKS', 'SLINGS', 'CELL', 'LIQUID', 'GRID'];
 // Rows of numbers: how many, and which pairs must run from low to high.
 const ROWS = { STEPS: [5, [0, 1], [2, 3]], RAMPS: [6, [0, 1], [2, 3]], BANKS: [6, [0, 1], [2, 3]], HUNG: [6, [0, 1], [2, 3], [4, 5]], CUPBOARDS: [6, [0, 1], [2, 3], [4, 5]], ROCKS: [4, [0, 1], [2, 3]], HEAPS: [4], DRIPS: [2] };
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
@@ -79,6 +79,18 @@ export function checkRoomData(id) {
       return Math.hypot(u - p[0], y + l[1] - p[1], w - p[2]) < 0.01;
     });
     F.check(on.length === 1, `${where}: ${on.length} things of LAYOUT hang from HOOKS[${i}] at ${p.join(', ')}, it should be one`);
+  }
+  // Things slung between two hooks, in the order of LAYOUT. They hang still only when both ropes pull alike.
+  const slung = L.LAYOUT.filter(([k]) => PROPS[k]?.ends), pairs = L.SLINGS ?? [];
+  F.check(slung.length === pairs.length, `${where}: SLINGS has ${pairs.length} pairs of hooks for ${slung.length} things of LAYOUT that are slung`);
+  for (const [i, hooks] of pairs.entries()) {
+    if (!F.check(hooks?.length === 2 && hooks.every((p) => nums(p, 3) && inside(p[0], p[2]) && p[1] < R.h), `${where}: SLINGS[${i}] must be two points [x,y,z] in the room`) || !slung[i]) continue;
+    const [k, [x, y, z], r] = slung[i]; if (!F.check(Number.isFinite(r), `${where}: ${k} of SLINGS[${i}] can only have a yaw`)) continue;
+    const ropes = PROPS[k].ends.map(([a, b, c], j) => {
+      const u = x + a * Math.cos(r) + c * Math.sin(r), w = z - a * Math.sin(r) + c * Math.cos(r), h = hooks[j];
+      return [Math.hypot(h[0] - u, h[1] - y - b, h[2] - w), h[1] - y - b];
+    });
+    F.check(ropes.every(([l, up]) => l > 0.1 && up > l * 0.3) && Math.abs(ropes[0][0] - ropes[1][0]) < 0.01, `${where}: ${k} of SLINGS[${i}] needs two ropes of the same length that go up to their hooks, they are ${ropes.map(([l]) => l.toFixed(2)).join(' and ')} m`);
   }
   if (L.LIQUID) {
     const { id, tint, body, white, shade, ...rest } = L.LIQUID, three = (v) => v === undefined || (nums(v, 3) && v.every((c) => c >= 0 && c <= 4));
@@ -188,7 +200,7 @@ export function checkTap() {
   return F;
 }
 
-const FIELDS = ['long', 'model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides', 'loop'];
+const FIELDS = ['long', 'model', 'pieces', 'finish', 'make', 'mass', 'rel', 'low', 'shape', 'parts', 'rail', 'moved', 'rides', 'loop', 'ends'];
 function checkProp(F, k, p) {
   const at = `src/props/${k}.js`;
   F.check(p.mass > 0 && p.rel > 0 && (p.low ?? 0) >= 0 && (p.low ?? 0) < 1, `${at}: needs a mass, a rel above 0 and low from 0 to below 1`);
@@ -196,6 +208,7 @@ function checkProp(F, k, p) {
   F.check(!p.shape || ['ball', 'cylinder'].includes(p.shape), `${at}: shape is 'ball' or 'cylinder', or left out for a box`);
   F.check(p.long === undefined || p.long >= 2.2, `${at}: long is for things of 2.2 m and more, its length in metres`);
   F.check(!p.loop || nums(p.loop, 3), `${at}: loop is a place [x,y,z] on it, from its middle`);
+  F.check(!p.ends || (p.ends.length === 2 && p.ends.every((e) => nums(e, 3))), `${at}: ends are two places [x,y,z] on it, from its middle`);
   F.check(!p.parts || (p.parts.length && p.parts.every((r) => nums(r, 6) && r.slice(3).every((v) => v > 0))), `${at}: every row of parts needs x, y, z and three half sizes above 0`);
   F.check(!p.make !== !p.model, `${at}: needs either a model or make(K)`);
   if (p.make) F.check(!model(k), `${at} is built in code, but public/assets/models/${k} has the same name`);

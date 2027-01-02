@@ -14,7 +14,7 @@ globalThis.location = { search: `?room=${room}&lite=0`, href: `http://localhost/
 let s = 7; Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const THREE = await import('three');
-const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, PROBE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, HOOKS, ceilingAt } = await import('../src/config.js');
+const { ROOM, DOOR, DRAIN, START, FLOOD, LAYOUT, TOSS, BASINS, FIXTURES, PIPE, PROBE, HUNG, CUPBOARDS, WELL, DX, NX, NZ, DOMAIN, CELL, HOOKS, SLINGS, ceilingAt } = await import('../src/config.js');
 const { WaterSim } = await import('../src/water-sim.js'), { Physics } = await import('../src/physics.js'), { createGame } = await import('../src/game.js');
 const { PROPS } = await import('../src/props.js'), { inset } = await import('../src/basins.js');
 const SIZES = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/prop-sizes.json'), 'utf8'));
@@ -230,6 +230,33 @@ if (does('moving') && game.hooks) {
   game.reset();
 }
 
+// Hammocks: they hang still, swing when pushed, their ropes never stretch, a person cannot carry them off, the water
+// lifts them, and a reset hangs them back.
+if (does('moving') && game.slings) {
+  const { list } = game.slings, zero = new THREE.Vector3(); let stretch = 0, far = 0;
+  const moved = () => Math.max(...list.map(({ B }) => B.pos.distanceTo(zero.set(...B.home.pos))));
+  const watch = (t) => run(t, () => {
+    for (const { ropes } of list) for (const r of ropes) stretch = Math.max(stretch, r.tie.distanceTo(r.hook) - r.long);
+    far = Math.max(far, moved()); return false;
+  });
+  F.check(list.length === SLINGS.length, `only ${list.length} of ${SLINGS.length} pairs of hooks hold something`);
+  game.reset(); off(); watch(6); F.check(far < 0.06, `left alone, a hammock moves ${far.toFixed(2)} m`);
+  const { B } = list[0]; far = 0; B.rb.applyImpulse({ x: 0, y: 0, z: B.mass * 0.8 }, true); watch(3);
+  F.check(far > 0.08, `a push moves a hammock only ${far.toFixed(2)} m`);
+  F.check(stretch < 0.03, `the rope of a hammock stretches by ${(stretch * 100).toFixed(1)} cm`);
+  // dragged away by hand, and let go
+  game.reset(); off(); const own = player.step, { x: hx, y: hy, z: hz } = B.pos.clone(), to = hz > 0 ? -1 : 1;
+  player.step = () => { camera.position.set(hx, hy + 0.3, hz + to * 2); camera.rotation.set(0, to > 0 ? 0 : Math.PI, 0, 'YXZ'); };
+  player.step(); player.held = B; B.rb.setGravityScale(0, true); stretch = 0; watch(3);
+  F.check(stretch < 0.12, `pulled by hand, the rope of a hammock stretches by ${(stretch * 100).toFixed(0)} cm`);
+  game.drop(); player.step = own; game.reset(); F.check(moved() < 1e-3, 'a reset does not hang the hammocks back');
+  // the water carries them, but no further than the ropes let it
+  const top = FLOOD.max; for (let c = 0; c < sim.h.length; c++) if (c % NX < sim.iDoor && sim.b[c] < 5) sim.h[c] = Math.max(0, top - sim.b[c]);
+  stretch = 0; watch(5); const sunk = list.filter((s) => s.B.pos.y < s.B.home.pos[1] + 0.1);
+  F.check(!sunk.length && stretch < 0.06, `in ${top} m of water ${sunk.length} of ${list.length} hammocks are not lifted, and a rope stretches by ${(stretch * 100).toFixed(1)} cm`);
+  game.reset();
+}
+
 // The barred door: stays shut, opens, shuts, stops against people, holds things back and lets water through.
 if (does('moving') && game.cell) {
   const { cell } = game, { inside: [a, b, c, d], hinge, leaf, swing } = CELL, away = -Math.sign(Math.sin(swing) * leaf);   // the side it does not open to
@@ -387,7 +414,8 @@ if (does('use')) {
     const mouth = spigots.mouth(t.pos, t.quat, new THREE.Vector3()).y, up = Math.min(mouth + 0.15, FLOOD.pipe - 0.1);
     if (!t.body) { fill(up); run(0.1); exact(up > mouth ? 'under water' : 'over deep water', 0.4); }
     fill(FLOOD.pipe + 0.06); run(0.2); const more = came(0.5); F.check(more < 1e-4, `a placed tap should stop at ${FLOOD.pipe} m, but ${(more * 1000).toFixed(1)} l more came`);
-    start(); const [again] = put(1, [t.view]); if (again) { at(again); F.check(game.unscrew() && !spigots.list.length, 'X does not take out the tap in the crosshair'); }
+    start(); step();   // what floated here a moment ago is back in its place for the eye only after a step
+    const [again] = put(1, [t.view]); if (again) { at(again); F.check(game.unscrew() && !spigots.list.length, 'X does not take out the tap in the crosshair'); }
     // One more than there may be: the oldest goes.
     start(); SPIGOT.maxTaps = 2; const few = put(3); SPIGOT.maxTaps = most;
     F.check(few.length < 3 || (spigots.list.length === 2 && !spigots.list.includes(few[0]) && spigots.list.includes(few[2])), `with room for 2 taps, ${spigots.list.length} are left of 3, and the oldest is ${spigots.list.includes(few[0]) ? 'still there' : 'gone'}`);

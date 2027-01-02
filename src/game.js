@@ -1,7 +1,7 @@
 // The game without its picture: the switches, the player's hands, throwing, pipes and taps, and one step
 // of everything. It knows nothing of the page or the graphics card, so the checks can run it on their own.
 import * as THREE from 'three';
-import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, HELM, HOOKS, CELL, LIQUIDS, clamp, ceilingAt, inRock } from './config.js';
+import { ROOM, WELL, DOOR, PIPE, DRAIN, FLOOD, LAYOUT, TOSS, DRIPS, FIXTURES, TRAIN, BELL, HELM, HOOKS, SLINGS, CELL, LIQUIDS, clamp, ceilingAt, inRock } from './config.js';
 import { U } from './shared.js';
 import { LITE } from './device.js';
 import { PROPS } from './props.js';
@@ -15,6 +15,7 @@ import { Train } from './train.js';
 import { Bell } from './bell.js';
 import { Helm } from './helm.js';
 import { Hooks } from './hooks.js';
+import { Slings } from './slings.js';
 import { Cell } from './cell.js';
 
 const dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
@@ -49,6 +50,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
   const bell = BELL && new Bell(BELL, phys.bodies.find((b) => b.name === BELL.prop), phys);
   const helm = HELM && new Helm(phys.bodies.find((b) => b.name === HELM.prop), phys);
   const hooks = HOOKS.length ? new Hooks(HOOKS, phys) : null;
+  const slings = SLINGS.length ? new Slings(SLINGS, phys) : null;
   const cell = CELL && new Cell(CELL, phys);
 
   // --- switches
@@ -280,6 +282,7 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     if (cell) { const thud = cell.settle(S.cell); if (thud) phys.knocks.push(thud); room.cell?.(cell.angle); }
     if (bell) { bell.step(dt, player.held); room.ring?.(bell.angle); for (const s of bell.strikes) sound.bell(s.power, s.wet, bell.kind); }
     helm?.step(); hooks?.step(dt, player.held);
+    if (slings) { slings.step(); room.slings?.(slings.list); }
     for (const s of phys.splashes) splashAt(s.x, Math.max(s.y, 0.01), s.z, 0.3, Math.min(3, s.power * (0.5 + s.size)), s.energy);
     for (const v of phys.knocks) sound.knock(v);
     phys.splashes.length = phys.knocks.length = 0;
@@ -290,5 +293,5 @@ export function createGame({ sim, phys, room, camera, sound, nozzle, bucket, cha
     drops.step(dt, phys.bodies); sim.applyDisplacement(); sim.step(dt); sim.pack();
   };
 
-  return { S, key, now, sim, phys, room, player, drops, taps, spigots, seams, train, bell, helm, hooks, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, unscrew, turn, splashAt };
+  return { S, key, now, sim, phys, room, player, drops, taps, spigots, seams, train, bell, helm, hooks, slings, cell, tick, toggle, pick, usable, shut, fill, reset, drop, press, use, tap, aim, looked, unscrew, turn, splashAt };
 }

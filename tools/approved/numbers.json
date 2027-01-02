@@ -209,5 +209,17 @@
   "pipe l/s": 146,
   "taps placed": 8,
   "phone MB": 8.9
+ },
+ "hold": {
+  "triangles": 1457578,
+  "draw calls": 404,
+  "download MB": 18.6,
+  "walkable m2": 40.2,
+  "flooded s": 35,
+  "drained s": 45,
+  "pipe l/s": 338,
+  "taps placed": 8,
+  "leaks l/s": 56,
+  "phone MB": 13.7
  }
 }
