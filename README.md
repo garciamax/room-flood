@@ -100,11 +100,24 @@ Chrome and Edge often use the small graphics chip built into the processor inste
 - `src/seams.js`: what leaks through the gaps around the shut door: under it, at its sides and over it. Each has a switch of its own, and all are shut at the start. In a room `K` opens all three, the sandbox opens them one by one
 - `src/seams-params.js`: how wide those gaps are and how the spray looks, with range and unit
 - `src/lab/leak-panel.js`: the sandbox for them, `?room=lab&leak`: switches, sliders and how much comes through. `J` opens and closes it. `node tools/lib/leak-panel.mjs` tries the panel in a browser
+- `src/edit`: the editor, `?room=kitchen&edit`, not in the menu: move, turn, add and remove things, and copy the changes as text. `open.js` puts earlier changes into the layout before the room is built, `draft.js` keeps them and writes the text, `editor.js` is the editor itself. `node tools/lib/editor.mjs` tries it in a browser; with `--parts` it moves every door, window and pipe and takes pictures
 - `src/menu.js`: what lies over the picture: tools, the liquid, the switches, and the panel that Tab (or a button on a phone) opens
 - `src/glass.js`: the mirror on the wall
 - `src/opening.js`: where the sun comes in, a window or a street grate
 
 To add a room: `npm run new-room attic "Attic"`. It adds the folder `src/rooms/attic`, lists it in `src/layouts.js`, makes a menu picture, and already passes the check. Whatever only that room uses goes in its folder.
+
+To move things in a room: open `?room=<id>&edit`, here or on the site. Loose things move at once. Doors, windows, pipes, toilets, pictures and shelves stay on their wall and wait for Apply. Changes are kept in that browser only. T turns what is chosen to the next 90°, and the rings (R) snap to 90° unless that is switched off. Copy changes gives a text such as
+
+```
+room-flood layout edit: kitchen (src/rooms/kitchen/layout.js and build.js)
+LAYOUT[1] table: position [2.25, 0.41, -0.65] -> [1.9, 0.41, -0.8]
+LAYOUT add: ['crate', [0.5, 0.176, 1.2], 0.524]
+DOOR: z0 0.9, z1 1.9 -> z0 0.4, z1 1.4
+model wall_clock number 1: [3.15, 1.75, -3] turn 0 -> [2.6, 1.8, -3] turn 0
+```
+
+To make it permanent: numbers in `LAYOUT[1]` count the finished list from 0, so a row that a helper makes counts too. Check the old position first; if it differs, the room was changed since. Keep helpers and named constants where they can still say the new place. Turns are in radians. `TOILET` is the x of its vessel in `BASINS`; move its cistern and its spots in `FIXTURES` by as much. `model` is the n-th `put` of that name in `build.js`, `HUNG add` also has to be drawn there, and what belongs to a moved door or window (frame, sign, markings, steps) has to come along. Once the code has the change, the editor forgets it.
 
 To add a prop: write `src/props/<id>.js`, list it in `src/props.js`, run `npm run prop-sizes`, then `npm run asset <id>`. That tries it on its own in the lab, before any room uses it: holes in its surface, cost, whether it stands on the floor without hovering, floats or sinks as its density says, can be picked up and survives being thrown, on desktop and phone. The pictures are in `.check/assets.png`. A thing of more than 2.2 m, such as a car, says its length in metres with `long`; otherwise the check takes it for a model in the wrong unit.
 

@@ -1,0 +1,32 @@
+#edit{position:fixed;top:0;right:0;bottom:0;z-index:6;display:flex;flex-direction:column;width:300px;max-width:80%;padding:16px 16px 0;overflow-y:auto;overscroll-behavior:contain;background:#10181c;font-size:13px;user-select:text}
+#edit header,#edit .bar{display:flex;gap:6px;align-items:center}
+#edit header{justify-content:space-between;margin-bottom:12px}
+#edit h2{margin:0;font-size:17px;font-weight:600;white-space:nowrap}
+#edit h3{margin:0;font-size:15px;font-weight:600}
+#edit p{margin:0;line-height:1.4}
+#edit .note,#edit .say{color:var(--dim)}
+#edit .say{min-height:2.8em;margin-top:8px}
+#edit .say.bad{color:#ff9b85}
+#edit :is(button,input,textarea){font:inherit;color:var(--ink);background:#ffffff14;border:1px solid #ffffff24;border-radius:6px;padding:5px 9px}
+#edit button{cursor:pointer;white-space:nowrap}
+#edit button:hover:not(:disabled){background:#ffffff26}
+#edit button:disabled{opacity:.4;cursor:default}
+#edit :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#edit .fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:10px 0}
+#edit .fields:empty{display:none}
+#edit label{display:grid;grid-template-columns:42px 1fr 12px;gap:6px;align-items:center}
+#edit label input{min-width:0;padding:3px 6px;text-align:right;font-variant-numeric:tabular-nums}
+#edit .snap{display:flex;margin-top:8px;cursor:pointer}
+#edit .snap input{accent-color:var(--accent)}
+#edit label small{color:var(--dim)}
+#edit section .bar{flex-wrap:wrap}
+#edit summary{padding:10px 0 6px;font-weight:600;cursor:pointer}
+#edit input[type=search]{width:100%;margin-bottom:6px}
+#edit .list{display:flex;flex-wrap:wrap;gap:4px;max-height:190px;overflow-y:auto}
+#edit .list button{padding:3px 8px}
+#edit footer{position:sticky;bottom:0;margin:auto -16px 0;padding:12px 16px;background:#10181c;border-top:1px solid #ffffff24}
+#edit .waits{justify-content:space-between;margin-bottom:10px}
+#edit .waits button{color:#14181a;background:var(--accent);font-weight:600}
+#edit .waits button:hover{background:#ffd98a}
+#edit textarea{display:block;width:100%;margin-bottom:8px;resize:vertical;font:11px/1.4 ui-monospace,Menlo,monospace}
+body:has(#edit:not([hidden])) #cross{display:none}

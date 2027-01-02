@@ -142,13 +142,14 @@ export async function makeKit(scene, renderer) {
   };
   const load = (names = []) =>
     Promise.all([...new Set([...names, ...LAYOUT.map(([k]) => k), ...TOSS])].map((n) => (made[n] ??= ready(n))));
-  const put = (n, px, py, pz, ry = 0) => { const m = cache[n].clone(); m.position.set(px, py, pz); m.rotation.y = ry; scene.add(m); return m; };
+  const put = (n, px, py, pz, ry = 0) => { const m = cache[n].clone(); m.position.set(px, py, pz); m.rotation.y = ry; m.userData.put = n; scene.add(m); return m; };
 
   // Wrap a model so its origin is the centre of its bounds, ready to be a rigid body.
   const prop = (n) => {
     const g = new THREE.Group(), m = cache[n].clone(), b = new THREE.Box3().setFromObject(m), ctr = b.getCenter(new THREE.Vector3());
     m.position.sub(ctr); g.add(m); scene.add(g); return { mesh: g, half: b.getSize(new THREE.Vector3()).multiplyScalar(0.5) };
   };
+  Object.assign(prop, { load, put });              // for the editor, which adds things to a room that is ready
   const K = { LITE, outside, std, surf, box, cyl, mats: { paint, doorPaint, copper, brass, steel, red, dark, conc }, addWindow, addDoor, addPipe, addWheel, addDrain, addDaylight, addBulb, load, cache, put, prop };
   return K;
 }

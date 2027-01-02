@@ -4,16 +4,20 @@ import { LAYOUTS, layoutOf } from './layouts.js';
 import { TOUCH, GPU, SLOW } from './device.js';
 import { advice } from './gpu.js';
 
-const $ = (s) => document.querySelector(s), asked = new URLSearchParams(location.search).get('room');
+const $ = (s) => document.querySelector(s), search = new URLSearchParams(location.search), asked = search.get('room');
 document.body.classList.toggle('touch', TOUCH);
 
 const tip = GPU.weak || SLOW ? advice(GPU, navigator.userAgent) : null;
 if (tip) { const c = document.createElement('code'); c.textContent = tip[1] ?? ''; $('#tip').append(tip[0], c, tip[2] ?? ''); $('#tip').hidden = false; }
 
+// With &edit in the address things can be moved: src/edit.
+const main = () => import('./main.js');
+const open = (id) => (search.has('edit') && id !== 'lab' ? import('./edit/open.js').then((m) => m.openEditor(id, main)) : main());
+
 const load = (id) => {
   document.title = `${layoutOf(id).name} – Room flood`;
   $('#rooms').hidden = true; $('#back').hidden = false; $('#status').textContent = `Loading the ${layoutOf(id).name.toLowerCase()}…`;
-  import('./main.js').catch((e) => { console.error(e); $('#status').textContent = 'The room could not be loaded. Check your connection and reload the page.'; });
+  open(id).catch((e) => { console.error(e); $('#status').textContent = 'The room could not be loaded. Check your connection and reload the page.'; });
 };
 
 for (const [id, { name }] of Object.entries(LAYOUTS)) {
